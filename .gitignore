@@ -4,6 +4,14 @@ __pycache__/
 build/
 dist/
 *.spec
+!BoardShell.spec
 evidence/private/
+**/private-runtime/
+docs/official-*.html
+docs/official-*.txt
+scripts/prepare_samples.py
+dist-v2/
+work/
+.impeccable/
 .taste-skill/
 

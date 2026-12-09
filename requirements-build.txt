@@ -1,0 +1,4 @@
+pyinstaller==6.17.0
+# Application runtime uses only Python's standard library and Tk.
+# Test and recording utilities are separate from the application package.
+

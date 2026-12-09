@@ -1,0 +1,400 @@
+"""Inspect a local candidate tree without executing code or loading binaries.
+
+Example (run from the independent project root):
+    python scripts/audit_candidate.py --root CANDIDATE --output audit.json
+
+Exit 0: the checks below found no blocking issue. Exit 1: findings contain at
+least one error. Exit 2: invalid arguments or an incomplete scan. This is a
+file/metadata audit, not a security certification or a substitute for running
+the three native-EDA regression cases in a clean directory.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import sys
+from datetime import datetime, timezone
+import zipfile
+
+
+SCHEMA = "board-shell-candidate-audit/1"
+STANDARD_MODULES = set(getattr(sys, "stdlib_module_names", ())) | set(sys.builtin_module_names)
+FORBIDDEN_DIRS = {".cache", ".runtime", "logs", "log", "private", "node_modules", ".venv", "venv"}
+TEXT_EXTENSIONS = {
+    ".py", ".pyw", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonl",
+    ".txt", ".md", ".html", ".htm", ".css", ".svg", ".toml", ".ini", ".cfg", ".yml",
+    ".yaml", ".bat", ".cmd", ".spec", ".csv", ".xml", ".eprj3", ".epcb2", ".esch2", ".dxf",
+    ".tcl", ".msg", ".properties", ".env", ".gitignore", ".gitattributes",
+}
+DOC_EXTENSIONS = {".md", ".txt", ".html", ".htm"}
+EDA_EXTENSIONS = {".eprj", ".eprj2", ".eprj3", ".epcb", ".epcb2", ".esch", ".esch2", ".elib", ".elibz", ".dxf"}
+PRIVATE_CAD_EXTENSIONS = {".sldprt", ".sldasm", ".slddrw", ".dwg", ".dwt", ".step", ".stp", ".iges", ".igs", ".x_t", ".x_b"}
+INSTALLER_EXTENSIONS = {".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".msp", ".cab", ".iss", ".nsi", ".nsh"}
+BINARY_EXTENSIONS = {".exe", ".dll", ".pyd", ".so", ".dylib", ".lib", ".a"}
+ARCHIVE_EXTENSIONS = {".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz", ".whl"}
+# Split these literals so including this audit script does not itself introduce
+# the exact private identifiers that it is intended to detect.
+KNOWN_ACCOUNT = "0819f05c4eef4c71" + "ace90d822a990e87"
+PRIVATE_PROJECT_PATH = "/".join(("D:", "Codex数据", "项目", "New project"))
+FORBIDDEN_PACKAGE = re.compile(r"pyside\d*|pyqt\d*|win32com|comtypes|autocad|solidworks", re.I)
+OLD_CODE = re.compile(
+    r"sheetmetal[_-]?workbench|old[_-]?workbench|(?:^|[/_.-])(?:bending|bend|tooling|mould|mold|swcad|sw_cad|cad_bridge|sw_bridge)(?:$|[/_.-])|折弯|弯折|模具|刀具库",
+    re.I,
+)
+COMPANY_PATH = re.compile(r"公司工程|公司图纸|客户图纸|company[_-]?(?:project|drawing)|customer[_-]?(?:project|drawing)", re.I)
+HISTORY_WORDS = re.compile(r"历史|旧项目|旧工作台|来源|原项目|不纳入|不包含|禁止|排除|不得|未包含|先前|既有", re.I)
+PRODUCT_EXECUTABLES = {"boardshell.exe", "boardshellcli.exe", "板壳校核.exe", "钣金协同工作台.exe", "python.exe", "pythonw.exe"}
+CPYTHON_DLL = re.compile(
+    r"(?:python\d+(?:_d)?|vcruntime\d+(?:_\d+)?|msvcp\d+(?:_\d+)?|ucrtbase|"
+    r"api-ms-win-(?:crt|core)-[\w-]+|libcrypto-[\w.-]+|libssl-[\w.-]+|libffi-[\w.-]+|"
+    r"tcl(?:dde|reg)?[\d.]+t?|tk[\d.]+t?|zlib\d*|bz2|lzma)\.dll$",
+    re.I,
+)
+
+
+def _is_reparse(path: Path) -> bool:
+    """Reject symlinks and Windows junction/reparse points without following."""
+    data = path.lstat()
+    return stat.S_ISLNK(data.st_mode) or bool(getattr(data, "st_file_attributes", 0) & 0x400)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _source_package(relative: str) -> str | None:
+    parts = Path(relative).with_suffix("").parts
+    try:
+        start = parts.index("board_shell")
+    except ValueError:
+        return None
+    module = list(parts[start:])
+    if module[-1] == "__init__":
+        module.pop()
+    else:
+        module = module[:-1]
+    return ".".join(module)
+
+
+def _imports(text: str, relative: str) -> tuple[list[dict], list[dict]]:
+    """Resolve normal imports and literal dynamic imports without importing."""
+    records, errors = [], []
+    try:
+        tree = ast.parse(text, filename=relative)
+    except (SyntaxError, ValueError) as exc:
+        return [], [{"line": getattr(exc, "lineno", None), "reason": "Python 源码无法完成 AST 解析"}]
+    package = _source_package(relative)
+    importlib_aliases = {"importlib"}
+    dynamic_aliases = {"__import__"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                records.append({"module": alias.name, "line": node.lineno, "kind": "import"})
+                if alias.name == "importlib":
+                    importlib_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                if package is None or node.level > len(package.split(".")):
+                    errors.append({"line": node.lineno, "reason": "相对导入无法在 board_shell 包内解析"})
+                    continue
+                prefix = package.split(".")[:len(package.split(".")) - node.level + 1]
+                module = ".".join(prefix + ([node.module] if node.module else []))
+                if not node.module:
+                    for alias in node.names:
+                        records.append({"module": module + "." + alias.name, "line": node.lineno, "kind": "relative"})
+                else:
+                    records.append({"module": module, "line": node.lineno, "kind": "relative"})
+            else:
+                records.append({"module": node.module or "", "line": node.lineno, "kind": "from"})
+                if node.module == "importlib":
+                    for alias in node.names:
+                        if alias.name == "import_module":
+                            dynamic_aliases.add(alias.asname or alias.name)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        dynamic = isinstance(func, ast.Name) and func.id in dynamic_aliases
+        dynamic = dynamic or (isinstance(func, ast.Attribute) and func.attr == "import_module"
+                              and isinstance(func.value, ast.Name) and func.value.id in importlib_aliases)
+        if dynamic:
+            if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                module = node.args[0].value
+                if module.startswith("."):
+                    errors.append({"line": node.lineno, "reason": "动态相对导入需要人工确认，未按白名单放行"})
+                else:
+                    records.append({"module": module, "line": node.lineno, "kind": "dynamic-literal"})
+            else:
+                errors.append({"line": node.lineno, "reason": "发现目标不是字面量的动态导入，无法确认依赖白名单"})
+    return records, errors
+
+
+def audit(root: Path, output: Path) -> dict:
+    findings, manifest, imported, binaries, archives, requirements = [], [], [], [], [], []
+    excluded_outputs, historical_refs = [], []
+    complete = True
+
+    def finding(severity, rule, relative, message, line=None):
+        item = {"severity": severity, "rule": rule, "path": relative, "message": message}
+        if line is not None:
+            item["line"] = line
+        findings.append(item)
+
+    def name_checks(relative, is_dir=False):
+        lower = relative.casefold()
+        parts = Path(relative).parts
+        suffix = Path(relative).suffix.casefold()
+        if any(part.casefold() in FORBIDDEN_DIRS for part in parts):
+            finding("error", "forbidden-directory", relative, "候选包含缓存、运行环境、日志或私有工作目录")
+        if FORBIDDEN_PACKAGE.search(relative):
+            finding("error", "forbidden-dependency", relative, "路径或库名指向禁止随包提供的 Qt/COM/CAD 依赖")
+        # Documents can accurately describe excluded modules. Their prose and
+        # names are not evidence that the corresponding code was included.
+        documentation = (parts and parts[0].casefold() in {"docs", "licenses"}) or suffix in DOC_EXTENSIONS
+        if not documentation and OLD_CODE.search(relative):
+            finding("error", "excluded-module", relative, "疑似旧工作台、折弯、模具或 SW/CAD 互联代码路径，需要移除或核查")
+        if COMPANY_PATH.search(relative):
+            finding("error", "company-artifact-name", relative, "路径名称疑似公司或客户工程/图纸")
+        if ".git/refs/remotes" in lower or (".git" in [part.casefold() for part in parts] and Path(relative).name.casefold() == "fetch_head"):
+            finding("error", "git-remote-metadata", relative, "候选含远端引用或拉取来源记录")
+        if is_dir:
+            return
+        if suffix in PRIVATE_CAD_EXTENSIONS:
+            finding("error", "private-cad-format", relative, "此候选范围不含 SW/AutoCAD/通用三维 CAD 原始工程")
+        if suffix in EDA_EXTENSIONS and not any(part.casefold() == "samples" for part in parts[:-1]):
+            finding("error", "native-project-location", relative, "原生 EDA/DXF 样件必须位于所属源码/运行包的 samples 目录下")
+        if suffix in INSTALLER_EXTENSIONS:
+            finding("error", "installer-artifact", relative, "候选包不收旧安装器、安装脚本或系统安装包")
+        if suffix in {".db", ".sqlite", ".sqlite3", ".mdb", ".accdb", ".bak", ".log", ".err"}:
+            finding("error", "database-log-or-backup", relative, "候选不收数据库、私有日志或备份文件")
+        if Path(relative).name.casefold() in {"prepare_samples.py", "prepare-samples.py"}:
+            finding("error", "sample-preparation-script", relative, "带历史来源路径的样件准备脚本不应进入候选包")
+        if suffix == ".exe":
+            executable = Path(relative).name.casefold()
+            if re.search(r"easyeda|lceda|jlc.*eda|setup|installer|install[-_.]", executable):
+                finding("error", "external-executable", relative, "不应随包分发官方 EDA 客户端或安装器")
+            elif executable not in PRODUCT_EXECUTABLES:
+                finding("error", "unapproved-executable", relative, "可执行文件不属于本产品/标准 CPython 名单，需人工确认来源")
+        elif suffix == ".dll" and not CPYTHON_DLL.fullmatch(Path(relative).name):
+            finding("error", "unknown-native-library", relative, "DLL 不在标准 CPython/Tcl/Tk 运行库文件名白名单中，需人工核实")
+        elif suffix == ".pyd":
+            module_name = Path(relative).name.split(".", 1)[0]
+            if module_name not in STANDARD_MODULES:
+                finding("error", "unknown-python-extension", relative, "PYD 不属于当前 Python 标准库扩展名单")
+        elif suffix in {".so", ".dylib", ".lib", ".a"}:
+            finding("error", "unexpected-native-format", relative, "Windows 运行候选不应含未核实的共享库或开发链接库")
+        if suffix in {".pyc", ".pyo"} and not any(part.casefold() == "_internal" for part in parts):
+            finding("error", "loose-bytecode", relative, "候选源码不应附带零散 Python 编译缓存")
+        if ".git" in [part.casefold() for part in parts] and Path(relative).name.casefold() == "config":
+            # Contents are checked below; an otherwise local Git history does
+            # not become a remote merely because its metadata is included.
+            finding("warning", "git-config-present", relative, "候选含 Git 配置；将检查是否出现远端配置，仍建议导出干净源码")
+
+    def walk_error(exc):
+        nonlocal complete
+        filename = Path(exc.filename) if exc.filename else root
+        try:
+            relative = filename.relative_to(root).as_posix()
+        except ValueError:
+            relative = "."
+        finding("error", "directory-unreadable", relative, "目录遍历失败，扫描不完整")
+        complete = False
+
+    try:
+        if _is_reparse(root):
+            raise ValueError("candidate root must be an ordinary directory")
+        for directory, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=walk_error):
+            parent = Path(directory)
+            dirs.sort()
+            files.sort()
+            for dirname in list(dirs):
+                path = parent / dirname
+                relative = path.relative_to(root).as_posix()
+                name_checks(relative, is_dir=True)
+                try:
+                    if _is_reparse(path):
+                        finding("error", "linked-directory", relative, "候选含符号链接或目录联接；不跟随，扫描不完整")
+                        dirs.remove(dirname)
+                        complete = False
+                except OSError:
+                    finding("error", "directory-unreadable", relative, "无法检查目录属性")
+                    dirs.remove(dirname)
+                    complete = False
+            for filename in files:
+                path = parent / filename
+                relative = path.relative_to(root).as_posix()
+                if path.absolute() == output.absolute():
+                    excluded_outputs.append(relative)
+                    continue
+                name_checks(relative)
+                try:
+                    if _is_reparse(path):
+                        finding("error", "linked-file", relative, "候选含符号链接或重解析文件；不跟随")
+                        complete = False
+                        continue
+                    before = path.stat()
+                    if not stat.S_ISREG(before.st_mode):
+                        finding("error", "non-regular-file", relative, "候选包含非常规文件；未读取")
+                        complete = False
+                        continue
+                    digest = _sha256(path)
+                    after = path.stat()
+                    if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+                        finding("error", "file-changed", relative, "文件在扫描时发生变化，清单不可视为稳定候选")
+                        complete = False
+                    manifest.append({"path": relative, "bytes": after.st_size, "sha256": digest})
+                    suffix = path.suffix.casefold()
+                    if suffix in BINARY_EXTENSIONS:
+                        binary_name = path.name.casefold()
+                        classification = ("product-executable" if binary_name in PRODUCT_EXECUTABLES - {"python.exe", "pythonw.exe"}
+                                          else "cpython-or-native-runtime")
+                        binaries.append({"path": relative, "classification": classification,
+                                         "verified_origin": False, "inspection": "filename-and-sha256-only"})
+                    if suffix in ARCHIVE_EXTENSIONS:
+                        info = {"path": relative, "inspection": "not-opened", "members": []}
+                        if path.name.casefold() == "base_library.zip":
+                            try:
+                                with zipfile.ZipFile(path) as bundle:
+                                    for member in bundle.infolist():
+                                        entry = member.filename.replace("\\", "/")
+                                        info["members"].append(entry)
+                                        if entry.startswith("/") or ".." in entry.split("/"):
+                                            finding("error", "archive-path-traversal", relative, "标准库 ZIP 内存在非局部成员路径")
+                                        if FORBIDDEN_PACKAGE.search(entry) or OLD_CODE.search(entry):
+                                            finding("error", "archive-excluded-module", relative, "ZIP 成员名称包含禁止的依赖或旧模块")
+                                info["inspection"] = "member-names-only"
+                            except (OSError, zipfile.BadZipFile):
+                                finding("error", "archive-unreadable", relative, "标准库 ZIP 无法列出成员")
+                                complete = False
+                        else:
+                            finding("error", "opaque-archive", relative, "非标准库压缩包未逐项展开检查，不能按候选白名单放行")
+                        archives.append(info)
+                    special_git_config = path.name.casefold() in {"config", "packed-refs"} and ".git" in [p.casefold() for p in path.parts]
+                    if suffix not in TEXT_EXTENSIONS and not special_git_config and path.name.casefold() not in {"license", "copying", "authors", ".gitmodules", ".gitconfig"}:
+                        continue
+                    if after.st_size > 64 * 1024 * 1024:
+                        finding("error", "text-size-limit", relative, "文本文件超过 64 MB，未执行完整内容检查")
+                        complete = False
+                        continue
+                    raw = path.read_bytes()
+                    try:
+                        content = raw.decode("utf-8-sig")
+                    except UnicodeDecodeError:
+                        try:
+                            content = raw.decode("gb18030")
+                        except UnicodeDecodeError:
+                            finding("error", "text-decode", relative, "候选文本无法按 UTF-8/GB18030 完整读取")
+                            complete = False
+                            continue
+                    for line_no, line in enumerate(content.splitlines(), 1):
+                        normalized = line.replace("\\\\", "/").replace("\\", "/")
+                        if KNOWN_ACCOUNT.casefold() in line.casefold():
+                            finding("error", "known-private-account", relative, "文本含已知私有账号标识，不在清单中复述该标识", line_no)
+                        if PRIVATE_PROJECT_PATH.casefold() in normalized.casefold():
+                            doc = suffix in DOC_EXTENSIONS and (any(part.casefold() == "docs" for part in Path(relative).parts[:-1]) or path.name.casefold() == "readme.md")
+                            if doc and HISTORY_WORDS.search(line):
+                                historical_refs.append({"path": relative, "line": line_no, "reason": "文档中的历史来源/排除说明，不作为运行依赖"})
+                            else:
+                                finding("error", "private-source-path", relative, "文本含旧私有工程绝对路径，可能保留旧工程依赖或泄漏本机路径", line_no)
+                        if (special_git_config or path.name.casefold() in {".gitconfig", ".gitmodules"}) and re.search(r"\[\s*remote\b|\[\s*submodule\b|^\s*(?:url|pushurl)\s*=", line, re.I):
+                            finding("error", "git-remote-configuration", relative, "检测到 Git 远端或子模块配置；本轮候选不应包含", line_no)
+                        if special_git_config and re.search(r"\brefs/remotes/", line):
+                            finding("error", "git-remote-configuration", relative, "检测到 Git 打包远端引用", line_no)
+                    if path.name.casefold().startswith("requirements") and suffix == ".txt":
+                        build_only = "build" in path.name.casefold()
+                        for line_no, line in enumerate(content.splitlines(), 1):
+                            value = line.strip()
+                            if value and not value.startswith("#"):
+                                requirements.append({"path": relative, "line": line_no, "declaration": value,
+                                                     "scope": "build-tool-declaration" if build_only else "dependency-declaration",
+                                                     "installed_version_verified": False})
+                                if not build_only:
+                                    finding("error", "declared-runtime-dependency", relative, "运行依赖声明含非空条目；本版运行期只允许标准库与 board_shell，需核实", line_no)
+                    if suffix in {".py", ".pyw", ".spec"}:
+                        modules, errors = _imports(content, relative)
+                        for error in errors:
+                            finding("error", "python-import-analysis", relative, error["reason"], error.get("line"))
+                        for item in modules:
+                            module = item["module"]
+                            root_module = module.partition(".")[0]
+                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES
+                            if FORBIDDEN_PACKAGE.search(module) or OLD_CODE.search(module):
+                                allowed = False
+                            imported.append({"path": relative, **item, "allowed": allowed,
+                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "third-party-or-unknown"})
+                            if not allowed:
+                                finding("error", "python-dependency-whitelist", relative, f"Python 导入不在标准库/board_shell 白名单内：{module}", item["line"])
+                except OSError as exc:
+                    finding("error", "file-unreadable", relative, "文件无法完成读取或哈希：" + type(exc).__name__)
+                    complete = False
+    except (OSError, ValueError) as exc:
+        finding("error", "root-scan-failed", ".", "候选根目录无法完整扫描：" + type(exc).__name__)
+        complete = False
+    errors = sum(f["severity"] == "error" for f in findings)
+    return {
+        "schema": SCHEMA,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "candidate_label": root.name,
+        "scanner_python": sys.version.split()[0],
+        "status": "pass" if complete and not errors else "fail",
+        "scan_complete": complete,
+        "summary": {"files": len(manifest), "bytes": sum(x["bytes"] for x in manifest), "errors": errors,
+                    "warnings": sum(f["severity"] == "warning" for f in findings)},
+        "manifest": sorted(manifest, key=lambda x: x["path"]),
+        "dependency_inventory": {
+            "python_allowed_roots": sorted({x["module"].partition(".")[0] for x in imported if x["allowed"]}),
+            "python_imports": sorted(imported, key=lambda x: (x["path"], x["line"], x["module"])),
+            "native_files": sorted(binaries, key=lambda x: x["path"]),
+            "archives": archives,
+            "requirement_declarations": requirements,
+        },
+        "findings": findings,
+        "historical_document_references_ignored": historical_refs,
+        "excluded_generated_outputs": excluded_outputs,
+        "scope": ["逐文件 SHA-256 与长度", "路径/扩展名禁止项", "Python 源码 AST 与字面量动态导入",
+                  "受支持文本中的已知私有账号、旧工程路径及 Git 远端配置", "二进制文件名与标准库 ZIP 成员名"],
+        "limitations": [
+            "未执行候选代码、EDA 或安装器，未验证实际运行依赖与异机兼容。",
+            "未反编译或逆向 EXE/DLL/PYD，不能证明二进制内部没有额外模块、路径、账号或行为。",
+            "本产品 EXE 和 CPython 原生库只按文件名分类，未验证数字签名或二进制来源。",
+            "标准库 ZIP 只列成员名，不分析其中字节码；其他压缩包按未审查而阻止放行。",
+            "AST 导入分析不能发现所有反射、别名改写、exec 或二进制扩展中的动态加载；构建依赖声明仅列示，未安装或验证版本。",
+            "账号和旧路径检查针对明确列出的标识，不是对任意公司工程或个人信息的完整识别。",
+            "文档中的历史来源/排除路径可按明确词语忽略；不把提及未支持 SW/CAD 的文案视为代码泄漏。",
+            "pass 只表示本脚本覆盖的规则未发现阻断项，不是安全认证或完整验收通过。",
+        ],
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=Path, required=True, help="候选根目录；扫描不运行其中任何程序")
+    parser.add_argument("--output", type=Path, required=True, help="输出 JSON（包括 SHA-256 manifest 和依赖清单）")
+    args = parser.parse_args(argv)
+    root = args.root.absolute()
+    output = args.output.absolute()
+    if not root.is_dir():
+        parser.error("--root 必须是存在的候选目录")
+    if not STANDARD_MODULES:
+        parser.error("需要 Python 3.10+ 的标准库模块名单")
+    if output == root or output.is_dir():
+        parser.error("--output 必须是 JSON 文件路径")
+    result = audit(root, output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps({"status": result["status"], "scan_complete": result["scan_complete"], **result["summary"]}, ensure_ascii=False))
+    return 2 if not result["scan_complete"] else 1 if result["summary"]["errors"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
