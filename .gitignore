@@ -7,6 +7,8 @@ dist/
 !BoardShell.spec
 evidence/private/
 **/private-runtime/
+**/negative-inputs/
+.browser-runtime/
 docs/official-*.html
 docs/official-*.txt
 scripts/prepare_samples.py
