@@ -1,0 +1,65 @@
+{
+  "name": "板壳校核原创四孔测试（H3右移2mm）",
+  "owner_uuid": "",
+  "creator_uuid": "",
+  "created_at": "2026-12-09 16:31:26",
+  "updated_at": "2026-12-09 16:31:26",
+  "modifier_uuid": "",
+  "content": "本地几何测试：60 × 40 mm 板框和四个非金属化安装孔",
+  "archive": false,
+  "cbb_project": 0,
+  "thumb": "",
+  "ticket": 1,
+  "g_ticket": 1,
+  "boards": [],
+  "block_symbol_attrs_groups": {},
+  "default_sheet": "ee823d7df3b70a81",
+  "branch_uuid": "",
+  "pcb_count": 1,
+  "format": "folder",
+  "profile": {
+    "boards": {},
+    "schematics": {},
+    "sheets": {},
+    "pcbs": {
+      "ee823d7df3b70a81": {
+        "uuid": "ee823d7df3b70a81",
+        "title": "PCB1",
+        "board": "",
+        "parent_uuid": "",
+        "source": "",
+        "version": "1796805341588",
+        "updateTime": 1796805341588
+      }
+    },
+    "panels": {},
+    "blockSymbols": {},
+    "owner": {
+      "uuid": ""
+    },
+    "simSchematics": {},
+    "simulations": {}
+  },
+  "config": {
+    "defaultSheet": "ee823d7df3b70a81",
+    "settings": {
+      "UNIVERSAL": {
+        "dataType": "UNIVERSAL",
+        "data": {
+          "allowLibRename": true,
+          "defaultNetName": true,
+          "wireMultipleNet": true,
+          "netFlagCrossLayerConnection": true,
+          "netLabelCrossPageConnection": true,
+          "busGenerateNetClass": true,
+          "relevanceDisplayRow": "SINGLE",
+          "relevanceBelongSchPage": "NAME",
+          "relevanceLocation": "ZONE",
+          "multipartCrossLayer": true,
+          "nonElectronicAddIntoBom": false,
+          "nonElectronicUpdatePcb": false
+        }
+      }
+    }
+  }
+}
