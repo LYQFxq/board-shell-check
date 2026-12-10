@@ -83,7 +83,7 @@ def export_report(target_dir, pcb, panel, config, result, source_info=None):
     sources = {}
     for label, value in (source_info or {}).items():
         path = Path(str(value))
-        if label == "assembly" and config.get("assembly", {}).get("source_files"):
+        if label in {"assembly", "assembly_json"} and config.get("assembly", {}).get("source_files"):
             sources[label] = {"filename": path.name, "files": config["assembly"]["source_files"]}
             continue
         if path.suffix.lower() == ".dxf" and panel.get("source_sha256"):

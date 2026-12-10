@@ -23,7 +23,9 @@ JS_DIR = Path(__file__).resolve().parent / "js"
 def _associated_files(project):
     source = Path(project).resolve()
     files = [source]
-    for dirname in ("pcb", "sch", "panel", "block"):
+    # Local project libraries are part of the saved engineering input too.
+    # Omitting these would lose component geometry and miss subsequent edits.
+    for dirname in ("pcb", "sch", "panel", "block", "footprint", "symbol", "device", "library", "libraries"):
         folder = source.parent / dirname
         if folder.is_symlink():
             raise ValidationError("工程关联目录含符号链接。请另存为普通独立文件夹工程后重试。")
@@ -33,6 +35,12 @@ def _associated_files(project):
                     raise ValidationError("工程关联文件含符号链接。请先另存为普通独立工程。")
                 if file.is_file():
                     files.append(file)
+    for pattern in ("*.efoo", "*.efoo2", "*.esym", "*.esym2", "*.edev", "*.edevice"):
+        for file in source.parent.glob(pattern):
+            if file.is_symlink():
+                raise ValidationError("工程本地库文件含符号链接。请另存完整普通工程后重读。")
+            if file.is_file():
+                files.append(file)
     return sorted(files, key=lambda f: f.relative_to(source.parent).as_posix())
 
 
@@ -191,6 +199,132 @@ def _parse_outline(sources):
     return validate_outline([values[i:i + 2] for i in range(0, len(values), 2)])
 
 
+def _validate_geometry_payload(value):
+    """Validate the complete candidate/footprint contract before exposing data.
+
+    This validator is independent of CLI process launching so tests can assert
+    fail-closed coverage behavior without pretending to run native EDA.
+    """
+    def text(data, key, label, allow_empty=False):
+        item = data.get(key)
+        if not isinstance(item, str) or (not allow_empty and not item):
+            raise ValidationError(label + "缺失或无效，无法追溯原生几何。")
+        return item
+
+    def count(data, key, label):
+        item = data.get(key)
+        if type(item) is not int or item < 0:
+            raise ValidationError(label + "缺失或无效，不能确认读取完整。")
+        return item
+
+    component_count = count(value, "component_count", "元件数量")
+    coverage = value.get("coverage")
+    if not isinstance(coverage, dict) or coverage.get("status") != "complete" or coverage.get("missing") != []:
+        raise ValidationError("原生读取未证明所有元件及本地封装几何覆盖完整；请修复缺失项后重读。")
+    components = value.get("components")
+    if not isinstance(components, list) or len(components) != component_count:
+        raise ValidationError("元件列表与元件数量不一致，不能仅用独立安装孔替代封装扫描。")
+    component_ids, refs = set(), set()
+    for component in components:
+        if not isinstance(component, dict):
+            raise ValidationError("元件读取结构无效。")
+        ident, ref = text(component, "id", "元件ID"), text(component, "ref", "元件位号")
+        if ident in component_ids or ref in refs:
+            raise ValidationError("元件 ID 或位号重复，无法与高度及接口配置唯一关联。")
+        component_ids.add(ident)
+        refs.add(ref)
+        for key in ("x", "y", "rotation"):
+            component[key] = _number(component.get(key), "元件 " + ref + " " + key)
+        if component.get("layer") != 1:
+            raise ValidationError("元件 " + ref + " 不在顶面，本轮未验证底面封装镜像。")
+        text(component, "footprint_id", "元件 " + ref + " 本地封装编号")
+        pins = component.get("pins")
+        component_coverage = component.get("coverage")
+        if not isinstance(pins, list) or not isinstance(component_coverage, dict) or component_coverage.get("status") != "complete":
+            raise ValidationError("元件 " + ref + " 的全部 Pad 及封装扫描状态缺失。")
+        if count(component_coverage, "pad_count", ref + " Pad数量") != len(pins):
+            raise ValidationError("元件 " + ref + " 的 Pad 列表不完整。")
+        pin_ids = set()
+        for pin in pins:
+            if not isinstance(pin, dict):
+                raise ValidationError("元件 " + ref + " 的 Pad 摘要格式无效。")
+            pin_id = text(pin, "id", "元件Pad ID")
+            if pin_id in pin_ids:
+                raise ValidationError("元件 " + ref + " 的 Pad ID 重复。")
+            pin_ids.add(pin_id)
+            text(pin, "pad_number", "Pad编号", allow_empty=True)
+            text(pin, "net", "Pad网络", allow_empty=True)
+            for key in ("x", "y"):
+                pin[key] = _number(pin.get(key), ref + " Pad " + key)
+            if type(pin.get("metallized")) is not bool:
+                raise ValidationError("元件 " + ref + " 的 Pad 金属化状态缺失。")
+            if pin.get("hole_type") is None:
+                if pin.get("diameter") is not None:
+                    raise ValidationError("无孔 Pad 携带了不一致的孔径。")
+            elif pin.get("hole_type") == "ROUND":
+                if _number(pin.get("diameter"), ref + " Pad孔径") <= 0:
+                    raise ValidationError("元件 Pad 圆孔直径必须大于零。")
+            else:
+                raise ValidationError("元件 " + ref + " 的 Pad 孔型未受支持，不能静默减少为圆孔。")
+    holes = value.get("holes")
+    if not isinstance(holes, list) or not holes:
+        raise ValidationError("所选 PCB 没有受支持的圆孔候选。请选对 PCB，并确认原生安装孔或封装孔已保存。")
+    hole_ids = set()
+    component_map = {component["id"]: component for component in components}
+    for hole in holes:
+        if not isinstance(hole, dict):
+            raise ValidationError("原生圆孔候选格式无效。")
+        ident = text(hole, "id", "圆孔候选ID")
+        if ident in hole_ids:
+            raise ValidationError("圆孔候选 ID 重复，无法显式选择检查对象。")
+        hole_ids.add(ident)
+        for key in ("x", "y", "diameter"):
+            hole[key] = _number(hole.get(key), "圆孔候选 " + key)
+        if hole["diameter"] <= 0:
+            raise ValidationError("圆孔候选直径必须大于零。")
+        if hole.get("origin") not in ("standalone", "footprint") or hole.get("source_kind") not in ("pad", "fill"):
+            raise ValidationError("圆孔候选缺少独立/封装来源类型。")
+        if type(hole.get("metallized")) is not bool:
+            raise ValidationError("圆孔候选缺少 PTH/NPTH 状态。")
+        text(hole, "local_id", "圆孔局部图元ID")
+        text(hole, "source_method", "圆孔读取方法")
+        text(hole, "pad_number", "候选Pad编号", allow_empty=True)
+        if hole["origin"] == "footprint":
+            parent = component_map.get(hole.get("component_id"))
+            if not parent or hole.get("component_ref") != parent["ref"] or hole.get("footprint_id") != parent["footprint_id"]:
+                raise ValidationError("封装圆孔的元件或封装来源无法关联。")
+        elif hole.get("component_id") is not None:
+            raise ValidationError("独立孔错误地引用了器件，无法确认归属。")
+    for key, expected in (("component_total", component_count), ("component_scanned", component_count),
+                          ("round_hole_candidate_count", len(holes))):
+        if count(coverage, key, "扫描覆盖计数") != expected:
+            raise ValidationError("原生扫描计数不一致，不能保证全部候选已读回。")
+    sources = value.get("footprint_sources")
+    if not isinstance(sources, list):
+        raise ValidationError("原生封装源指纹数据缺失。")
+    source_hashes = {}
+    for source in sources:
+        if not isinstance(source, dict):
+            raise ValidationError("封装源结构无效。")
+        ident = text(source, "footprint_id", "本地封装ID")
+        document = text(source, "document_source", "本地封装源")
+        if ident in source_hashes:
+            raise ValidationError("本地封装源ID重复。")
+        source_hashes[ident] = hashlib.sha256(document.encode("utf-8")).hexdigest()
+    if set(source_hashes) != {component["footprint_id"] for component in components}:
+        raise ValidationError("本地封装源集合与全部元件绑定不一致，不能回退远程库。")
+    selected = value.get("default_selected_hole_ids")
+    if (not isinstance(selected, list) or any(not isinstance(item, str) for item in selected)
+            or len(set(selected)) != len(selected) or not set(selected) <= hole_ids):
+        raise ValidationError("默认圆孔候选选择无效。")
+    candidate_map = {hole["id"]: hole for hole in holes}
+    if any(candidate_map[ident]["origin"] != "standalone" or candidate_map[ident]["source_kind"] != "pad" or candidate_map[ident]["metallized"] for ident in selected):
+        raise ValidationError("普通元件 PTH 或封装孔不能被自动当作安装孔。请显式选择。")
+    return {"holes": holes, "component_count": component_count, "components": components,
+            "coverage": coverage, "footprint_source_hashes": source_hashes,
+            "default_selected_hole_ids": selected, "hole_scope": "explicit-round-hole-candidates"}
+
+
 def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
     """Read a fresh snapshot via a new hidden EDA session.
 
@@ -245,26 +379,10 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
         if pcb_id is not None:
             if value.get("pcb_id") != pcb_id or not any(p["id"] == pcb_id for p in pcbs):
                 raise ValidationError("EDA 返回了不同的 PCB。请重新读取 PCB 列表再选择。")
-            holes = value.get("holes")
-            if not isinstance(holes, list) or not holes:
-                raise ValidationError("所选 PCB 没有受支持的非金属化圆形安装孔。请选对 PCB，或补齐安装孔后保存。")
-            seen = set()
-            for hole in holes:
-                if not isinstance(hole, dict) or not hole.get("id") or hole["id"] in seen:
-                    raise ValidationError("EDA 安装孔编号缺失或重复。请检查 PCB 后重试。")
-                seen.add(hole["id"])
-                for key in ("x", "y", "diameter"):
-                    hole[key] = _number(hole.get(key), "EDA 安装孔 " + key)
-                if hole["diameter"] <= 0:
-                    raise ValidationError("EDA 安装孔直径无效。请修复 PCB。")
-            component_count = value.get("component_count")
-            if not isinstance(component_count, int) or component_count < 0:
-                raise ValidationError("EDA 未返回有效元件数量，无法确认安装孔读取范围。请更新适配器后重试。")
-            result.update(holes=holes, outline=_parse_outline(value.get("outline_sources")),
-                          component_count=component_count, hole_scope="standalone-npth")
-            if component_count:
-                result["warnings"].append(
-                    "此 PCB 含封装元件。本版仅校核独立 NPTH 圆孔，不读取封装内嵌定位孔。请确认所需安装孔已独立建为 NPTH 后检查。")
+            result.update(_validate_geometry_payload(value))
+            result["outline"] = _parse_outline(value.get("outline_sources"))
+            if result["components"]:
+                result["warnings"].append("已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。")
         progress("原生读取完成，正在关闭本次独立会话…")
     finally:
         if session_id is not None:

@@ -19,6 +19,7 @@ from tkinter import filedialog, ttk
 from .core import ValidationError, check_geometry, read_dxf, transform_point
 from .eda import read_project
 from .report import export_report
+from .assembly import load_assembly_file, assembly_matches_snapshot
 
 GROUND, WHITE, INK, MUTED = "#f4f6f7", "#ffffff", "#20272d", "#59636c"
 BORDER, BLUE, RED, GREEN = "#e0e5e8", "#176aa3", "#bd3038", "#267549"
@@ -29,9 +30,13 @@ class App:
         self.root, self.project_root = root, Path(project_root)
         self.runtime_dir = self.project_root / ".runtime"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
-        self.project_path = self.panel_path = None
+        self.sample_cases, self.sample_manifest_error = self._load_sample_cases()
+        self.project_path = self.panel_path = self.assembly_path = None
+        self.assembly_data = None
         self.pcb = self.panel = self.result = self.config = None
         self.pcbs, self.area_options, self.pair_vars, self.pair_choices = [], {}, {}, {}
+        self.hole_selected_vars, self.pair_combos = {}, {}
+        self.assembly_view = None
         self.selected_hole = None
         self.busy, self.dirty, self._closing = False, True, False
         self.events, self.action_controls = queue.Queue(), []
@@ -43,6 +48,10 @@ class App:
         self.independent_holes_confirmed = tk.BooleanVar(value=False)
         self.source_label = tk.StringVar(value="尚未选择原生工程")
         self.panel_label = tk.StringVar(value="尚未选择底板 DXF")
+        self.assembly_label = tk.StringVar(value="尚未选择装配尺寸（JSON）；高度与接口未检查")
+        self.hole_count_var = tk.StringVar(value="读取后显式选取安装孔；未选候选不判定。")
+        self.assembly_summary = tk.StringVar(value="请选择装配尺寸文件（JSON），设置安装高度、堆叠及侧板开口。")
+        self.assembly_detail = tk.StringVar(value="选中元件高度行或接口行，查看实际计算的剖面与投影。")
         self.status_var = tk.StringVar(value="选择原生工程和毫米 DXF，读取 PCB 清单，再检查。")
         self.summary_var = tk.StringVar(value="等待检查")
         self.evidence_var = tk.StringVar(value="嘉立创 EDA 原生工程 → DXF 明确安装范围 → 二维装配校核")
@@ -51,6 +60,8 @@ class App:
         self._style()
         self._build()
         self._load_preferences()
+        if self.sample_manifest_error:
+            self.status_var.set(self.sample_manifest_error)
         for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance, self.area_var):
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -89,6 +100,10 @@ class App:
         s.map("Treeview", background=[("selected", "#e6eef3")], foreground=[("selected", INK)])
         s.map("Treeview.Heading", background=[("active", "#f2f4f5")])
         s.configure("Horizontal.TProgressbar", background=BLUE, troughcolor=GROUND, bordercolor=GROUND)
+        s.configure("TCheckbutton", background=GROUND, foreground=INK, font=("Microsoft YaHei UI", 9))
+        s.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=0)
+        s.configure("TNotebook.Tab", padding=(16, 7), background="#eef1f3", foreground=MUTED)
+        s.map("TNotebook.Tab", background=[("selected", WHITE)], foreground=[("selected", INK)])
 
     def _button(self, parent, text, command, **kwargs):
         button = ttk.Button(parent, text=text, command=command, **kwargs)
@@ -102,7 +117,8 @@ class App:
         ttk.Label(header, text="钣金协同工作台", style="Title.TLabel").pack(side="left")
         ttk.Label(header, text="板壳校核", font=("Microsoft YaHei UI", 13), foreground=MUTED).pack(side="left", padx=(18, 0))
         self._button(header, "EDA 路径设置", self._settings).pack(side="right")
-        ttk.Label(header, text="0.1.0 · 本地预览版", style="Muted.TLabel").pack(side="right", padx=18)
+        self._button(header, "装配尺寸", self.choose_assembly).pack(side="right", padx=(0, 8))
+        ttk.Label(header, text="0.2.0 · 本地预览版", style="Muted.TLabel").pack(side="right", padx=18)
         body = ttk.Frame(self.root, padding=(16, 4, 16, 8))
         body.pack(fill="both", expand=True)
         body.columnconfigure(1, weight=1)
@@ -123,27 +139,37 @@ class App:
         self.export_button = self._button(result_head, "导出检查报告", self.export_current_report)
         self.export_button.pack(side="right")
         self.export_button.state(["disabled"])
-        ttk.Label(sheet, textvariable=self.evidence_var, style="Caption.TLabel").grid(row=1, column=0, sticky="w", pady=(5, 10))
-        self.canvas = tk.Canvas(sheet, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER)
-        self.canvas.grid(row=2, column=0, sticky="nsew")
+        self.evidence_label = ttk.Label(sheet, textvariable=self.evidence_var, style="Caption.TLabel", wraplength=900)
+        self.evidence_label.grid(row=1, column=0, sticky="w", pady=(5, 10))
+        self.tabs = ttk.Notebook(sheet)
+        self.tabs.grid(row=2, column=0, sticky="nsew")
+        self.hole_tab = ttk.Frame(self.tabs, style="Sheet.TFrame", padding=(0, 10, 0, 0))
+        self.hole_tab.columnconfigure(0, weight=1)
+        self.hole_tab.rowconfigure(0, weight=1)
+        self.tabs.add(self.hole_tab, text="孔位与板框")
+        self.assembly_tab = ttk.Frame(self.tabs, style="Sheet.TFrame", padding=(0, 10, 0, 0))
+        self.tabs.add(self.assembly_tab, text="高度与接口")
+        self.canvas = tk.Canvas(self.hole_tab, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Configure>", lambda e: self._draw())
-        canvas_foot = ttk.Frame(sheet, style="Sheet.TFrame")
-        canvas_foot.grid(row=3, column=0, sticky="ew", pady=(7, 10))
-        ttk.Label(canvas_foot, text="蓝色 PCB    灰色 DXF    红色 超差 / 选中孔", style="Caption.TLabel").pack(side="left")
+        canvas_foot = ttk.Frame(self.hole_tab, style="Sheet.TFrame")
+        canvas_foot.grid(row=1, column=0, sticky="ew", pady=(7, 10))
+        ttk.Label(canvas_foot, text="蓝色 选检孔 / PCB    灰色 底板 / 未选候选    红色 超差", style="Caption.TLabel").pack(side="left")
         self._button(canvas_foot, "适合视图", self._draw).pack(side="right")
-        ttk.Label(sheet, textvariable=self.edge_var, style="Sheet.TLabel").grid(row=4, column=0, sticky="w", pady=(0, 8))
-        self.table = ttk.Treeview(sheet, columns=("hole", "pair", "dx", "dy", "distance", "tolerance", "result"), show="headings", height=4, selectmode="browse")
+        ttk.Label(self.hole_tab, textvariable=self.edge_var, style="Sheet.TLabel").grid(row=2, column=0, sticky="w", pady=(0, 8))
+        self.table = ttk.Treeview(self.hole_tab, columns=("hole", "pair", "dx", "dy", "distance", "tolerance", "result"), show="headings", height=4, selectmode="browse")
         columns = [("hole", "PCB 孔", 85, "w"), ("pair", "底板孔", 110, "w"), ("dx", "ΔX / mm", 95, "e"), ("dy", "ΔY / mm", 95, "e"), ("distance", "中心距 / mm", 110, "e"), ("tolerance", "容差 / mm", 95, "e"), ("result", "判定", 70, "center")]
         for key, title, width, anchor in columns:
             self.table.heading(key, text=title, anchor=anchor)
             self.table.column(key, width=width, minwidth=60, anchor=anchor, stretch=True)
-        self.table.grid(row=5, column=0, sticky="ew")
+        self.table.grid(row=3, column=0, sticky="ew")
         self.table.tag_configure("fail", foreground=RED)
         self.table.bind("<<TreeviewSelect>>", self._table_selected)
-        ttk.Separator(sheet).grid(row=6, column=0, sticky="ew", pady=(10, 10))
-        self.detail_label = ttk.Label(sheet, textvariable=self.detail_var, style="Sheet.TLabel", wraplength=780, justify="left")
-        self.detail_label.grid(row=7, column=0, sticky="ew")
-        sheet.bind("<Configure>", lambda e: self.detail_label.configure(wraplength=max(300, e.width - 42)))
+        ttk.Separator(self.hole_tab).grid(row=4, column=0, sticky="ew", pady=(10, 10))
+        self.detail_label = ttk.Label(self.hole_tab, textvariable=self.detail_var, style="Sheet.TLabel", wraplength=780, justify="left")
+        self.detail_label.grid(row=5, column=0, sticky="ew")
+        sheet.bind("<Configure>", lambda e: (self.detail_label.configure(wraplength=max(300, e.width - 42)), self.evidence_label.configure(wraplength=max(300, e.width - 42))))
+        self._build_assembly_tab()
         bottom = ttk.Frame(self.root, padding=(18, 4, 18, 9))
         bottom.pack(fill="x")
         self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=85)
@@ -154,7 +180,7 @@ class App:
         ttk.Label(left, text="检查来源", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
         samples = ttk.Frame(left)
         samples.grid(row=1, column=0, sticky="ew", pady=(0, 8))
-        sample = ttk.Combobox(samples, textvariable=self.sample_var, values=("正常配合", "H3 右移 2 mm", "右边界越界"), state="readonly", width=17)
+        sample = ttk.Combobox(samples, textvariable=self.sample_var, values=[case["name"] for case in self.sample_cases], state="readonly", width=17)
         sample.pack(side="left", fill="x", expand=True)
         self._button(samples, "载入样例", lambda: self.load_sample(self.sample_var.get())).pack(side="right", padx=(8, 0))
         self.action_controls.append(sample)
@@ -197,8 +223,9 @@ class App:
         ttk.Label(left, text="示例值 0.30 mm；请按实际图纸设定。", style="Muted.TLabel").grid(row=12, column=0, sticky="w", pady=(4, 0))
         ttk.Label(left, text="PCB (0,0) 先旋转，再平移到所填底板原点。", style="Muted.TLabel", wraplength=310).grid(row=13, column=0, sticky="w", pady=(3, 0))
         ttk.Label(left, text="安装孔配对", style="Section.TLabel").grid(row=14, column=0, sticky="w", pady=(12, 5))
+        ttk.Label(left, textvariable=self.hole_count_var, style="Muted.TLabel", wraplength=300).grid(row=15, column=0, sticky="w", pady=(0, 4))
         self.pair_container = ttk.Frame(left)
-        self.pair_container.grid(row=15, column=0, sticky="nsew")
+        self.pair_container.grid(row=16, column=0, sticky="nsew")
         self.pair_canvas = tk.Canvas(self.pair_container, width=284, height=132, bg=GROUND, highlightthickness=0)
         self.pair_canvas.pack(side="left", fill="both", expand=True)
         self.pair_scroll = ttk.Scrollbar(self.pair_container, orient="vertical", command=self.pair_canvas.yview)
@@ -209,15 +236,15 @@ class App:
         self.pair_frame.bind("<Configure>", lambda e: self.pair_canvas.configure(scrollregion=self.pair_canvas.bbox("all")))
         self.pair_canvas.bind("<Configure>", lambda e: self.pair_canvas.itemconfigure(self._pair_window, width=e.width))
         self.pair_canvas.bind("<MouseWheel>", lambda e: self.pair_canvas.yview_scroll(-int(e.delta / 120), "units"))
-        left.rowconfigure(15, weight=1)
+        left.rowconfigure(16, weight=1)
         ttk.Label(self.pair_frame, text="读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。", style="Muted.TLabel", justify="left", wraplength=308).pack(anchor="w")
         self.scope_check = ttk.Checkbutton(left, text="安装孔已独立建为 NPTH\n本次不含封装内孔", variable=self.independent_holes_confirmed, command=self._setting_changed)
-        self.scope_check.grid(row=16, column=0, sticky="w", pady=(8, 0))
+        self.scope_check.grid(row=17, column=0, sticky="w", pady=(8, 0))
         self.scope_check.grid_remove()
         self.action_controls.append(self.scope_check)
         self.check_button = self._button(left, "读取原生工程并检查", self.run_check, style="Primary.TButton")
-        self.check_button.grid(row=17, column=0, sticky="ew", pady=(12, 0))
-        ttk.Label(left, text="本版：2D 直线板框 / 独立 NPTH 圆孔", style="Muted.TLabel").grid(row=18, column=0, sticky="w", pady=(7, 0))
+        self.check_button.grid(row=18, column=0, sticky="ew", pady=(12, 0))
+        ttk.Label(left, text="圆孔/板框 + 有依据的高度/侧板预检", style="Muted.TLabel").grid(row=19, column=0, sticky="w", pady=(7, 0))
 
     def _settings(self):
         win = tk.Toplevel(self.root)
@@ -233,6 +260,231 @@ class App:
         ttk.Entry(frame, textvariable=self.edge_tolerance, width=15).grid(row=3, column=0, sticky="w")
         ttk.Label(frame, text="仅计算数值判定；不代表实体装配安全间距。", style="Muted.TLabel").grid(row=4, column=0, columnspan=2, sticky="w", pady=10)
         ttk.Button(frame, text="保存设置", command=lambda: (self._save_preferences(), win.destroy())).grid(row=5, column=1, sticky="e")
+
+    def _build_assembly_tab(self):
+        tab = self.assembly_tab
+        tab.columnconfigure(0, weight=1)
+        tab.rowconfigure(2, weight=1)
+        source = ttk.Frame(tab, style="Sheet.TFrame")
+        source.grid(row=0, column=0, sticky="ew")
+        ttk.Label(source, textvariable=self.assembly_label, style="Caption.TLabel", wraplength=650).pack(side="left")
+        self._button(source, "仅检查二维", self._clear_assembly).pack(side="right")
+        ttk.Label(tab, textvariable=self.assembly_summary, style="Sheet.TLabel", wraplength=860).grid(row=1, column=0, sticky="w", pady=(8, 12))
+        panes = ttk.Panedwindow(tab, orient="horizontal")
+        panes.grid(row=2, column=0, sticky="nsew")
+        tables = ttk.Frame(panes, style="Sheet.TFrame")
+        tables.columnconfigure(0, weight=1)
+        tables.rowconfigure(1, weight=1)
+        tables.rowconfigure(3, weight=1)
+        panes.add(tables, weight=6)
+        drawings = ttk.Frame(panes, style="Sheet.TFrame", padding=(12, 0, 0, 0))
+        drawings.columnconfigure(0, weight=1)
+        drawings.rowconfigure(1, weight=1)
+        panes.add(drawings, weight=5)
+        ttk.Label(tables, text="元件最大安装高度与剩余间隙", style="Sheet.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 5))
+        height_box = ttk.Frame(tables, style="Sheet.TFrame")
+        height_box.grid(row=1, column=0, sticky="nsew")
+        height_box.columnconfigure(0, weight=1)
+        height_box.rowconfigure(0, weight=1)
+        self.height_table = ttk.Treeview(height_box, columns=("ref", "height", "clearance", "required", "state"), show="headings", height=7, selectmode="browse")
+        for key, label, width, anchor in (("ref", "位号", 60, "w"), ("height", "最大高/mm", 88, "e"),
+                ("clearance", "间隙/mm", 80, "e"), ("required", "需留/mm", 75, "e"), ("state", "判定", 70, "center")):
+            self.height_table.heading(key, text=label, anchor=anchor)
+            self.height_table.column(key, width=width, minwidth=55, anchor=anchor)
+        self.height_table.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(height_box, orient="vertical", command=self.height_table.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        self.height_table.configure(yscrollcommand=scrollbar.set)
+        self.height_table.bind("<<TreeviewSelect>>", self._height_selected)
+        ttk.Label(tables, text="端子 / 连接器与侧板开口", style="Sheet.TLabel").grid(row=2, column=0, sticky="w", pady=(14, 5))
+        port_box = ttk.Frame(tables, style="Sheet.TFrame")
+        port_box.grid(row=3, column=0, sticky="nsew")
+        port_box.columnconfigure(0, weight=1)
+        port_box.rowconfigure(0, weight=1)
+        self.port_table = ttk.Treeview(port_box, columns=("ref", "state", "margin", "recess", "pose"), show="headings", height=3, selectmode="browse")
+        for key, label, width, anchor in (("ref", "接口", 65, "w"), ("state", "判定", 70, "center"),
+                ("margin", "最小余量/mm", 96, "e"), ("recess", "凹入/mm", 80, "e"), ("pose", "朝向", 70, "center")):
+            self.port_table.heading(key, text=label, anchor=anchor)
+            self.port_table.column(key, width=width, minwidth=55, anchor=anchor)
+        self.port_table.grid(row=0, column=0, sticky="nsew")
+        scrollbar = ttk.Scrollbar(port_box, orient="vertical", command=self.port_table.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        self.port_table.configure(yscrollcommand=scrollbar.set)
+        self.port_table.bind("<<TreeviewSelect>>", self._port_selected)
+        for table in (self.height_table, self.port_table):
+            table.tag_configure("fail", foreground=RED)
+            table.tag_configure("incomplete", foreground="#8b5b19")
+            table.tag_configure("pending", foreground=MUTED)
+        self.assembly_canvas_title = tk.StringVar(value="实际计算的高度剖面 / 接口 U-Z 投影")
+        ttk.Label(drawings, textvariable=self.assembly_canvas_title, style="Caption.TLabel", wraplength=370).grid(row=0, column=0, sticky="w", pady=(0, 8))
+        self.assembly_canvas = tk.Canvas(drawings, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER, width=350, height=340)
+        self.assembly_canvas.grid(row=1, column=0, sticky="nsew")
+        self.assembly_canvas.bind("<Configure>", lambda e: self._draw_assembly())
+        ttk.Label(drawings, text="二维投影与安装高度包络；不代表完整三维干涉或插拔路径验收。", style="Caption.TLabel", wraplength=340).grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.assembly_detail_label = ttk.Label(tab, textvariable=self.assembly_detail, style="Sheet.TLabel", wraplength=850, justify="left")
+        self.assembly_detail_label.grid(row=3, column=0, sticky="ew", pady=(12, 0))
+        tab.bind("<Configure>", lambda e: self.assembly_detail_label.configure(wraplength=max(300, e.width - 15)))
+        self._height_rows, self._port_rows = [], []
+
+    @staticmethod
+    def _number_text(value, decimals=2):
+        return "—" if value is None else f"{float(value):.{decimals}f}"
+
+    @staticmethod
+    def _status_text(status):
+        return {"pass": "通过", "fail": "不通过", "incomplete": "缺失", "pending": "待检查"}.get(status, "—")
+
+    def _populate_assembly(self):
+        if not hasattr(self, "height_table"):
+            return
+        self.height_table.delete(*self.height_table.get_children())
+        self.port_table.delete(*self.port_table.get_children())
+        assembly = (self.result or {}).get("assembly") if self.assembly_data is not None else None
+        if assembly:
+            self._height_rows = assembly.get("height_rows", [])
+            self._port_rows = assembly.get("port_rows", [])
+            missing = sum(row.get("status") == "incomplete" for row in self._height_rows + self._port_rows) + len(assembly.get("missing", []))
+            failures = sum(row.get("status") == "fail" for row in self._height_rows + self._port_rows)
+            prefix = "上次结果（待重检） · " if self.dirty else ""
+            self.assembly_summary.set(prefix + f"高度 {len(self._height_rows)} 项 / 接口 {len(self._port_rows)} 项 · 不通过 {failures} · 缺失 {missing}")
+        else:
+            self._height_rows = [{"ref": component["ref"], "status": "pending", "message": "已读取原生元件；装配检查尚未执行。"}
+                                 for component in (self.pcb or {}).get("components", [])]
+            self._port_rows = []
+            self.assembly_summary.set("已读取原生元件，尚未执行高度与接口检查。" if self._height_rows else "请选择装配尺寸文件（JSON），并从原生工程读取真实元件后检查。")
+        for index, row in enumerate(self._height_rows):
+            self.height_table.insert("", "end", iid=str(index), values=(row.get("ref", "—"),
+                self._number_text(row.get("max_height_mm")), self._number_text(row.get("clearance_mm")),
+                self._number_text(row.get("required_clearance_mm")), self._status_text(row.get("status"))), tags=(row.get("status", "pending"),))
+        for index, row in enumerate(self._port_rows):
+            margins = row.get("margins_mm") or {}
+            least = min(margins.values()) if margins else None
+            pose = "通过" if row.get("orientation_passed") is True else "不符" if row.get("orientation_passed") is False else "—"
+            self.port_table.insert("", "end", iid=str(index), values=(row.get("id", row.get("ref", "—")),
+                self._status_text(row.get("status")), self._number_text(least), self._number_text(row.get("recess_mm")), pose), tags=(row.get("status", "pending"),))
+        self.assembly_view = None
+        if assembly and assembly.get("missing"):
+            labels = {"base_z_mm": "底板基准Z", "standoff_mm": "铜柱高度", "pcb_thickness_mm": "PCB厚度",
+                      "lid_inner_z_mm": "上盖内表面Z", "required_top_clearance_mm": "顶面要求间隙", "required_bottom_clearance_mm": "底面要求间隙"}
+            self.assembly_detail.set("堆叠尺寸缺失：" + "、".join(labels.get(key, key) for key in assembly["missing"]) + "。请补齐装配依据后重新检查。")
+        else:
+            self.assembly_detail.set("选中高度行查看间隙与依据，选中接口行查看包络、开口、朝向与凹入。缺失值不按零处理。")
+        self._draw_assembly()
+
+    def _height_selected(self, _event=None):
+        selected = self.height_table.selection()
+        if not selected:
+            return
+        row = self._height_rows[int(selected[0])]
+        self.assembly_view = ("height", row)
+        ref = row.get("ref", "—")
+        source = row.get("source") or {}
+        if row.get("status") in ("pending", "incomplete"):
+            names = {"max_height_mm": "最大安装高度", "component_profile": "元件高度配置", "source": "尺寸依据",
+                     "native_component": "原生元件", "footprint_profile_mismatch": "封装与尺寸依据一致性"}
+            missing = "、".join(names.get(item, item) for item in row.get("missing", []))
+            self.assembly_detail.set(f'{ref} · {row.get("message", "信息不全，不能判定通过。")}' + (f"\n缺少或不匹配：{missing}" if missing else ""))
+        else:
+            self.assembly_detail.set(f'{ref} · 最大安装高度 {row["max_height_mm"]:.2f} mm · 剩余间隙 {row["clearance_mm"]:.2f} mm / 要求 {row["required_clearance_mm"]:.2f} mm\n'
+                f'要求余量差额 {row["shortfall_mm"]:.2f} mm · 实际包络干涉 {row["actual_collision_mm"]:.2f} mm · 依据：{source.get("title", "—")}')
+        self._draw_assembly()
+
+    def _port_selected(self, _event=None):
+        selected = self.port_table.selection()
+        if not selected:
+            return
+        row = self._port_rows[int(selected[0])]
+        self.assembly_view = ("port", row)
+        if row.get("status") == "incomplete":
+            labels = {"native_component": "原生元件", "wall": "侧板基准", "envelope_source": "包络依据",
+                      "datum_local_xy_mm": "接口局部基准", "outward_local_xy": "接口朝向", "u_axis_local_xy": "接口宽度轴",
+                      "u_limits_mm": "接口宽度范围", "z_limits_mm": "接口高度范围", "opening_layer": "开口图层",
+                      "required_clearance_mm": "要求净余量", "recess_limits_mm": "允许凹入范围",
+                      "unique_opening_layer": "唯一矩形开口", "native_rotation": "原生元件姿态", "supported_top_side": "受支持的顶面姿态"}
+            self.assembly_detail.set(f'{row.get("id", "接口")} · {row.get("message", "信息不全")}\n缺少：' + "、".join(labels.get(key, key) for key in row.get("missing", [])))
+        else:
+            cn = {"left": "左", "right": "右", "bottom": "下", "top": "上"}
+            margins = " / ".join(f"{cn[key]} {value:.2f}" for key, value in (row.get("margins_mm") or {}).items())
+            self.assembly_detail.set(f'{row.get("id", "接口")} · 开口净余量 {margins} mm / 要求 {self._number_text(row.get("required_clearance_mm"))} mm\n'
+                f'凹入 {self._number_text(row.get("recess_mm"))} mm · 朝向 {"通过" if row.get("orientation_passed") else "不符"} · {row.get("message", "")}')
+        self._draw_assembly()
+
+    def _draw_assembly(self):
+        if not hasattr(self, "assembly_canvas"):
+            return
+        canvas = self.assembly_canvas
+        canvas.delete("all")
+        width, height = max(200, canvas.winfo_width()), max(200, canvas.winfo_height())
+        if not self.assembly_view:
+            incomplete_stack = ((self.result or {}).get("assembly") or {}).get("missing")
+            text = "堆叠尺寸缺失\n不能计算有效高度或开口结论" if incomplete_stack else "选择元件高度或接口行\n显示本次实际计算的剖面 / 投影"
+            canvas.create_text(width / 2, height / 2, text=text, width=width - 40,
+                font=("Microsoft YaHei UI", 11), fill=MUTED, justify="center")
+            return
+        kind, row = self.assembly_view
+        if kind == "port":
+            self.assembly_canvas_title.set(f'{row.get("id", "接口")} · U-Z 包络与开口投影 / mm')
+            envelope, opening = row.get("envelope_uz_mm"), row.get("opening_uz_mm")
+            if not envelope or not opening:
+                canvas.create_text(width / 2, height / 2, text="接口尺寸或依据缺失\n不能绘制有效通过图", width=width - 40, fill=MUTED, justify="center")
+                return
+            u0, z0, u1, z1 = min(envelope[0], opening[0]), min(envelope[1], opening[1]), max(envelope[2], opening[2]), max(envelope[3], opening[3])
+            scale = min((width - 90) / max(u1-u0, 1), (height - 125) / max(z1-z0, 1))
+            left, bottom = (width - (u1-u0)*scale)/2, (height - (z1-z0)*scale)/2
+            def xy(u, z):
+                return left + (u-u0)*scale, height - bottom - (z-z0)*scale
+            def rect(box):
+                return (*xy(box[0], box[3]), *xy(box[2], box[1]))
+            canvas.create_rectangle(rect(opening), fill="#eef2f5", outline="#7b8993", width=2)
+            canvas.create_rectangle(rect(envelope), fill="", outline=BLUE if row.get("passed") else RED, width=3)
+            for u in (u0, u1):
+                x, y = xy(u,z0)
+                canvas.create_text(x,y+20,text=f"{u:.2f}",font=("Consolas",9),fill=MUTED)
+            for z in (z0,z1):
+                x,y=xy(u0,z)
+                canvas.create_text(x-9,y,text=f"{z:.2f}",font=("Consolas",9),fill=MUTED,anchor="e")
+            canvas.create_text(12,12,text="Z / mm",anchor="nw",fill=MUTED)
+            canvas.create_text(width-12,height-12,text="U / mm",anchor="se",fill=MUTED)
+            canvas.create_text(width/2,35,text="灰：侧板开口   蓝/红：接口安装包络",width=width-30,fill=MUTED,font=("Microsoft YaHei UI",9))
+        else:
+            self.assembly_canvas_title.set(f'{row.get("ref", "元件")} · X-Z 高度包络（元件以高度线表示）')
+            assembly = (self.result or {}).get("assembly") or {}
+            stack = assembly.get("stack") or {}
+            if row.get("z_min_mm") is None or not stack:
+                canvas.create_text(width/2,height/2,text="安装高度或依据缺失\n不按零高度绘制",width=width-40,fill=MUTED,justify="center")
+                return
+            outline = (self.result or {}).get("outline") or []
+            xs = [point[0] for point in outline] or [0,60]
+            minx,maxx=min(xs),max(xs)
+            component = next((item for item in (self.pcb or {}).get("components", []) if item.get("ref")==row.get("ref")), None)
+            if component is None:
+                return
+            point = transform_point([component["x"],component["y"]],self.config)
+            minx,maxx=min(minx,point[0]),max(maxx,point[0])
+            minz=min(stack["base_z_mm"],row["z_min_mm"])-2
+            maxz=max(stack["lid_inner_z_mm"],row["z_max_mm"])+4
+            sx=(width-100)/max(maxx-minx,1)
+            sz=(height-100)/max(maxz-minz,1)
+            def xy(x,z):
+                return 60+(x-minx)*sx,height-45-(z-minz)*sz
+            for key,label,color in (("base_z_mm","底板",MUTED),("lid_inner_z_mm","上盖内面",MUTED)):
+                x0,y=xy(minx,stack[key]); x1,_=xy(maxx,stack[key])
+                canvas.create_line(x0,y,x1,y,fill=color,width=2)
+                canvas.create_text(x0,y-7,text=f'{label} Z={stack[key]:.2f}',anchor="sw",fill=color,font=("Microsoft YaHei UI",9))
+            canvas.create_rectangle(*xy(minx,stack["pcb_top_z_mm"]),*xy(maxx,stack["pcb_bottom_z_mm"]),fill="#dfe9ef",outline=BLUE)
+            x,y0=xy(point[0],row["z_min_mm"]); _,y1=xy(point[0],row["z_max_mm"])
+            color=BLUE if row.get("passed") else RED
+            canvas.create_line(x,y0,x,y1,fill=color,width=10)
+            label_left = x > width * .65
+            canvas.create_text(x-12 if label_left else x+10,(y0+y1)/2,text=f'{row["max_height_mm"]:.2f} mm',anchor="e" if label_left else "w",fill=color,font=("Consolas",10))
+            canvas.create_text(width/2,18,text=f'间隙 {row["clearance_mm"]:.2f} / 要求 {row["required_clearance_mm"]:.2f} mm',fill=color,font=("Microsoft YaHei UI",10))
+            canvas.create_text(10,12,text="Z / mm",anchor="nw",fill=MUTED)
+            canvas.create_text(width-12,height-12,text="X / mm",anchor="se",fill=MUTED)
+            for xval in (minx,maxx):
+                px,py=xy(xval,minz)
+                canvas.create_text(px,py+16,text=f"{xval:.1f}",fill=MUTED,font=("Consolas",9))
+        if self.dirty:
+            canvas.create_text(width-10,height-30,text="上次结果 · 待重检",anchor="se",fill=MUTED,font=("Microsoft YaHei UI",9))
 
     def _browse_exe(self):
         path = filedialog.askopenfilename(parent=self.root, title="选择嘉立创 EDA 专业版", filetypes=[("Windows 程序", "*.exe")])
@@ -274,6 +526,30 @@ class App:
         if path:
             self._set_panel(Path(path))
 
+    def choose_assembly(self):
+        path = filedialog.askopenfilename(parent=self.root, title="选择装配尺寸文件（JSON）", filetypes=[("装配尺寸 JSON", "*.json")])
+        if path:
+            self._set_assembly(Path(path))
+
+    def _set_assembly(self, path):
+        try:
+            data = load_assembly_file(path)
+        except Exception as exc:
+            self._show_error("装配参数读取失败", exc)
+            return False
+        self.assembly_path, self.assembly_data = Path(path), data
+        self.assembly_label.set(self.assembly_path.name)
+        self._setting_changed()
+        self._populate_assembly()
+        self.status_var.set("已读取装配尺寸及侧板 DXF；重新检查后计算高度间隙和接口包络。")
+        return True
+
+    def _clear_assembly(self):
+        self.assembly_path = self.assembly_data = None
+        self.assembly_label.set("尚未选择装配尺寸（JSON）；高度与接口未检查")
+        self._setting_changed()
+        self._populate_assembly()
+
     def _set_panel(self, path):
         try:
             panel = read_dxf(path)
@@ -289,21 +565,56 @@ class App:
         self._build_pairs()
         self._draw()
 
+    def _load_sample_cases(self):
+        defaults = [
+            {"id": "baseline", "name": "正常配合", "project": "samples/baseline/四孔测试.eprj3", "dxf": "samples/panels/normal.dxf"},
+            {"id": "h3-offset", "name": "H3 右移 2 mm", "project": "samples/h3-offset/四孔测试.eprj3", "dxf": "samples/panels/normal.dxf"},
+            {"id": "overrun", "name": "右边界越界", "project": "samples/baseline/四孔测试.eprj3", "dxf": "samples/panels/narrow.dxf"},
+        ]
+        manifest = self.project_root / "samples" / "cases.json"
+        if not manifest.is_file():
+            return defaults, None
+        try:
+            data = json.loads(manifest.read_text("utf-8-sig"))
+            if not isinstance(data, dict) or data.get("schema") != "board-shell-cases/1" or not isinstance(data.get("cases"), list):
+                raise ValueError("样例清单格式不受支持")
+            entries = {item["id"]: item for item in defaults}
+            for item in data["cases"]:
+                if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key] for key in ("id", "name", "project", "dxf")):
+                    raise ValueError("样例缺少名称或输入文件")
+                for key in ("project", "dxf", "assembly"):
+                    if item.get(key):
+                        path = (self.project_root / item[key]).resolve()
+                        path.relative_to((self.project_root / "samples").resolve())
+                entries[item["id"]] = item
+            values = list(entries.values())
+            if len({item["name"] for item in values}) != len(values):
+                raise ValueError("样例显示名称重复")
+            return values, None
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            return defaults, f"新增样例清单未载入：{exc}；仍可手动选择真实输入文件。"
+
     def load_sample(self, case="正常配合"):
-        """Select real local inputs, then list native PCBs; never inject a result."""
-        names = {"正常配合": ("baseline", "normal.dxf"), "baseline": ("baseline", "normal.dxf"), "H3 右移 2 mm": ("h3-offset", "normal.dxf"), "h3-offset": ("h3-offset", "normal.dxf"), "右边界越界": ("baseline", "narrow.dxf"), "overrun": ("baseline", "narrow.dxf")}
-        folder, panel_name = names.get(case, names["正常配合"])
-        project = self.project_root / "samples" / folder / "四孔测试.eprj3"
-        dxf = self.project_root / "samples" / "panels" / panel_name
+        """Choose actual native/DXF/assembly input files; never inject a result."""
+        entry = next((item for item in self.sample_cases if case in (item["id"], item["name"])), None)
+        if entry is None:
+            self._show_error("样例名称不存在", "请从当前样例清单选择，或手动指定真实原生工程、DXF 与装配 JSON。")
+            return
+        self.sample_var.set(entry["name"])
+        project = self.project_root / entry["project"]
+        dxf = self.project_root / entry["dxf"]
         if not project.is_file() or not dxf.is_file():
             self._show_error("样例文件缺失", "请确认 samples 目录与程序放在一起，然后重新选择样例。")
             return
         self._set_project(project)
         self._set_panel(dxf)
-        self.origin_x.set("0.00")
-        self.origin_y.set("0.00")
-        self.rotation.set("0")
-        self.tolerance.set("0.30")
+        self._clear_assembly()
+        if entry.get("assembly") and not self._set_assembly(self.project_root / entry["assembly"]):
+            return
+        self.origin_x.set(str(entry.get("origin_x", "0.00")))
+        self.origin_y.set(str(entry.get("origin_y", "0.00")))
+        self.rotation.set(str(entry.get("rotation_deg", "0")))
+        self.tolerance.set(str(entry.get("tolerance_mm", "0.30")))
         self.status_var.set("已选择原创样例；正在通过 EDA 读取可选 PCB 清单。")
         self.read_project_list()
 
@@ -331,28 +642,50 @@ class App:
 
     def _build_pairs(self):
         previous = {k: v.get() for k, v in self.pair_vars.items()}
+        previous_selected = {key: var.get() for key, var in self.hole_selected_vars.items()}
         for child in self.pair_frame.winfo_children():
             child.destroy()
-        self.pair_vars, self.pair_choices = {}, {}
+        self.pair_vars, self.pair_choices, self.hole_selected_vars, self.pair_combos = {}, {}, {}, {}
         self.pair_canvas.yview_moveto(0)
         if not self.pcb or not self.panel:
             text = "首次检查将读取孔位，建立配对建议。\n检查前需确认安装范围与原点。" if self.pcbs and self.panel else "读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。"
             ttk.Label(self.pair_frame, text=text, style="Muted.TLabel", wraplength=308, justify="left").pack(anchor="w")
+            self.hole_count_var.set("读取后显式选取安装孔；未选候选不判定。")
             return
         panel_holes = self.panel.get("holes", [])
         self.pair_choices = {f'{h["layer"]} · {h["id"]}': h["id"] for h in panel_holes}
         self.pair_frame.columnconfigure(1, weight=1)
+        defaults = set(self.pcb.get("default_selected_hole_ids", [hole["id"] for hole in self.pcb.get("holes", [])]))
         for idx, hole in enumerate(self.pcb.get("holes", [])):
-            ttk.Label(self.pair_frame, text=hole.get("name") or hole["id"]).grid(row=idx, column=0, sticky="w", padx=(0, 10), pady=2)
+            selected = tk.BooleanVar(value=previous_selected.get(hole["id"], hole["id"] in defaults))
+            label = (hole.get("name") or hole["id"]) + (" PTH" if hole.get("metallized") else " NPTH")
+            ttk.Checkbutton(self.pair_frame, text=label, variable=selected,
+                command=self._hole_selection_changed).grid(row=idx, column=0, sticky="w", padx=(0, 8), pady=2)
+            self.hole_selected_vars[hole["id"]] = selected
             value = previous.get(hole["id"], "")
             if value not in self.pair_choices:
                 matches = [label for label, ident in self.pair_choices.items() if next(h for h in panel_holes if h["id"] == ident)["layer"] == hole.get("name")]
                 value = matches[0] if len(matches) == 1 else ""
             var = tk.StringVar(value=value)
-            combo = ttk.Combobox(self.pair_frame, textvariable=var, values=["未配对"] + list(self.pair_choices), state="readonly", width=18)
+            combo = ttk.Combobox(self.pair_frame, textvariable=var, values=["未配对"] + list(self.pair_choices), state="readonly" if selected.get() else "disabled", width=14)
             combo.grid(row=idx, column=1, sticky="ew", pady=2)
             var.trace_add("write", self._setting_changed)
             self.pair_vars[hole["id"]] = var
+            self.pair_combos[hole["id"]] = combo
+        self._update_hole_count()
+
+    def _update_hole_count(self):
+        total = len(self.hole_selected_vars)
+        selected = sum(var.get() for var in self.hole_selected_vars.values())
+        self.hole_count_var.set(f"圆孔候选 {total} · 选检 {selected} · 其余不判定")
+
+    def _hole_selection_changed(self):
+        self._update_hole_count()
+        for ident, combo in self.pair_combos.items():
+            combo.configure(state="readonly" if self.hole_selected_vars[ident].get() else "disabled")
+        self._setting_changed()
+        if not self.result:
+            self._draw()
 
     def _make_config(self):
         if not self.panel:
@@ -367,12 +700,19 @@ class App:
             raise ValidationError("原点和容差需要填写数字；角度请选择 0、90、180 或 270。")
         if not all(math.isfinite(v) for v in (ox, oy, tol, edge)) or tol < 0 or edge < 0:
             raise ValidationError("原点必须是有限数字，容差必须是非负有限数字。")
-        pairs = {pid: self.pair_choices.get(var.get()) for pid, var in self.pair_vars.items()}
+        selected = [ident for ident, var in self.hole_selected_vars.items() if var.get()]
+        if self.pcb and not selected:
+            raise ValidationError("请勾选至少一个需要与底板校核的安装孔候选；普通电子 PTH 不会自动纳入。")
+        pairs = {pid: self.pair_choices.get(self.pair_vars[pid].get()) for pid in selected}
         if any(v is None for v in pairs.values()):
             raise ValidationError("存在未配对的 PCB 安装孔，请在左侧逐孔选择对应的底板孔。")
-        return {"area_id": area_id, "pairs": pairs, "origin_x": ox, "origin_y": oy,
+        config = {"area_id": area_id, "pairs": pairs, "origin_x": ox, "origin_y": oy,
                 "rotation_deg": rotation, "tolerance_mm": tol, "edge_tolerance_mm": edge,
+                "selected_hole_ids": selected,
                 "independent_holes_confirmed": self.independent_holes_confirmed.get()}
+        if self.assembly_data is not None:
+            config["assembly"] = self.assembly_data
+        return config
 
     def run_check(self):
         if self.busy:
@@ -398,6 +738,19 @@ class App:
             self.status_var.set("磁盘上的 DXF 已改变，已重新读取。请确认安装范围和孔位配对，再点击检查。")
             return
         self.panel = fresh_panel
+        if self.assembly_path is not None:
+            try:
+                fresh_assembly = load_assembly_file(self.assembly_path)
+            except Exception as exc:
+                self._show_error("装配参数重新读取失败", exc)
+                return
+            if fresh_assembly["source_files"] != self.assembly_data.get("source_files"):
+                self.assembly_data = fresh_assembly
+                self._setting_changed()
+                self.summary_var.set("装配输入已更新，请确认后重检")
+                self.status_var.set("装配 JSON 或侧板 DXF 已改变；已重新读取，请确认版本后再次检查。")
+                return
+            self.assembly_data = fresh_assembly
         try:
             config = self._make_config()
         except Exception as exc:
@@ -416,7 +769,7 @@ class App:
         for widget in self.action_controls:
             widget.state(["disabled"])
         for child in self.pair_frame.winfo_children():
-            if isinstance(child, ttk.Combobox):
+            if isinstance(child, (ttk.Combobox, ttk.Checkbutton)):
                 child.state(["disabled"])
         def worker():
             try:
@@ -454,7 +807,10 @@ class App:
             widget.state(["!disabled"])
         for child in self.pair_frame.winfo_children():
             if isinstance(child, ttk.Combobox):
-                child.state(["!disabled", "readonly"])
+                ident = next((key for key, value in self.pair_combos.items() if value is child), None)
+                child.configure(state="readonly" if ident and self.hole_selected_vars[ident].get() else "disabled")
+            elif isinstance(child, ttk.Checkbutton):
+                child.state(["!disabled"])
         self.export_button.state(["disabled"])
 
     def _on_project_list(self, data):
@@ -474,11 +830,12 @@ class App:
 
     def _on_geometry(self, pcb, config):
         self.pcb = pcb
-        if pcb.get("component_count", 0) > 0:
+        if pcb.get("component_count", 0) > 0 and pcb.get("coverage", {}).get("status") != "complete":
             self.scope_check.grid()
         else:
             self.scope_check.grid_remove()
         self._build_pairs()
+        self._populate_assembly()
         warnings = pcb.get("warnings", [])
         if warnings:
             self.status_var.set("；".join(map(str, warnings)))
@@ -486,8 +843,8 @@ class App:
         # approving them. The operator sees the proposal and explicitly reruns.
         if not config.get("pairs"):
             self.summary_var.set("孔位已读取，请确认配对")
-            self.evidence_var.set(f'PCB {pcb.get("pcb_id", "")} · {len(pcb.get("holes", []))} 个支持的圆形安装孔')
-            self.status_var.set("已读取原生几何；请确认左侧安装孔配对，再点击检查。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
+            self.evidence_var.set(f'原生元件 {len(pcb.get("components", []))} · 圆孔候选 {len(pcb.get("holes", []))} · 请勾选安装对象并确认配对')
+            self.status_var.set("已读取原生几何；请勾选需要校核的安装孔并确认配对，再点击检查。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
             self._draw()
             return
         try:
@@ -498,9 +855,22 @@ class App:
             return
         self.config, self.result, self.dirty = config, result, False
         failed = sum(not row["passed"] for row in result["rows"])
-        self.summary_var.set("检查通过" if result["passed"] else (f"发现 {failed} 个孔位超差" if failed else "发现板框越界"))
-        self.result_label.configure(foreground=GREEN if result["passed"] else RED)
-        self.evidence_var.set(f'{datetime.now():%H:%M:%S} 重新读取原生工程 · EDA {pcb.get("eda_version", "—")} · {len(result["rows"])} 个配对安装孔')
+        assembly = result.get("assembly")
+        if result.get("status") == "incomplete":
+            self.summary_var.set("信息不全，不能判定通过")
+            self.result_label.configure(foreground="#8b5b19")
+        elif result["passed"]:
+            self.summary_var.set("装配预检通过" if assembly else "二维孔位与板框通过")
+            self.result_label.configure(foreground=GREEN)
+        else:
+            if failed:
+                self.summary_var.set(f"发现 {failed} 个孔位超差")
+            elif max(result.get("board_overrun", {}).values(), default=0) > config.get("edge_tolerance_mm", .01):
+                self.summary_var.set("发现板框越界")
+            else:
+                self.summary_var.set("高度或接口检查未通过")
+            self.result_label.configure(foreground=RED)
+        self.evidence_var.set(f'{datetime.now():%H:%M:%S} 原生重读 · EDA {pcb.get("eda_version", "—")} · 元件 {len(pcb.get("components", []))} · 选检孔 {len(result["rows"])}/{len(pcb.get("holes", []))}')
         edges, cn = result.get("board_overrun", {}), {"left": "左", "right": "右", "top": "上", "bottom": "下"}
         self.edge_var.set("板框越界：" + "    ".join(f'{cn[k]} {float(edges.get(k, 0)):.2f} mm' for k in ("left", "right", "bottom", "top")))
         self.table.delete(*self.table.get_children())
@@ -513,6 +883,7 @@ class App:
         self.status_var.set("本地检查完成；原始工程未写入。可选择孔位定位，或导出可复算报告。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
         self.export_button.state(["!disabled"])
         self._draw()
+        self._populate_assembly()
 
     def _panel_hole_name(self, hole_id):
         return next((h["layer"] for h in (self.panel or {}).get("holes", []) if h["id"] == hole_id), hole_id)
@@ -535,6 +906,9 @@ class App:
             self.result_label.configure(foreground=INK)
             self.export_button.state(["disabled"])
             self.status_var.set("当前叠图与结果属于上次参数；请重新读取并检查以更新。")
+            if hasattr(self, "assembly_summary"):
+                self.assembly_summary.set("上次装配结果（待重检）；当前参数变化后尚未形成新结论。")
+                self._draw_assembly()
 
     def _clear_result(self):
         self.result = self.config = self.selected_hole = None
@@ -547,6 +921,7 @@ class App:
         self.table.delete(*self.table.get_children())
         self.export_button.state(["disabled"])
         self._draw()
+        self._populate_assembly()
 
     def _show_error(self, title, error):
         self.summary_var.set(title)
@@ -555,6 +930,8 @@ class App:
         self.evidence_var.set("本次操作未完成；修正输入后可重试。")
         self.export_button.state(["disabled"])
         self.dirty = True
+        self._draw()
+        self._draw_assembly()
 
     def _draw(self):
         if not hasattr(self, "canvas"):
@@ -638,8 +1015,11 @@ class App:
                 except Exception:
                     x, y = xy(hole["x"], hole["y"])
                 r = max(3, hole["diameter"] * scale / 2)
-                c.create_oval(x - r, y - r, x + r, y + r, outline=BLUE, width=2)
-                c.create_text(x + r + 6, y - r - 4, text=hole.get("name", hole["id"]), fill=BLUE, anchor="sw", font=("Microsoft YaHei UI", 10))
+                selected = self.hole_selected_vars.get(hole["id"])
+                color = BLUE if selected and selected.get() else "#919da6"
+                c.create_oval(x - r, y - r, x + r, y + r, outline=color, width=2 if color == BLUE else 1)
+                if color == BLUE:
+                    c.create_text(x + r + 6, y - r - 4, text=hole.get("name", hole["id"]), fill=BLUE, anchor="sw", font=("Microsoft YaHei UI", 10))
         if self.dirty and self.result:
             c.create_text(width - 14, 14, text="上次检查结果 · 待更新", fill=MUTED, anchor="ne", font=("Microsoft YaHei UI", 9))
 
@@ -659,6 +1039,9 @@ class App:
             if dxf_digest != self.panel.get("source_sha256") or not project_matches_snapshot(self.project_path, self.pcb):
                 self._show_error("源文件已改变，请重新检查", "检查完成后原生工程或 DXF 已在磁盘上变化；请重新读取并检查，再导出与该版本一致的报告。")
                 return None
+            if self.assembly_path is not None and not assembly_matches_snapshot(self.assembly_path, self.assembly_data):
+                self._show_error("装配输入已改变，请重新检查", "装配 JSON 或侧板 DXF 已变化；请重新读取并检查，不能将旧几何与新版本材料混用。")
+                return None
         except Exception as exc:
             self._show_error("无法确认源文件版本", f"请确认输入文件仍存在，重新检查后导出。{exc}")
             return None
@@ -667,8 +1050,10 @@ class App:
         if not target_dir:
             return None
         try:
-            paths = export_report(target_dir, self.pcb, self.panel, self.config, self.result,
-                source_info={"eda_project": self.project_path, "plate_dxf": self.panel_path})
+            sources = {"eda_project": self.project_path, "plate_dxf": self.panel_path}
+            if self.assembly_path is not None:
+                sources["assembly_json"] = self.assembly_path
+            paths = export_report(target_dir, self.pcb, self.panel, self.config, self.result, source_info=sources)
         except Exception as exc:
             self._show_error("报告导出失败", exc)
             return None

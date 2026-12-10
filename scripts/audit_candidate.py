@@ -30,17 +30,20 @@ TEXT_EXTENSIONS = {
     ".py", ".pyw", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonl",
     ".txt", ".md", ".html", ".htm", ".css", ".svg", ".toml", ".ini", ".cfg", ".yml",
     ".yaml", ".bat", ".cmd", ".spec", ".csv", ".xml", ".eprj3", ".epcb2", ".esch2", ".dxf",
+    ".efoo", ".efoo2", ".esym", ".esym2", ".edev", ".edev2", ".edevice", ".elib",
     ".tcl", ".msg", ".properties", ".env", ".gitignore", ".gitattributes",
 }
 DOC_EXTENSIONS = {".md", ".txt", ".html", ".htm"}
-EDA_EXTENSIONS = {".eprj", ".eprj2", ".eprj3", ".epcb", ".epcb2", ".esch", ".esch2", ".elib", ".elibz", ".dxf"}
+NATIVE_TEXT_EXTENSIONS = {".eprj", ".eprj2", ".eprj3", ".epcb", ".epcb2", ".esch", ".esch2",
+                          ".efoo", ".efoo2", ".esym", ".esym2", ".edev", ".edev2", ".edevice", ".elib"}
+TEXT_EXTENSIONS |= NATIVE_TEXT_EXTENSIONS
+EDA_EXTENSIONS = NATIVE_TEXT_EXTENSIONS | {".elibz", ".dxf"}
 PRIVATE_CAD_EXTENSIONS = {".sldprt", ".sldasm", ".slddrw", ".dwg", ".dwt", ".step", ".stp", ".iges", ".igs", ".x_t", ".x_b"}
 INSTALLER_EXTENSIONS = {".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".msp", ".cab", ".iss", ".nsi", ".nsh"}
 BINARY_EXTENSIONS = {".exe", ".dll", ".pyd", ".so", ".dylib", ".lib", ".a"}
 ARCHIVE_EXTENSIONS = {".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz", ".whl"}
-# Split these literals so including this audit script does not itself introduce
-# the exact private identifiers that it is intended to detect.
-KNOWN_ACCOUNT = "0819f05c4eef4c71" + "ace90d822a990e87"
+# Library UUIDs identify required EDA library bindings, not user accounts.
+# Ownership is audited by the meaning of native metadata fields below.
 PRIVATE_PROJECT_PATH = "/".join(("D:", "Codex数据", "项目", "New project"))
 FORBIDDEN_PACKAGE = re.compile(r"pyside\d*|pyqt\d*|win32com|comtypes|autocad|solidworks", re.I)
 OLD_CODE = re.compile(
@@ -137,6 +140,60 @@ def _imports(text: str, relative: str) -> tuple[list[dict], list[dict]]:
             else:
                 errors.append({"line": node.lineno, "reason": "发现目标不是字面量的动态导入，无法确认依赖白名单"})
     return records, errors
+
+
+def _native_ownership(content: str) -> tuple[list[dict], list[dict]]:
+    """Inspect native JSON or JSONL envelopes by field context, never UUID value."""
+    records, findings, errors = [], [], []
+    try:
+        records.append((json.loads(content), None))
+    except (ValueError, TypeError):
+        for line_no, line in enumerate(content.splitlines(), 1):
+            text = line.strip()
+            if not text:
+                continue
+            if text.endswith("|"):
+                text = text[:-1]
+            pieces = text.split("||", 1) if "||" in text else [text]
+            try:
+                for piece in pieces:
+                    # Native JSONL empty payloads are deletion/tombstone rows.
+                    # Their headers still need scanning; they have no value.
+                    records.append((json.loads(piece) if piece.strip() else None, line_no))
+            except (ValueError, TypeError):
+                errors.append({"line": line_no, "reason": "原生元数据无法按 JSON/JSONL 完整解码，所有者字段检查未完成"})
+    if not records and not errors:
+        errors.append({"line": None, "reason": "原生文本为空，所有者字段检查未完成"})
+    def walk(value, parts, line):
+        if isinstance(value, dict):
+            for key, child in value.items():
+                trail = parts + [str(key)]
+                lowered = [part.casefold() for part in trail]
+                owner_field = str(key).casefold() in {"owner_uuid", "creator_uuid", "modifier_uuid"}
+                owner_field = owner_field or lowered[-2:] == ["owner", "uuid"]
+                if owner_field and child not in (None, "", [], {}):
+                    findings.append({"line": line, "field": ".".join(trail)})
+                walk(child, trail, line)
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                walk(child, parts + [str(index)], line)
+    for value, line in records:
+        walk(value, [], line)
+    return findings, errors
+
+
+def _local_test_import(root: Path, relative: str, module: str) -> bool:
+    """Allow only a real test_*.py sibling of a module already inside tests/."""
+    source = root / relative
+    if "tests" not in [part.casefold() for part in Path(relative).parts[:-1]]:
+        return False
+    if not re.fullmatch(r"test_[A-Za-z0-9_]+", module):
+        return False
+    sibling = source.parent / (module + ".py")
+    try:
+        return sibling.is_file() and not _is_reparse(sibling)
+    except OSError:
+        return False
 
 
 def audit(root: Path, output: Path) -> dict:
@@ -298,8 +355,6 @@ def audit(root: Path, output: Path) -> dict:
                             continue
                     for line_no, line in enumerate(content.splitlines(), 1):
                         normalized = line.replace("\\\\", "/").replace("\\", "/")
-                        if KNOWN_ACCOUNT.casefold() in line.casefold():
-                            finding("error", "known-private-account", relative, "文本含已知私有账号标识，不在清单中复述该标识", line_no)
                         if PRIVATE_PROJECT_PATH.casefold() in normalized.casefold():
                             doc = suffix in DOC_EXTENSIONS and (any(part.casefold() == "docs" for part in Path(relative).parts[:-1]) or path.name.casefold() == "readme.md")
                             if doc and HISTORY_WORDS.search(line):
@@ -310,6 +365,14 @@ def audit(root: Path, output: Path) -> dict:
                             finding("error", "git-remote-configuration", relative, "检测到 Git 远端或子模块配置；本轮候选不应包含", line_no)
                         if special_git_config and re.search(r"\brefs/remotes/", line):
                             finding("error", "git-remote-configuration", relative, "检测到 Git 打包远端引用", line_no)
+                    if suffix in NATIVE_TEXT_EXTENSIONS:
+                        owners, metadata_errors = _native_ownership(content)
+                        for item in owners:
+                            finding("error", "native-owner-metadata", relative,
+                                    "原生所有者/创建者/修改者字段非空：" + item["field"], item["line"])
+                        for item in metadata_errors:
+                            finding("error", "native-metadata-unreadable", relative, item["reason"], item["line"])
+                            complete = False
                     if path.name.casefold().startswith("requirements") and suffix == ".txt":
                         build_only = "build" in path.name.casefold()
                         for line_no, line in enumerate(content.splitlines(), 1):
@@ -327,11 +390,12 @@ def audit(root: Path, output: Path) -> dict:
                         for item in modules:
                             module = item["module"]
                             root_module = module.partition(".")[0]
-                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES
+                            local_test = _local_test_import(root, relative, module)
+                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES or local_test
                             if FORBIDDEN_PACKAGE.search(module) or OLD_CODE.search(module):
                                 allowed = False
                             imported.append({"path": relative, **item, "allowed": allowed,
-                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "third-party-or-unknown"})
+                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "test-local" if local_test else "third-party-or-unknown"})
                             if not allowed:
                                 finding("error", "python-dependency-whitelist", relative, f"Python 导入不在标准库/board_shell 白名单内：{module}", item["line"])
                 except OSError as exc:
@@ -362,14 +426,14 @@ def audit(root: Path, output: Path) -> dict:
         "historical_document_references_ignored": historical_refs,
         "excluded_generated_outputs": excluded_outputs,
         "scope": ["逐文件 SHA-256 与长度", "路径/扩展名禁止项", "Python 源码 AST 与字面量动态导入",
-                  "受支持文本中的已知私有账号、旧工程路径及 Git 远端配置", "二进制文件名与标准库 ZIP 成员名"],
+                  "原生JSON/JSONL所有者字段、旧工程路径及Git远端配置（库UUID不按账号值误判）", "二进制文件名与标准库 ZIP 成员名"],
         "limitations": [
             "未执行候选代码、EDA 或安装器，未验证实际运行依赖与异机兼容。",
             "未反编译或逆向 EXE/DLL/PYD，不能证明二进制内部没有额外模块、路径、账号或行为。",
             "本产品 EXE 和 CPython 原生库只按文件名分类，未验证数字签名或二进制来源。",
             "标准库 ZIP 只列成员名，不分析其中字节码；其他压缩包按未审查而阻止放行。",
             "AST 导入分析不能发现所有反射、别名改写、exec 或二进制扩展中的动态加载；构建依赖声明仅列示，未安装或验证版本。",
-            "账号和旧路径检查针对明确列出的标识，不是对任意公司工程或个人信息的完整识别。",
+            "所有者检查针对明确的原生字段语义；库UUID关联不等于账号，仍不是任意个人信息的完整识别。",
             "文档中的历史来源/排除路径可按明确词语忽略；不把提及未支持 SW/CAD 的文案视为代码泄漏。",
             "pass 只表示本脚本覆盖的规则未发现阻断项，不是安全认证或完整验收通过。",
         ],

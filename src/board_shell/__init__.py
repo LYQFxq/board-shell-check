@@ -1,3 +1,3 @@
-"""Independent board and enclosure 2D assembly checking tool."""
-__version__ = "0.1.0"
+"""Independent board / enclosure geometric and sourced 2.5D assembly checks."""
+__version__ = "0.2.0"
 
