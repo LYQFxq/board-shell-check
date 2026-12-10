@@ -20,6 +20,12 @@ def main():
     parser.add_argument("--cli", default="E:/电脑软件/lceda-pro/lceda-pro.exe")
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     args = parser.parse_args()
+    # Frozen Windows applications may ignore PYTHONIOENCODING and inherit GBK.
+    # The CLI contract is UTF-8 JSON, including sourced part symbols such as Ø.
+    if args.project or args.version:
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="strict")
     from board_shell import __version__
     if args.version:
         print(__version__)
