@@ -1,0 +1,1639 @@
+{
+  "schema": "board-shell-control-board/native-variant-1",
+  "phase": "variant",
+  "component": "J1",
+  "requested": {
+    "dx_mm": 0,
+    "dy_mm": 0,
+    "eda_rotation_delta_deg": 90
+  },
+  "before": {
+    "pcb_id": "8e37378d72ac93fc",
+    "components": [
+      {
+        "ref": "C1",
+        "id": "424ee7ba649ae82e",
+        "x_mm": 28.701039879999996,
+        "y_mm": 44.999998899999994,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "424ee7ba649ae82ee14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 29.400499999999997,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "424ee7ba649ae82ee15",
+            "number": "1",
+            "net": "TIMING",
+            "x_mm": 28.000960000000003,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C2",
+        "id": "90f189a3b0b78532",
+        "x_mm": 43.70104036,
+        "y_mm": 35.00000112,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "90f189a3b0b78532e14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 44.40174,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "90f189a3b0b78532e15",
+            "number": "1",
+            "net": "CONT",
+            "x_mm": 43.002199999999995,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C3",
+        "id": "065a17e6e10a42aa",
+        "x_mm": 40.70103874,
+        "y_mm": 22.999999719999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "065a17e6e10a42aae14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 41.402,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "065a17e6e10a42aae15",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 39.999919999999996,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C4",
+        "id": "a22d6224bd977ac3",
+        "x_mm": 58.499359760000004,
+        "y_mm": 39.99999874,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "a22d6224bd977ac3e13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 60.9981,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "a22d6224bd977ac3e14",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 55.999379999999995,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D1",
+        "id": "d71ae66a22764b8b",
+        "x_mm": 51.26999906,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "d71ae66a22764b8be12",
+            "number": "1",
+            "net": "LED_OUT",
+            "x_mm": 49.9999,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "d71ae66a22764b8be13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 52.539899999999996,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D2",
+        "id": "bb9b2fb7ebc1cc1c",
+        "x_mm": 32.26999896,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "bb9b2fb7ebc1cc1ce12",
+            "number": "1",
+            "net": "LED_PWR",
+            "x_mm": 31.0007,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "bb9b2fb7ebc1cc1ce13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 33.5407,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J1",
+        "id": "d3dafbf5f0926b4b",
+        "x_mm": 20.04000056,
+        "y_mm": 11.99999886,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "d3dafbf5f0926b4be22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 17.5006,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          },
+          {
+            "id": "d3dafbf5f0926b4be23",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 22.5806,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J2",
+        "id": "7fe887f471dc5e59",
+        "x_mm": 66.499359,
+        "y_mm": 11.99999886,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "7fe887f471dc5e59e20",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 68.9991,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e21",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 66.49973999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 64.00037999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R1",
+        "id": "64ebf0c0b659ede6",
+        "x_mm": 25.7543808,
+        "y_mm": 38.0000002,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "64ebf0c0b659ede6e7",
+            "number": "2",
+            "net": "DISCH",
+            "x_mm": 26.507439999999995,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "64ebf0c0b659ede6e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R2",
+        "id": "ffc1df940875f965",
+        "x_mm": 25.7543808,
+        "y_mm": 31.999999499999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "ffc1df940875f965e7",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 26.507439999999995,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "ffc1df940875f965e8",
+            "number": "1",
+            "net": "DISCH",
+            "x_mm": 25.001219999999996,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R3",
+        "id": "cb81fe43f86838f2",
+        "x_mm": 44.7543809,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "cb81fe43f86838f2e7",
+            "number": "2",
+            "net": "LED_OUT",
+            "x_mm": 45.50664,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "cb81fe43f86838f2e8",
+            "number": "1",
+            "net": "OSC_OUT",
+            "x_mm": 44.00042,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R4",
+        "id": "6ac7f89ab87db4c9",
+        "x_mm": 25.7543808,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "6ac7f89ab87db4c9e7",
+            "number": "2",
+            "net": "LED_PWR",
+            "x_mm": 26.507439999999995,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "6ac7f89ab87db4c9e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "U1",
+        "id": "5afb9d8af326e216",
+        "x_mm": 37.81000057999999,
+        "y_mm": 28.810000799999997,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "5afb9d8af326e216e8",
+            "number": "1",
+            "net": "GND",
+            "x_mm": 34.00044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e9",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 36.54044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e10",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 39.080439999999996,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e11",
+            "number": "4",
+            "net": "VCC_5V",
+            "x_mm": 41.620439999999995,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e12",
+            "number": "8",
+            "net": "VCC_5V",
+            "x_mm": 34.00044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e13",
+            "number": "7",
+            "net": "DISCH",
+            "x_mm": 36.54044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e14",
+            "number": "6",
+            "net": "TIMING",
+            "x_mm": 39.080439999999996,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e15",
+            "number": "5",
+            "net": "CONT",
+            "x_mm": 41.620439999999995,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          }
+        ]
+      }
+    ],
+    "standalone_pads": [
+      {
+        "id": "c5d77f9e35d4fc6e",
+        "name": "H1",
+        "x_mm": 5.00126,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f55ad097255e340f",
+        "name": "H2",
+        "x_mm": 75.00112,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f4cd5cd55f50ca01",
+        "name": "H3",
+        "x_mm": 75.00112,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f04a0afc3bb07a68",
+        "name": "H4",
+        "x_mm": 5.00126,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      }
+    ],
+    "outlines": [
+      [
+        0,
+        0,
+        "L",
+        0,
+        2362.2047,
+        3149.6063,
+        2362.2047,
+        3149.6063,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "after": {
+    "pcb_id": "8e37378d72ac93fc",
+    "components": [
+      {
+        "ref": "C1",
+        "id": "424ee7ba649ae82e",
+        "x_mm": 28.701039879999996,
+        "y_mm": 44.999998899999994,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "424ee7ba649ae82ee14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 29.400499999999997,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "424ee7ba649ae82ee15",
+            "number": "1",
+            "net": "TIMING",
+            "x_mm": 28.000960000000003,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C2",
+        "id": "90f189a3b0b78532",
+        "x_mm": 43.70104036,
+        "y_mm": 35.00000112,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "90f189a3b0b78532e14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 44.40174,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "90f189a3b0b78532e15",
+            "number": "1",
+            "net": "CONT",
+            "x_mm": 43.002199999999995,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C3",
+        "id": "065a17e6e10a42aa",
+        "x_mm": 40.70103874,
+        "y_mm": 22.999999719999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "065a17e6e10a42aae14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 41.402,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "065a17e6e10a42aae15",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 39.999919999999996,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C4",
+        "id": "a22d6224bd977ac3",
+        "x_mm": 58.499359760000004,
+        "y_mm": 39.99999874,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "a22d6224bd977ac3e13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 60.9981,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "a22d6224bd977ac3e14",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 55.999379999999995,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D1",
+        "id": "d71ae66a22764b8b",
+        "x_mm": 51.26999906,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "d71ae66a22764b8be12",
+            "number": "1",
+            "net": "LED_OUT",
+            "x_mm": 49.9999,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "d71ae66a22764b8be13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 52.539899999999996,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D2",
+        "id": "bb9b2fb7ebc1cc1c",
+        "x_mm": 32.26999896,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "bb9b2fb7ebc1cc1ce12",
+            "number": "1",
+            "net": "LED_PWR",
+            "x_mm": 31.0007,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "bb9b2fb7ebc1cc1ce13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 33.5407,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J1",
+        "id": "d3dafbf5f0926b4b",
+        "x_mm": 20.04000056,
+        "y_mm": 11.99999886,
+        "rotation_deg": 90,
+        "pins": [
+          {
+            "id": "d3dafbf5f0926b4be22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 20.040599999999998,
+            "y_mm": 9.45896,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          },
+          {
+            "id": "d3dafbf5f0926b4be23",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 20.040599999999998,
+            "y_mm": 14.53896,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J2",
+        "id": "7fe887f471dc5e59",
+        "x_mm": 66.499359,
+        "y_mm": 11.99999886,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "7fe887f471dc5e59e20",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 68.9991,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e21",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 66.49973999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 64.00037999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R1",
+        "id": "64ebf0c0b659ede6",
+        "x_mm": 25.7543808,
+        "y_mm": 38.0000002,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "64ebf0c0b659ede6e7",
+            "number": "2",
+            "net": "DISCH",
+            "x_mm": 26.507439999999995,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "64ebf0c0b659ede6e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R2",
+        "id": "ffc1df940875f965",
+        "x_mm": 25.7543808,
+        "y_mm": 31.999999499999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "ffc1df940875f965e7",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 26.507439999999995,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "ffc1df940875f965e8",
+            "number": "1",
+            "net": "DISCH",
+            "x_mm": 25.001219999999996,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R3",
+        "id": "cb81fe43f86838f2",
+        "x_mm": 44.7543809,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "cb81fe43f86838f2e7",
+            "number": "2",
+            "net": "LED_OUT",
+            "x_mm": 45.50664,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "cb81fe43f86838f2e8",
+            "number": "1",
+            "net": "OSC_OUT",
+            "x_mm": 44.00042,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R4",
+        "id": "6ac7f89ab87db4c9",
+        "x_mm": 25.7543808,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "6ac7f89ab87db4c9e7",
+            "number": "2",
+            "net": "LED_PWR",
+            "x_mm": 26.507439999999995,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "6ac7f89ab87db4c9e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "U1",
+        "id": "5afb9d8af326e216",
+        "x_mm": 37.81000057999999,
+        "y_mm": 28.810000799999997,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "5afb9d8af326e216e8",
+            "number": "1",
+            "net": "GND",
+            "x_mm": 34.00044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e9",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 36.54044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e10",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 39.080439999999996,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e11",
+            "number": "4",
+            "net": "VCC_5V",
+            "x_mm": 41.620439999999995,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e12",
+            "number": "8",
+            "net": "VCC_5V",
+            "x_mm": 34.00044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e13",
+            "number": "7",
+            "net": "DISCH",
+            "x_mm": 36.54044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e14",
+            "number": "6",
+            "net": "TIMING",
+            "x_mm": 39.080439999999996,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e15",
+            "number": "5",
+            "net": "CONT",
+            "x_mm": 41.620439999999995,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          }
+        ]
+      }
+    ],
+    "standalone_pads": [
+      {
+        "id": "c5d77f9e35d4fc6e",
+        "name": "H1",
+        "x_mm": 5.00126,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f55ad097255e340f",
+        "name": "H2",
+        "x_mm": 75.00112,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f4cd5cd55f50ca01",
+        "name": "H3",
+        "x_mm": 75.00112,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f04a0afc3bb07a68",
+        "name": "H4",
+        "x_mm": 5.00126,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      }
+    ],
+    "outlines": [
+      [
+        0,
+        0,
+        "L",
+        0,
+        2362.2047,
+        3149.6063,
+        2362.2047,
+        3149.6063,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "note": "Only requested component placement in an independent copied PCB was modified, saved and reopened; original normal project unchanged. No copper routing or electrical acceptance added.",
+  "reopened": {
+    "pcb_id": "8e37378d72ac93fc",
+    "components": [
+      {
+        "ref": "C1",
+        "id": "424ee7ba649ae82e",
+        "x_mm": 28.701039879999996,
+        "y_mm": 44.999998899999994,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "424ee7ba649ae82ee15",
+            "number": "1",
+            "net": "TIMING",
+            "x_mm": 28.000960000000003,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "424ee7ba649ae82ee14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 29.400499999999997,
+            "y_mm": 45.00118,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C2",
+        "id": "90f189a3b0b78532",
+        "x_mm": 43.70104036,
+        "y_mm": 35.00000112,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "90f189a3b0b78532e15",
+            "number": "1",
+            "net": "CONT",
+            "x_mm": 43.002199999999995,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "90f189a3b0b78532e14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 44.40174,
+            "y_mm": 35.0012,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C3",
+        "id": "065a17e6e10a42aa",
+        "x_mm": 40.70103874,
+        "y_mm": 22.999999719999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "065a17e6e10a42aae15",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 39.999919999999996,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "065a17e6e10a42aae14",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 41.402,
+            "y_mm": 22.9997,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "C4",
+        "id": "a22d6224bd977ac3",
+        "x_mm": 58.499359760000004,
+        "y_mm": 39.99999874,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "a22d6224bd977ac3e14",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 55.999379999999995,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "a22d6224bd977ac3e13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 60.9981,
+            "y_mm": 39.999919999999996,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D1",
+        "id": "d71ae66a22764b8b",
+        "x_mm": 51.26999906,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "d71ae66a22764b8be12",
+            "number": "1",
+            "net": "LED_OUT",
+            "x_mm": 49.9999,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "d71ae66a22764b8be13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 52.539899999999996,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "D2",
+        "id": "bb9b2fb7ebc1cc1c",
+        "x_mm": 32.26999896,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "bb9b2fb7ebc1cc1ce12",
+            "number": "1",
+            "net": "LED_PWR",
+            "x_mm": 31.0007,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          },
+          {
+            "id": "bb9b2fb7ebc1cc1ce13",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 33.5407,
+            "y_mm": 18.000980000000002,
+            "hole": [
+              "ROUND",
+              39.37
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J1",
+        "id": "d3dafbf5f0926b4b",
+        "x_mm": 20.04000056,
+        "y_mm": 11.99999886,
+        "rotation_deg": 90,
+        "pins": [
+          {
+            "id": "d3dafbf5f0926b4be22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 20.040599999999998,
+            "y_mm": 9.45896,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          },
+          {
+            "id": "d3dafbf5f0926b4be23",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 20.040599999999998,
+            "y_mm": 14.53896,
+            "hole": [
+              "ROUND",
+              51.182
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "J2",
+        "id": "7fe887f471dc5e59",
+        "x_mm": 66.499359,
+        "y_mm": 11.99999886,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "7fe887f471dc5e59e22",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 64.00037999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e21",
+            "number": "2",
+            "net": "GND",
+            "x_mm": 66.49973999999999,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          },
+          {
+            "id": "7fe887f471dc5e59e20",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 68.9991,
+            "y_mm": 11.998959999999999,
+            "hole": [
+              "ROUND",
+              47.244
+            ],
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R1",
+        "id": "64ebf0c0b659ede6",
+        "x_mm": 25.7543808,
+        "y_mm": 38.0000002,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "64ebf0c0b659ede6e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "64ebf0c0b659ede6e7",
+            "number": "2",
+            "net": "DISCH",
+            "x_mm": 26.507439999999995,
+            "y_mm": 38.00093999999999,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R2",
+        "id": "ffc1df940875f965",
+        "x_mm": 25.7543808,
+        "y_mm": 31.999999499999998,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "ffc1df940875f965e8",
+            "number": "1",
+            "net": "DISCH",
+            "x_mm": 25.001219999999996,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "ffc1df940875f965e7",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 26.507439999999995,
+            "y_mm": 31.99892,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R3",
+        "id": "cb81fe43f86838f2",
+        "x_mm": 44.7543809,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "cb81fe43f86838f2e8",
+            "number": "1",
+            "net": "OSC_OUT",
+            "x_mm": 44.00042,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "cb81fe43f86838f2e7",
+            "number": "2",
+            "net": "LED_OUT",
+            "x_mm": 45.50664,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "R4",
+        "id": "6ac7f89ab87db4c9",
+        "x_mm": 25.7543808,
+        "y_mm": 17.99999956,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "6ac7f89ab87db4c9e8",
+            "number": "1",
+            "net": "VCC_5V",
+            "x_mm": 25.001219999999996,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          },
+          {
+            "id": "6ac7f89ab87db4c9e7",
+            "number": "2",
+            "net": "LED_PWR",
+            "x_mm": 26.507439999999995,
+            "y_mm": 18.000980000000002,
+            "hole": null,
+            "plated": true
+          }
+        ]
+      },
+      {
+        "ref": "U1",
+        "id": "5afb9d8af326e216",
+        "x_mm": 37.81000057999999,
+        "y_mm": 28.810000799999997,
+        "rotation_deg": 0,
+        "pins": [
+          {
+            "id": "5afb9d8af326e216e8",
+            "number": "1",
+            "net": "GND",
+            "x_mm": 34.00044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e9",
+            "number": "2",
+            "net": "TIMING",
+            "x_mm": 36.54044,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e10",
+            "number": "3",
+            "net": "OSC_OUT",
+            "x_mm": 39.080439999999996,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e11",
+            "number": "4",
+            "net": "VCC_5V",
+            "x_mm": 41.620439999999995,
+            "y_mm": 25.001219999999996,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e15",
+            "number": "5",
+            "net": "CONT",
+            "x_mm": 41.620439999999995,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e14",
+            "number": "6",
+            "net": "TIMING",
+            "x_mm": 39.080439999999996,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e13",
+            "number": "7",
+            "net": "DISCH",
+            "x_mm": 36.54044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          },
+          {
+            "id": "5afb9d8af326e216e12",
+            "number": "8",
+            "net": "VCC_5V",
+            "x_mm": 34.00044,
+            "y_mm": 32.62122,
+            "hole": [
+              "ROUND",
+              35.434
+            ],
+            "plated": true
+          }
+        ]
+      }
+    ],
+    "standalone_pads": [
+      {
+        "id": "c5d77f9e35d4fc6e",
+        "name": "H1",
+        "x_mm": 5.00126,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f04a0afc3bb07a68",
+        "name": "H4",
+        "x_mm": 5.00126,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f4cd5cd55f50ca01",
+        "name": "H3",
+        "x_mm": 75.00112,
+        "y_mm": 55.00116,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      },
+      {
+        "id": "f55ad097255e340f",
+        "name": "H2",
+        "x_mm": 75.00112,
+        "y_mm": 5.00126,
+        "hole": [
+          "ROUND",
+          125.9843
+        ],
+        "plated": false
+      }
+    ],
+    "outlines": [
+      [
+        0,
+        0,
+        "L",
+        0,
+        2362.2047,
+        3149.6063,
+        2362.2047,
+        3149.6063,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "saved_and_reopened": true,
+  "only_requested_component_changed": true,
+  "mounting_holes_and_board_outline_unchanged": true,
+  "target_pin_nets_and_hole_types_unchanged": true,
+  "measured_pad_rotation_ccw_deg": [
+    89.99007677132094,
+    90.00990110700778
+  ],
+  "local_native_project_saved": true,
+  "original_source_unchanged": true,
+  "native_files": {
+    "ControlInterface5V.eprj3": "7960ec992dfc8bae51efafbb90e534c318fd5757a19f6baa663511a46a99bca0",
+    "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+    "pcb/PCB1.epcb2": "8a933d761ac3387a7fc5984d3d21e5971d1101257fac2d455602c9295e72a6c8",
+    "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+    "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+  }
+}

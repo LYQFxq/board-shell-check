@@ -2,25 +2,25 @@
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
-Windows native desktop, Python Tkinter. Impeccable's web/mobile enum does not describe this target.
+Windows native desktop, Python Tkinter; local operation and local artifacts.
 
 ## Stack
-Delegated by the user: local Windows runnable software. Implementation chosen by the parent: Python 3.12 standard library Tkinter, packaged locally.
+Python 3.12 standard library, official JLC EDA native CLI/API, ASCII millimetre DXF, explicit source JSON for assembly dimensions. No app runtime language-model dependency.
 
 ## Users
-Mechanical and electronics designers and contest reviewers comparing a native JLC EDA PCB with a millimetre DXF mounting plate.
+Mechanical and electronics collaborators checking an original populated PCB against its mounting base, lid space and a side-wall service opening. Reviewers must be able to reproduce the geometry and every declared source assumption.
 
 ## Product Purpose
-Read the native saved PCB through the official EDA CLI, compare explicit installation boundaries and manually paired circular mounting holes, and locate errors in an overlay and reproducible report.
+Read the selected native PCB and its component origins/rotations, explicitly select and pair installation circles, and inspect mounting deviation, outline coverage, component installation heights and a limited U-Z interface envelope. Missing metadata produces an incomplete result rather than zero or a complete pass.
 
 ## Capabilities and Constraints
-2D straight board contours, circular non-plated mounting holes, explicit PCB selection, explicit DXF installation rectangle, explicit hole pairs, origin translation and quarter-turn rotation. No all-hole fitting. Original engineering inputs remain read-only through copied sessions. Local development and materials only; no registration, upload, publishing, remote repositories, SolidWorks, AutoCAD or bending modules.
+One closed straight outline; supported circular hole candidates including locally verified footprint geometry; explicit circular selection and one-to-one pairs; XY translation and quarter turns; per-REF sourced height profiles; rectangular side-wall openings in a defined U-Z frame. No all-hole fitting. Preserve source projects by reading complete copies. Reject unsupported holes, independent cutouts, bottom-side mirrors or incomplete footprint-source coverage. Interface projections do not validate cable/tool paths, connector mating or full 3D interference.
 
 ## Brand Commitments
-Product name 钣金协同工作台; scope 板壳校核. Reuse only the supplied self-owned logo asset. Version 0.1.0 local preview.
+钣金协同工作台 · 板壳校核, v0.2 local acceptance development version. Reuse only the self-owned brand asset. Do not include the former bending, tooling, SolidWorks/AutoCAD bridges or company projects.
 
 ## Evidence on Hand
-Original 60 x 40 mm four-hole native sample, H3 plus 2 mm sample, normal and narrow DXF coupons supplied by the parent. Prior CLI experiment is historical evidence; new UI and packaged acceptance must be tested this round.
+Original 80 x 60 populated-board design with 13 public-library components, mechanical dimension definitions, assembly-normal/low-lid/bad-opening/missing-height/rotated90/tall-cap inputs and dimensioned digital model. Native generation/readback, new UI, reports and rebuilt-package acceptance are being verified this round. Do not inherit v0.1 passes or present authored input files as tested output.
 
 ## Product Principles
-Explicit coordinate conventions; supported geometry only; errors link to visible evidence; shareable reports omit private paths; never present untested behavior as tested.
+Explicit datum and direction; source provenance visible; actual native reread on checks; selected versus excluded hole scope visible; unknown dimensions stay unknown; stale results cannot be exported; reports preserve recomputable inputs without private absolute paths. Digital, electrical and physical validation are separate. Local-only preparation; no registration, upload, publication or remote repository.

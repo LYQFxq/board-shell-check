@@ -1,0 +1,13 @@
+{
+  "schema": "board-shell-cases/1",
+  "cases": [
+    {"id":"control-normal","name":"带元件 · 正常装配","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"control-low-lid","name":"带元件 · 盖板过低","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-low-lid.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"control-bad-opening","name":"带元件 · 开口偏移","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-bad-opening.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"control-missing-height","name":"带元件 · 高度未知","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-missing-height.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"control-rotated90","name":"带元件 · 旋转90度","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-rotated90.dxf","assembly":"samples/control-enclosure/assembly-rotated90.json","origin_x":80,"origin_y":20,"rotation_deg":90,"tolerance_mm":0.3},
+    {"id":"control-overrun","name":"带元件 · 板框越界","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-narrow-right.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"native-j1-rotation","name":"J1原生旋转90度","project":"samples/control-board-family/j1-rot90/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
+    {"id":"native-j1-offset","name":"J1原生右移3mm","project":"samples/control-board-family/j1-x-plus3/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3}
+  ]
+}

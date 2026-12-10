@@ -1,0 +1,313 @@
+{
+  "schema": "board-shell-control-board/bom-design-1",
+  "status": "Normal native SCH/PCB logical nets saved; both copied J1 placement variants saved, closed, reopened and fingerprint verified. No routing, power, fabrication or procurement claim.",
+  "parts": [
+    {
+      "ref": "U1",
+      "manufacturer_part": "NE555P",
+      "supplier_id": "C46749",
+      "nominal_value": "NE555P",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        34,
+        25
+      ],
+      "pcb_library_anchor_expected_mm": [
+        37.81,
+        28.81
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "GND",
+        "2": "TIMING",
+        "3": "OSC_OUT",
+        "4": "VCC_5V",
+        "5": "CONT",
+        "6": "TIMING",
+        "7": "DISCH",
+        "8": "VCC_5V"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "J1",
+      "manufacturer_part": "MKDS 1,5/ 2-5,08",
+      "supplier_id": "C5183929",
+      "nominal_value": "5V_IN",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        17.5,
+        12
+      ],
+      "pcb_library_anchor_expected_mm": [
+        20.04,
+        12.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement",
+      "verified_placement_variants": [
+        "normal:0deg",
+        "j1-rot90:+90deg CCW",
+        "j1-x-plus3:anchor X +2.99999908mm actual"
+      ]
+    },
+    {
+      "ref": "J2",
+      "manufacturer_part": "B3B-XH-AM(LF)(SN)",
+      "supplier_id": "C161870",
+      "nominal_value": "5V_GND_OUT",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        64,
+        12
+      ],
+      "pcb_library_anchor_expected_mm": [
+        66.499995,
+        12.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND",
+        "3": "OSC_OUT"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "R1",
+      "manufacturer_part": "0603WAF1002T5E",
+      "supplier_id": "C25804",
+      "nominal_value": "10k",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        25,
+        38
+      ],
+      "pcb_library_anchor_expected_mm": [
+        25.753364,
+        38.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "DISCH"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "R2",
+      "manufacturer_part": "0603WAF1003T5E",
+      "supplier_id": "C25803",
+      "nominal_value": "100k",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        25,
+        32
+      ],
+      "pcb_library_anchor_expected_mm": [
+        25.753364,
+        32.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "DISCH",
+        "2": "TIMING"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "R3",
+      "manufacturer_part": "0603WAF1001T5E",
+      "supplier_id": "C21190",
+      "nominal_value": "1k",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        44,
+        18
+      ],
+      "pcb_library_anchor_expected_mm": [
+        44.753364,
+        18.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "OSC_OUT",
+        "2": "LED_OUT"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "R4",
+      "manufacturer_part": "0603WAF1001T5E",
+      "supplier_id": "C21190",
+      "nominal_value": "1k",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        25,
+        18
+      ],
+      "pcb_library_anchor_expected_mm": [
+        25.753364,
+        18.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "LED_PWR"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "D1",
+      "manufacturer_part": "WP7113ID",
+      "supplier_id": "C6926004",
+      "nominal_value": "WP7113ID",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        50,
+        18
+      ],
+      "pcb_library_anchor_expected_mm": [
+        51.27,
+        18.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "LED_OUT",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "D2",
+      "manufacturer_part": "WP7113ID",
+      "supplier_id": "C6926004",
+      "nominal_value": "WP7113ID",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        31,
+        18
+      ],
+      "pcb_library_anchor_expected_mm": [
+        32.27,
+        18.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "LED_PWR",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "C1",
+      "manufacturer_part": "CL10A106KP8NNNC",
+      "supplier_id": "C19702",
+      "nominal_value": "10uF",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        28,
+        45
+      ],
+      "pcb_library_anchor_expected_mm": [
+        28.700024,
+        45.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "TIMING",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "C2",
+      "manufacturer_part": "0603B103K500NT",
+      "supplier_id": "C57112",
+      "nominal_value": "10nF",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        43,
+        35
+      ],
+      "pcb_library_anchor_expected_mm": [
+        43.700024,
+        35.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "CONT",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "C3",
+      "manufacturer_part": "CC0603KRX7R9BB104",
+      "supplier_id": "C14663",
+      "nominal_value": "100nF",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        40,
+        23
+      ],
+      "pcb_library_anchor_expected_mm": [
+        40.700024,
+        23.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    },
+    {
+      "ref": "C4",
+      "manufacturer_part": "EEU-FR1C102B",
+      "supplier_id": "C1584516",
+      "nominal_value": "1000uF/16V",
+      "pcb_reference_pin": "1",
+      "pcb_reference_pin_target_mm": [
+        56,
+        40
+      ],
+      "pcb_library_anchor_expected_mm": [
+        58.499995,
+        40.0
+      ],
+      "rotation_deg": 0,
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "status": "Normal native part and logical pad nets verified; unchanged in both variants except J1 placement"
+    }
+  ],
+  "native_fixture_variants": [
+    {
+      "case": "j1-rot90",
+      "target_ref": "J1",
+      "requested": {
+        "dx_mm": 0,
+        "dy_mm": 0,
+        "eda_rotation_delta_deg": 90
+      },
+      "verified_saved_and_reopened": true
+    },
+    {
+      "case": "j1-x-plus3",
+      "target_ref": "J1",
+      "requested": {
+        "dx_mm": 3,
+        "dy_mm": 0,
+        "eda_rotation_delta_deg": 0
+      },
+      "verified_saved_and_reopened": true
+    }
+  ]
+}

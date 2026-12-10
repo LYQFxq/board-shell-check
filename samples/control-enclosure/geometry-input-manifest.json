@@ -1,0 +1,74 @@
+{
+  "schema": "original-digital-geometry-inputs/1",
+  "status": "input-specifications-not-test-results",
+  "files": [
+    {
+      "file": "assembly-bad-opening.json",
+      "sha256": "6f49cd44c101eadc54aa6804c7a3ab59ef09179382ce47ea50924f2157ff40ec"
+    },
+    {
+      "file": "assembly-low-lid.json",
+      "sha256": "1f40a513f8c2ed12b2ee9b4ac567b52d98f076576f669095598fa65b38140cb2"
+    },
+    {
+      "file": "assembly-missing-height.json",
+      "sha256": "383e42e8083399e1ca4d9f53b423b9a3136d13cd1096a153cb3d0b3f2a995602"
+    },
+    {
+      "file": "assembly-normal.json",
+      "sha256": "976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546"
+    },
+    {
+      "file": "assembly-rotated90.json",
+      "sha256": "99ea922006c7f4f8b6aaa9d0f86465de7c3330dd9829c6ec6bd662f5a44352a2"
+    },
+    {
+      "file": "assembly-tall-cap.json",
+      "sha256": "6389272dbbad7daf1a7af4a796d45aa2f67d2395cbc24bc97acd90ea387978f9"
+    },
+    {
+      "file": "bottom-blank-reference.dxf",
+      "sha256": "ebaa2ffafa72b1063cd2262609ec0744376b5a72698b818e300556ee9ce6b879"
+    },
+    {
+      "file": "lid-blank-reference.dxf",
+      "sha256": "2b0610918e1315031466ca800102cb059e4b7870d50f277ad93d6952668294e8"
+    },
+    {
+      "file": "mechanical-dimensions.json",
+      "sha256": "77d28ea29b68fdf7b21ac58476719e53f8ee398e2b5bf11398d7496203cc7171"
+    },
+    {
+      "file": "mounting-narrow-right.dxf",
+      "sha256": "e33f396d80e34e3522f7487d95261d48250b0d32928f1e37ac1f1a767f90ffb2"
+    },
+    {
+      "file": "mounting-normal.dxf",
+      "sha256": "10a44d7b4812ead8873547f6d6e6942b961eb6d3110520bd964f1211804d9159"
+    },
+    {
+      "file": "mounting-rotated90.dxf",
+      "sha256": "6c5789801cf3de4216cb97e90c64d86385b388807a380f6c328cb157a47dc7c1"
+    },
+    {
+      "file": "side-front-bad-opening.dxf",
+      "sha256": "c721c549127871ed5ea76626810b810cc5a1db6ee76efb7c7a21364c6adb79f4"
+    },
+    {
+      "file": "side-front.dxf",
+      "sha256": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+    },
+    {
+      "file": "side-right-rotated90.dxf",
+      "sha256": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+    },
+    {
+      "file": "数字装配模型.html",
+      "sha256": "c615ca317f17253aa88414ad2da3483f6093c7894b00c1801f8d89f79f042743"
+    },
+    {
+      "file": "数字装配模型.svg",
+      "sha256": "11fb111f9ec08c9e8a15e4afe28fc3ac77d39ec2733429483ca00252009e88c8"
+    }
+  ]
+}

@@ -1,0 +1,707 @@
+{
+  "schema": "board-shell-control-board/reviewed-design-1",
+  "name": "ControlInterface5V",
+  "status": "Native generation completed; real schematic-to-PCB pin nets verified. Schematic layout warnings, no copper routing or electrical/manufacturing acceptance.",
+  "board": {
+    "width_mm": 80,
+    "height_mm": 60,
+    "thickness_mm": 1.6,
+    "mounting_holes": [
+      {
+        "name": "H1",
+        "x": 5,
+        "y": 5,
+        "diameter": 3.2
+      },
+      {
+        "name": "H2",
+        "x": 75,
+        "y": 5,
+        "diameter": 3.2
+      },
+      {
+        "name": "H3",
+        "x": 75,
+        "y": 55,
+        "diameter": 3.2
+      },
+      {
+        "name": "H4",
+        "x": 5,
+        "y": 55,
+        "diameter": 3.2
+      }
+    ]
+  },
+  "components": [
+    {
+      "ref": "U1",
+      "value": "NE555P",
+      "supplier_id": "C46749",
+      "manufacturer_part": "NE555P",
+      "library": {
+        "uuid": "fed8a75991354ce39561c2dbb34a5233",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "NE555P"
+      },
+      "pin_nets": {
+        "1": "GND",
+        "2": "TIMING",
+        "3": "OSC_OUT",
+        "4": "VCC_5V",
+        "5": "CONT",
+        "6": "TIMING",
+        "7": "DISCH",
+        "8": "VCC_5V"
+      },
+      "schematic": {
+        "x": 300,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          34,
+          25
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          37.81,
+          28.81
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "GND"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "TRIG"
+        },
+        {
+          "pinNumber": "3",
+          "pinName": "OUT"
+        },
+        {
+          "pinNumber": "4",
+          "pinName": "RESET"
+        },
+        {
+          "pinNumber": "5",
+          "pinName": "CONT"
+        },
+        {
+          "pinNumber": "6",
+          "pinName": "THRES"
+        },
+        {
+          "pinNumber": "7",
+          "pinName": "DISCH"
+        },
+        {
+          "pinNumber": "8",
+          "pinName": "VCC"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -230.708,
+        "minY": -159.79219388880784,
+        "maxX": 199.23700000000002,
+        "maxY": 155.858
+      }
+    },
+    {
+      "ref": "J1",
+      "value": "5V_IN",
+      "supplier_id": "C5183929",
+      "manufacturer_part": "MKDS 1,5/ 2-5,08",
+      "library": {
+        "uuid": "48d762f3fd5b4bc0bd710afe6503e6f2",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "MKDS 1,5/ 2-5,08"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 540,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          17.5,
+          12
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          20.04,
+          12.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -205,
+        "minY": -186.101,
+        "maxX": 205,
+        "maxY": 209.724
+      }
+    },
+    {
+      "ref": "J2",
+      "value": "5V_GND_OUT",
+      "supplier_id": "C161870",
+      "manufacturer_part": "B3B-XH-AM(LF)(SN)",
+      "library": {
+        "uuid": "baca02343c144ee3bd7a98ba36fbdd96",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "B3B-XH-AM(LF)(SN)"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND",
+        "3": "OSC_OUT"
+      },
+      "schematic": {
+        "x": 780,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          64,
+          12
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          66.499995,
+          12.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "3",
+          "pinName": "3"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -204.995,
+        "minY": -140,
+        "maxX": 200.005,
+        "maxY": 100
+      }
+    },
+    {
+      "ref": "R1",
+      "value": "10k",
+      "supplier_id": "C25804",
+      "manufacturer_part": "0603WAF1002T5E",
+      "library": {
+        "uuid": "b948db94476e4027ac8953235755ec96",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "0603WAF1002T5E"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "DISCH"
+      },
+      "schematic": {
+        "x": 1020,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          25,
+          38
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          25.753364,
+          38.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -57.531,
+        "minY": -29.008,
+        "maxX": 57.531,
+        "maxY": 29.008
+      }
+    },
+    {
+      "ref": "R2",
+      "value": "100k",
+      "supplier_id": "C25803",
+      "manufacturer_part": "0603WAF1003T5E",
+      "library": {
+        "uuid": "40ff282b3d594c33b798d1707d8406cb",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "0603WAF1003T5E"
+      },
+      "pin_nets": {
+        "1": "DISCH",
+        "2": "TIMING"
+      },
+      "schematic": {
+        "x": 1260,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          25,
+          32
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          25.753364,
+          32.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -57.531,
+        "minY": -29.008,
+        "maxX": 57.531,
+        "maxY": 29.008
+      }
+    },
+    {
+      "ref": "R3",
+      "value": "1k",
+      "supplier_id": "C21190",
+      "manufacturer_part": "0603WAF1001T5E",
+      "library": {
+        "uuid": "18db11499a04403ba8c98e2f7a687fbc",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "0603WAF1001T5E"
+      },
+      "pin_nets": {
+        "1": "OSC_OUT",
+        "2": "LED_OUT"
+      },
+      "schematic": {
+        "x": 1500,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          44,
+          18
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          44.753364,
+          18.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -57.531,
+        "minY": -29.008,
+        "maxX": 57.531,
+        "maxY": 29.008
+      }
+    },
+    {
+      "ref": "R4",
+      "value": "1k",
+      "supplier_id": "C21190",
+      "manufacturer_part": "0603WAF1001T5E",
+      "library": {
+        "uuid": "18db11499a04403ba8c98e2f7a687fbc",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "0603WAF1001T5E"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "LED_PWR"
+      },
+      "schematic": {
+        "x": 1740,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          25,
+          18
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          25.753364,
+          18.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -57.531,
+        "minY": -29.008,
+        "maxX": 57.531,
+        "maxY": 29.008
+      }
+    },
+    {
+      "ref": "D1",
+      "value": "WP7113ID",
+      "supplier_id": "C6926004",
+      "manufacturer_part": "WP7113ID",
+      "library": {
+        "uuid": "a65658b7cdf046e38689ac9b9eab68c2",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "WP7113ID"
+      },
+      "pin_nets": {
+        "1": "LED_OUT",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 1980,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          50,
+          18
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          51.27,
+          18.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "A"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "K"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -129.99998459208598,
+        "minY": -129.99436546203953,
+        "maxX": 105,
+        "maxY": 129.99436546203953
+      }
+    },
+    {
+      "ref": "D2",
+      "value": "WP7113ID",
+      "supplier_id": "C6926004",
+      "manufacturer_part": "WP7113ID",
+      "library": {
+        "uuid": "a65658b7cdf046e38689ac9b9eab68c2",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "WP7113ID"
+      },
+      "pin_nets": {
+        "1": "LED_PWR",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 2220,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          31,
+          18
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          32.27,
+          18.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "A"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "K"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -129.99998459208598,
+        "minY": -129.99436546203953,
+        "maxX": 105,
+        "maxY": 129.99436546203953
+      }
+    },
+    {
+      "ref": "C1",
+      "value": "10uF",
+      "supplier_id": "C19702",
+      "manufacturer_part": "CL10A106KP8NNNC",
+      "library": {
+        "uuid": "80646d555bcf4558bdde69f7f0e5dc8d",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "CL10A106KP8NNNC"
+      },
+      "pin_nets": {
+        "1": "TIMING",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 2460,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          28,
+          45
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          28.700024,
+          45.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -59.721,
+        "minY": -32.954,
+        "maxX": 59.725,
+        "maxY": 32.957
+      }
+    },
+    {
+      "ref": "C2",
+      "value": "10nF",
+      "supplier_id": "C57112",
+      "manufacturer_part": "0603B103K500NT",
+      "library": {
+        "uuid": "ba0ef844dedf4abe96b23ed2bec15b20",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "0603B103K500NT"
+      },
+      "pin_nets": {
+        "1": "CONT",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 2700,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          43,
+          35
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          43.700024,
+          35.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        },
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -59.721,
+        "minY": -32.954,
+        "maxX": 59.725,
+        "maxY": 32.957
+      }
+    },
+    {
+      "ref": "C3",
+      "value": "100nF",
+      "supplier_id": "C14663",
+      "manufacturer_part": "CC0603KRX7R9BB104",
+      "library": {
+        "uuid": "96b39256cc3f4d80bd3b503deb4f3328",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "CC0603KRX7R9BB104"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 2940,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          40,
+          23
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          40.700024,
+          23.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -59.721,
+        "minY": -32.954,
+        "maxX": 59.725,
+        "maxY": 32.957
+      }
+    },
+    {
+      "ref": "C4",
+      "value": "1000uF/16V",
+      "supplier_id": "C1584516",
+      "manufacturer_part": "EEU-FR1C102B",
+      "library": {
+        "uuid": "afbcbfbc0dba4f5f9c464ef2059b9641",
+        "libraryUuid": "0819f05c4eef4c71ace90d822a990e87",
+        "name": "EEU-FR1C102B"
+      },
+      "pin_nets": {
+        "1": "VCC_5V",
+        "2": "GND"
+      },
+      "schematic": {
+        "x": 3180,
+        "y": 800,
+        "rotation": 0
+      },
+      "pcb": {
+        "reference_pin": "1",
+        "pin1_mm": [
+          56,
+          40
+        ],
+        "rotation_deg": 0,
+        "expected_anchor_mm": [
+          58.499995,
+          40.0
+        ]
+      },
+      "reviewed_symbol_pins": [
+        {
+          "pinNumber": "1",
+          "pinName": "1"
+        },
+        {
+          "pinNumber": "2",
+          "pinName": "2"
+        }
+      ],
+      "footprint_body_bbox_mil": {
+        "minX": -201.855,
+        "minY": -201.85,
+        "maxX": 201.845,
+        "maxY": 201.85
+      }
+    }
+  ],
+  "electrical_notes": [
+    "5V only, no Li-ion charger or USB-C power circuitry",
+    "Nominal timer frequency 1.44/((10000+2*100000)*10e-6)=0.686Hz; X5R effective capacitance and real timing unverified",
+    "PCB copper routing not attempted; no manufacturing, simulation or power test claim"
+  ],
+  "mechanical_notes": [
+    "J1 actual C5183929 pad pitch and silk-relative body extent agree with manufacturer negative-Y face convention",
+    "C4 is a polarized electrolytic; pin1 positive follows native polarized footprint/symbol convention, requires electrical design review before manufacturing",
+    "Original diagram and net choices; component symbols/footprints originate from public EDA system-library reads"
+  ]
+}

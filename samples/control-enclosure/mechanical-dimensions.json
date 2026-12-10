@@ -1,0 +1,394 @@
+{
+  "schema": "board-shell-digital-mechanical-design/1",
+  "design_id": "CE-80x60-20261210",
+  "units": "mm",
+  "status": "original-digital-sample-specification-not-test-results",
+  "coordinate_system": "right-handed; bottom inner surface Z=0; X right, Y back; front wall Y=18",
+  "bottom": {
+    "outer_xy_mm": [
+      0,
+      0,
+      120,
+      100
+    ],
+    "thickness_mm": 1.5,
+    "inner_z_mm": 0,
+    "note": "Flanged base, outside footprint includes 18 mm datum-side flanges; blank reference only."
+  },
+  "walls": {
+    "inner_xy_mm": [
+      18,
+      18,
+      102,
+      82
+    ],
+    "height_mm": 32,
+    "thickness_mm": 1.5,
+    "front_inside_y_mm": 18,
+    "note": "84 x 64 inner cavity; fasteners, joints and bend allowances undefined."
+  },
+  "lid": {
+    "outer_xy_mm": [
+      16.5,
+      16.5,
+      103.5,
+      83.5
+    ],
+    "inner_z_mm": 32,
+    "thickness_mm": 1.5
+  },
+  "pcb": {
+    "local_outline_mm": [
+      0,
+      0,
+      80,
+      60
+    ],
+    "origin_xy_mm": [
+      20,
+      20
+    ],
+    "rotation_deg": 0,
+    "thickness_mm": 1.6,
+    "bottom_z_mm": 8,
+    "top_z_mm": 9.6,
+    "allowed_area_xy_mm": [
+      18,
+      18,
+      102,
+      82
+    ],
+    "nominal_edge_margin_mm": 2
+  },
+  "standoffs": {
+    "height_mm": 8,
+    "outer_diameter_mm": 6,
+    "mounting_hole_diameter_mm": 3.2,
+    "pcb_local_holes": {
+      "H1": [
+        5,
+        5
+      ],
+      "H2": [
+        75,
+        5
+      ],
+      "H3": [
+        75,
+        55
+      ],
+      "H4": [
+        5,
+        55
+      ]
+    },
+    "global_holes": {
+      "H1": [
+        25,
+        25
+      ],
+      "H2": [
+        95,
+        25
+      ],
+      "H3": [
+        95,
+        75
+      ],
+      "H4": [
+        25,
+        75
+      ]
+    },
+    "thread_and_fastening": null
+  },
+  "J1": {
+    "model": "Phoenix Contact MKDS 1,5/2-5,08 1715721",
+    "reference": "J1",
+    "pcb_pin1_xy_mm": [
+      17.5,
+      12
+    ],
+    "pcb_pin2_xy_mm": [
+      22.58,
+      12
+    ],
+    "rotation_deg": 0,
+    "anchor": "native-footprint-origin-midpoint-between-pins",
+    "pcb_anchor_xy_mm": [
+      20.04,
+      12
+    ],
+    "local_body_xy_mm": [
+      -5.08,
+      -4.6,
+      5.08,
+      5.2
+    ],
+    "local_front_datum_xy_mm": [
+      0,
+      -4.6
+    ],
+    "outward_local_xy": [
+      0,
+      -1
+    ],
+    "nominal_installed_height_mm": 13.8,
+    "solder_pin_length_from_mount_plane_mm": 3.5,
+    "nominal_body_global_xy_mm": [
+      34.96,
+      27.4,
+      45.12,
+      37.2
+    ],
+    "nominal_front_global_xyz_mm": [
+      40.04,
+      27.4,
+      9.6
+    ],
+    "nominal_recess_mm": 9.4,
+    "source_url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+    "note": "Datasheet dimensions, sample-defined orientation. No published installed-height tolerance established."
+  },
+  "front_service_opening": {
+    "layer": "PORT_J1",
+    "u_axis": "global X",
+    "z_axis": "global Z",
+    "rect_uz_mm": [
+      32.96,
+      7.6,
+      47.12,
+      25.4
+    ],
+    "required_clearance_mm": 0.5,
+    "recess_limits_mm": [
+      0,
+      12
+    ],
+    "meaning": "Front-face service-envelope projection; not cable bending, tool access or physical mating validation."
+  },
+  "unknowns": [
+    "Material and surface finish",
+    "Screw thread and fastening stack",
+    "Lid/wall joint design",
+    "Bend allowances and tooling",
+    "Cable bend radius and terminal screw-tool path",
+    "Actual manufacturing tolerances and physical assembly"
+  ],
+  "dimension_provenance": {
+    "board_and_enclosure": "assistant-original-sample-design-authorized-by-user",
+    "J1_nominal_body": "manufacturer-datasheet-pages-4-6-7",
+    "service_opening_clearance_and_recess": "assistant-original-sample-design",
+    "component_heights": "see assembly JSON profiles; absent/null never means zero"
+  },
+  "illustrative_component_envelopes": [
+    {
+      "ref": "U1",
+      "part": "NE555P",
+      "expected_global_anchor_mm": [
+        57.81,
+        48.81
+      ],
+      "illustrative_global_bbox_mm": [
+        51.9500168,
+        44.75127827522428,
+        62.8706198,
+        52.768793200000005
+      ],
+      "declared_max_height_mm": 5.5,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "J1",
+      "part": "MKDS 1,5/ 2-5,08",
+      "expected_global_anchor_mm": [
+        40.04,
+        32.0
+      ],
+      "illustrative_global_bbox_mm": [
+        34.833,
+        27.2730346,
+        45.247,
+        37.3269896
+      ],
+      "declared_max_height_mm": 14.3,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "J2",
+      "part": "B3B-XH-AM(LF)(SN)",
+      "expected_global_anchor_mm": [
+        86.499995,
+        32.0
+      ],
+      "illustrative_global_bbox_mm": [
+        81.293122,
+        28.444,
+        91.580122,
+        34.54
+      ],
+      "declared_max_height_mm": 10.3,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "R1",
+      "part": "0603WAF1002T5E",
+      "expected_global_anchor_mm": [
+        45.753364000000005,
+        58.0
+      ],
+      "illustrative_global_bbox_mm": [
+        44.2920766,
+        57.2631968,
+        47.21465140000001,
+        58.7368032
+      ],
+      "declared_max_height_mm": 1.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "R2",
+      "part": "0603WAF1003T5E",
+      "expected_global_anchor_mm": [
+        45.753364000000005,
+        52.0
+      ],
+      "illustrative_global_bbox_mm": [
+        44.2920766,
+        51.2631968,
+        47.21465140000001,
+        52.7368032
+      ],
+      "declared_max_height_mm": 1.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "R3",
+      "part": "0603WAF1001T5E",
+      "expected_global_anchor_mm": [
+        64.753364,
+        38.0
+      ],
+      "illustrative_global_bbox_mm": [
+        63.2920766,
+        37.2631968,
+        66.21465140000001,
+        38.7368032
+      ],
+      "declared_max_height_mm": 1.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "R4",
+      "part": "0603WAF1001T5E",
+      "expected_global_anchor_mm": [
+        45.753364000000005,
+        38.0
+      ],
+      "illustrative_global_bbox_mm": [
+        44.2920766,
+        37.2631968,
+        47.21465140000001,
+        38.7368032
+      ],
+      "declared_max_height_mm": 1.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "D1",
+      "part": "WP7113ID",
+      "expected_global_anchor_mm": [
+        71.27000000000001,
+        38.0
+      ],
+      "illustrative_global_bbox_mm": [
+        67.96800039136103,
+        34.698143117264195,
+        73.93700000000001,
+        41.301856882735805
+      ],
+      "declared_max_height_mm": 10.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "D2",
+      "part": "WP7113ID",
+      "expected_global_anchor_mm": [
+        52.27,
+        38.0
+      ],
+      "illustrative_global_bbox_mm": [
+        48.96800039136102,
+        34.698143117264195,
+        54.937000000000005,
+        41.301856882735805
+      ],
+      "declared_max_height_mm": 10.0,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "C1",
+      "part": "CL10A106KP8NNNC",
+      "expected_global_anchor_mm": [
+        48.700024,
+        65.0
+      ],
+      "illustrative_global_bbox_mm": [
+        47.1831106,
+        64.1629684,
+        50.217039,
+        65.8371078
+      ],
+      "declared_max_height_mm": 1.2,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "C2",
+      "part": "0603B103K500NT",
+      "expected_global_anchor_mm": [
+        63.700024,
+        55.0
+      ],
+      "illustrative_global_bbox_mm": [
+        62.1831106,
+        54.1629684,
+        65.217039,
+        55.8371078
+      ],
+      "declared_max_height_mm": 1.2,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "C3",
+      "part": "CC0603KRX7R9BB104",
+      "expected_global_anchor_mm": [
+        60.700024,
+        43.0
+      ],
+      "illustrative_global_bbox_mm": [
+        59.1831106,
+        42.1629684,
+        62.217039,
+        43.8371078
+      ],
+      "declared_max_height_mm": 1.2,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    },
+    {
+      "ref": "C4",
+      "part": "EEU-FR1C102B",
+      "expected_global_anchor_mm": [
+        78.499995,
+        60.0
+      ],
+      "illustrative_global_bbox_mm": [
+        73.372878,
+        54.87301,
+        83.626858,
+        65.12699
+      ],
+      "declared_max_height_mm": 18.2,
+      "scope": "Reviewed library primitive bounds at planned placement; illustration, not exact vendor 3D body or native build readback."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "board-shell-control-board/system-library-identity-1",
+  "verified_local_date": "2026-12-10",
+  "kind": "Official installed client static constant, independently checkable without an account or EDA project",
+  "installed_module": "pro-api/0.3.99.0eaabe05/api.js",
+  "installed_module_sha256": "32587dcd69c164167c0b5c84d46e34bcfd471996e6ff56fd73e29cc24406b2e9",
+  "system_library_uuid": "0819f05c4eef4c71ace90d822a990e87",
+  "system_library_alias": "lcsc",
+  "exact_static_constant_excerpt": "je.SYSTEMLIB_UUID=\"0819f05c4eef4c71ace90d822a990e87\",je.SYSTEMLIB_UUID_ALIAS=\"lcsc\"",
+  "official_reference": "https://prodocs.lceda.cn/cn/api/guide/cli.html",
+  "declaration": "getSystemLibraryUuid is documented as the system-library identifier; this literal is an official library constant, not a private user account identifier.",
+  "audit_scope": "Permit only required structural libraryUuid/source-library references for this constant; keep auditing real account, owner and private path fields. Do not delete required native library links to satisfy an incorrect blacklist.",
+  "official_reference_section": "III. 搜索器件",
+  "official_example_systemLibrary": "0819f05c4eef4c71ace90d822a990e87",
+  "official_example_supplier": "C21190",
+  "public_document_verification": "The official guide explicitly prints the same literal as systemLibrary in its example response; fetched and verified 2026-12-10."
+}

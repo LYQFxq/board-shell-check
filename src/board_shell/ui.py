@@ -171,10 +171,12 @@ class App:
         sheet.bind("<Configure>", lambda e: (self.detail_label.configure(wraplength=max(300, e.width - 42)), self.evidence_label.configure(wraplength=max(300, e.width - 42))))
         self._build_assembly_tab()
         bottom = ttk.Frame(self.root, padding=(18, 4, 18, 9))
-        bottom.pack(fill="x")
+        bottom.pack(side="bottom", fill="x", before=body)
         self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=85)
         self.progress.pack(side="right", padx=(12, 0))
-        ttk.Label(bottom, textvariable=self.status_var, style="Muted.TLabel", wraplength=1100).pack(side="left", fill="x", expand=True)
+        status = ttk.Label(bottom, textvariable=self.status_var, style="Muted.TLabel", wraplength=1100)
+        status.pack(side="left", fill="x", expand=True)
+        status.bind("<Configure>", lambda event: status.configure(wraplength=max(1, event.width)))
 
     def _build_controls(self, left):
         ttk.Label(left, text="检查来源", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))

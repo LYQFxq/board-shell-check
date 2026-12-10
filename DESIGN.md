@@ -10,11 +10,15 @@ Grounded candidates: drawing issue registers, assembly check sheets, hole coordi
 
 ## Tokens
 
-Ground #f4f6f7; sheet #ffffff; text #20272d; secondary #59636c; rule #e0e5e8; PCB #176aa3; failure #bd3038; success #267549. Microsoft YaHei UI 10pt body, 11pt bold sections, 18pt title. Consolas only for measurement table data. Flat surfaces, no shadows. Desktop 1360x860, minimum 1120x760. Native Windows desktop only; no mobile support claim.
+Ground #f4f6f7; sheet #ffffff; text #20272d; secondary #59636c; rule #e0e5e8; PCB #176aa3; failure #bd3038; success #267549; incomplete #8b5b19. Microsoft YaHei UI 10pt body, 11pt bold sections, 18pt title. Consolas only for measurement table data. Flat surfaces, no shadows. Desktop 1360x860, minimum 1120x760. Native Windows desktop only; no mobile support claim.
 
 ## First viewport and interaction
 
-Question: does this PCB fit the declared installation range and paired mounting holes? Sources and registration remain on the left. The largest region is the overlay, followed immediately by the result table and selected-hole details. Selecting H3 highlights the two centres and shows PCB centre, bottom-plate centre, X/Y delta, radial error and configured tolerance. Each check re-reads the native project through the CLI. Changed parameters mark results stale and disable report export.
+Question: do the explicitly selected installation objects and sourced envelopes fit the declared base, stack and openings? Sources and registration remain on the left. Each circle candidate has a checkbox and pairing control, with selected/total counts and an explicit statement that excluded candidates are not judged. Ordinary component PTHs are unchecked by default. The largest region remains measured evidence, with two working tabs: 孔位与板框 and 高度与接口.
+
+The hole tab keeps the overlay, result rows and two-centre selection details. The assembly tab has component maximum-height/clearance rows and connector-opening rows beside a measured X-Z height-line view or an orthogonal U-Z envelope view. A height line uses actual native X and calculated Z extents, not a fabricated component body width. Missing height/source is shown as incomplete and a dash, not zero. Overall incomplete cannot become green pass. Projection, recess and pose remain separately inspectable; no full 3D collision or insertion-path claim is made.
+
+Each check re-reads the native project, base DXF, assembly JSON and dependent side-panel DXFs. Changed parameters mark old results stale and disable report export. Export validates current file fingerprints against the checked versions. The assembly JSON chooser lives in the top bar so additional source inputs do not crowd the installation-hole sidebar. Sample selection loads actual local source files and never injects a saved result.
 
 ## Verification
 

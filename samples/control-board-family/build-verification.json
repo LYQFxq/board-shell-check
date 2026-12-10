@@ -1,0 +1,185 @@
+{
+  "schema": "board-shell-control-board/build-verification-1",
+  "observed_client_date": "2026-12-10",
+  "native_build_json_sha256": "26447e6170a104bc32e3f0d54e1b4b5fbaee1a882164cbd87f5883eafc06b7d3",
+  "native_project": "normal/ControlInterface5V.eprj3",
+  "real_component_count": 13,
+  "electrical_pin_count": 33,
+  "net_count": 8,
+  "schematic_wire_groups": 41,
+  "real_schematic_to_pcb_pin_nets_verified": true,
+  "native_schematic_and_pcb_saved": true,
+  "source_files": {
+    "ControlInterface5V.eprj3": "b13b5ba5c0dab12f04be781ea066c6a072e1fb31d3a2276f7c85c3f4b5ca4694",
+    "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+    "pcb/PCB1.epcb2": "14b885f5f7a8c888be00a9703cfecbf7c215fd77557479bd5a6381d54fef8d53",
+    "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+    "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+  },
+  "schematic_drc_warning_counts": {
+    "OBJECTOUTSIDESHEET": 53,
+    "NETOBJECTONGRID": 18,
+    "ATTRMATCHCODE": 1
+  },
+  "schematic_drc_passed": false,
+  "routing": "Not routed; PCB pad logical nets verified. No copper connection / DRC / fabrication signoff claimed.",
+  "function": "Not simulated or powered. Nominal 0.686 Hz from ideal RC formula only; C1 X5R DC bias and timing unmeasured.",
+  "polarity_review": {
+    "C4": "Actual embedded EEU-FR1C102B SYMBOL checked: positive marker at x=-7 beside left pin1, curved negative plate beside right pin2; pin1=VCC_5V, pin2=GND.",
+    "D1_D2": "Actual system-library symbol pin1=A and pin2=K; series resistor feeds pin1; pin2=GND."
+  },
+  "artifact_scope": "Original circuit/net choices; real library symbols and footprints embedded in native SCH and PCB; independent assembly adapter reread is a separate root-owned check.",
+  "variants": [
+    {
+      "case": "j1-rot90",
+      "native_project": "j1-rot90/ControlInterface5V.eprj3",
+      "evidence_file": "j1-rot90-evidence.json",
+      "evidence_sha256": "b1c15715ddeba95587cb37a568a5197adfccc42120ea61f4a228df38b1074197",
+      "requested": {
+        "dx_mm": 0,
+        "dy_mm": 0,
+        "eda_rotation_delta_deg": 90
+      },
+      "saved_closed_and_independently_reopened": true,
+      "original_normal_unchanged": true,
+      "only_J1_placement_changed": true,
+      "unchanged_other_component_count": 12,
+      "unchanged_standalone_mounting_hole_count": 4,
+      "all_pin_nets_and_hole_types_unchanged": true,
+      "board_outline_unchanged": true,
+      "native_file_hashes_match_evidence": true,
+      "native_files": {
+        "ControlInterface5V.eprj3": "7960ec992dfc8bae51efafbb90e534c318fd5757a19f6baa663511a46a99bca0",
+        "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+        "pcb/PCB1.epcb2": "8a933d761ac3387a7fc5984d3d21e5971d1101257fac2d455602c9295e72a6c8",
+        "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+        "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+      },
+      "J1_before": {
+        "anchor_mm": [
+          20.04000056,
+          11.99999886
+        ],
+        "native_rotation_deg": 0
+      },
+      "J1_reopened": {
+        "anchor_mm": [
+          20.04000056,
+          11.99999886
+        ],
+        "native_rotation_deg": 90
+      },
+      "actual_anchor_delta_mm": [
+        0.0,
+        0.0
+      ],
+      "measured_pin_row_rotation_ccw_deg": 90.0,
+      "actual_pin_movements_mm": [
+        {
+          "pin": "1",
+          "before_xy": [
+            17.5006,
+            11.998959999999999
+          ],
+          "after_xy": [
+            20.040599999999998,
+            9.45896
+          ],
+          "dx": 2.539999999999999,
+          "dy": -2.539999999999999
+        },
+        {
+          "pin": "2",
+          "before_xy": [
+            22.5806,
+            11.998959999999999
+          ],
+          "after_xy": [
+            20.040599999999998,
+            14.53896
+          ],
+          "dx": -2.5400000000000027,
+          "dy": 2.540000000000001
+        }
+      ],
+      "interpretation": "Native rotation field is exact; coordinate differences use actual SDK readback and retain grid quantization."
+    },
+    {
+      "case": "j1-x-plus3",
+      "native_project": "j1-x-plus3/ControlInterface5V.eprj3",
+      "evidence_file": "j1-x-plus3-evidence.json",
+      "evidence_sha256": "2a0cc2ff31f108e08f6f47cf79ce0bc6d25cdcb7a4a00b24ba9eb9f03f8a2c9b",
+      "requested": {
+        "dx_mm": 3,
+        "dy_mm": 0,
+        "eda_rotation_delta_deg": 0
+      },
+      "saved_closed_and_independently_reopened": true,
+      "original_normal_unchanged": true,
+      "only_J1_placement_changed": true,
+      "unchanged_other_component_count": 12,
+      "unchanged_standalone_mounting_hole_count": 4,
+      "all_pin_nets_and_hole_types_unchanged": true,
+      "board_outline_unchanged": true,
+      "native_file_hashes_match_evidence": true,
+      "native_files": {
+        "ControlInterface5V.eprj3": "33e39ac4c03ddd90e95437d5b035cae91ce684cad74f819c2843ae7180919115",
+        "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+        "pcb/PCB1.epcb2": "892b71c44a2241bc554b73428819a87776bfdd0608f5f1163b173bac9050885e",
+        "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+        "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+      },
+      "J1_before": {
+        "anchor_mm": [
+          20.04000056,
+          11.99999886
+        ],
+        "native_rotation_deg": 0
+      },
+      "J1_reopened": {
+        "anchor_mm": [
+          23.039999639999998,
+          11.99999886
+        ],
+        "native_rotation_deg": 0
+      },
+      "actual_anchor_delta_mm": [
+        2.9999990799999985,
+        0.0
+      ],
+      "measured_pin_row_rotation_ccw_deg": 0.0,
+      "actual_pin_movements_mm": [
+        {
+          "pin": "1",
+          "before_xy": [
+            17.5006,
+            11.998959999999999
+          ],
+          "after_xy": [
+            20.50034,
+            11.998959999999999
+          ],
+          "dx": 2.9997400000000027,
+          "dy": 0.0
+        },
+        {
+          "pin": "2",
+          "before_xy": [
+            22.5806,
+            11.998959999999999
+          ],
+          "after_xy": [
+            25.58034,
+            11.998959999999999
+          ],
+          "dx": 2.999739999999999,
+          "dy": 0.0
+        }
+      ],
+      "interpretation": "Native rotation field is exact; coordinate differences use actual SDK readback and retain grid quantization."
+    }
+  ],
+  "normal_source_bytes_still_match_generation": true,
+  "variant_source_hashes_verified_offline": true,
+  "variant_verification_date": "2026-12-10"
+}
