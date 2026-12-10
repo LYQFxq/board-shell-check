@@ -177,6 +177,8 @@ def read_stl(path, units):
               "max": [max(p[i] for t in triangles for p in t) for i in range(3)]}
     quality = _quality(triangles, normals, bounds)
     warnings = ["仅读取三角网格；未检查完整三维自交、实体有效性或制造可行性。"]
+    if quality["connected_surface_shells"] > 1:
+        warnings.append("网格含多个独立曲面壳，可保留读取用于预览；截面校核前请拆分并单独导出需要检查的单壳零件。")
     if attributes:
         warnings.append("存在非零 STL 属性字节；未解释其颜色或部件语义。")
     if quality["stored_normal_mismatches"]:
@@ -290,6 +292,12 @@ def slice_stl(mesh, axis, level_mm, max_chord_error_mm=.02):
     quality = mesh.get("quality",{})
     if quality.get("status") != "topology-clean":
         raise ValidationError("STL 存在开边、非流形、绕序错误、重复或退化三角面；请重新导出闭合网格。")
+    # Nesting alone does not establish material/void semantics. An outward
+    # solid shell inside another solid previously became a false round hole.
+    # Keep read_stl diagnostics/preview, but never emit section candidates for
+    # multiple (or unverified) surface shells in this restricted version.
+    if quality.get("connected_surface_shells") != 1:
+        raise ValidationError("STL 含多个独立曲面壳或壳数不明，本版无法可靠区分嵌套实体与孔。请拆分并单独导出需要检查的单壳零件后重试；复杂内腔可改用明确的毫米 DXF。")
     index = "xyz".index(axis)
     ui, vi = (index+1)%3, (index+2)%3
     bounds = mesh["bounds_mm"]

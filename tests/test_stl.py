@@ -172,16 +172,16 @@ class StlTests(unittest.TestCase):
         self.assertEqual(len(spec["files"]),8)
         with self.assertRaisesRegex(ValueError,"empty"):create_samples(target)
 
-    def test_multiple_shells_are_areas_not_automatically_named_parts(self):
+    def test_multiple_shells_remain_readable_but_section_is_refused(self):
         geometry=plate_triangles()
         translated=[tuple(tuple(p[i]+(200 if i==0 else 0) for i in range(3)) for p in t) for t in geometry]
         path=self.folder/"two.stl";write_stl(path,geometry+translated)
-        m=read_stl(path,"mm");p=slice_stl(m,"z",-1.5)
+        m=read_stl(path,"mm")
         self.assertEqual(m["quality"]["connected_surface_shells"],2)
-        self.assertEqual(len(p["areas"]),2)
-        self.assertEqual(len(p["holes"]),8)
-        self.assertEqual(p["areas"][0]["points"][0],[18,18])
-        self.assertEqual(p["areas"][1]["points"][0],[218,18])
+        self.assertEqual(m["quality"]["status"],"topology-clean")
+        self.assertEqual(len(m["triangles_mm"]),len(geometry)*2)
+        with self.assertRaisesRegex(ValidationError,"多个.*壳.*拆分"):
+            slice_stl(m,"z",-1.5)
 
     def test_topology_clean_overlapping_shell_section_rejected(self):
         geometry=plate_triangles()
@@ -190,7 +190,30 @@ class StlTests(unittest.TestCase):
         mesh=read_stl(path,"mm")
         self.assertEqual(mesh["quality"]["status"],"topology-clean")
         self.assertEqual(mesh["quality"]["self_intersection_check"],"not-performed")
-        with self.assertRaisesRegex(ValidationError,"相交|自交|相切"):slice_stl(mesh,"z",-1.5)
+        with self.assertRaisesRegex(ValidationError,"多个.*壳.*拆分"):slice_stl(mesh,"z",-1.5)
+
+    def test_nested_closed_solid_cannot_become_a_false_round_hole(self):
+        # The plate already contains material at (60,50). A second outward
+        # closed SOLID cylinder entirely inside that material is not a void.
+        # Its nested section loop previously became a fine circle candidate.
+        geometry=plate_triangles()
+        points=[(60+1.6*math.cos(2*math.pi*i/64),50+1.6*math.sin(2*math.pi*i/64)) for i in range(64)]
+        cylinder=[]
+        for a,b in zip(points,points[1:]+points[:1]):
+            at,bt=(a[0],a[1],-.5),(b[0],b[1],-.5)
+            ab,bb=(a[0],a[1],-2.5),(b[0],b[1],-2.5)
+            cylinder.extend([((60,50,-.5),at,bt),((60,50,-2.5),bb,ab),
+                             (at,ab,bb),(at,bb,bt)])
+        path=self.folder/"nested-solid.stl"
+        write_stl(path,geometry+cylinder)
+        mesh=read_stl(path,"mm")
+        self.assertEqual(mesh["quality"]["status"],"topology-clean")
+        self.assertEqual(mesh["quality"]["connected_surface_shells"],2)
+        self.assertEqual(mesh["quality"]["boundary_edges"],0)
+        self.assertEqual(mesh["quality"]["nonmanifold_edges"],0)
+        self.assertEqual(len(mesh["triangles_mm"]),len(geometry)+len(cylinder))
+        with self.assertRaisesRegex(ValidationError,"多个.*壳.*拆分"):
+            slice_stl(mesh,"z",-1.5)
 
     def test_h3_only_ellipse_and_threshold_variant(self):
         p=slice_stl(self.mesh(hole_shape="ellipse",ellipse_hole="H3"),"z",-1.5)
