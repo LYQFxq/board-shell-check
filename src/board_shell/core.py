@@ -88,7 +88,7 @@ def _rectangle(points):
     return pts, [xs[0], ys[0], xs[1], ys[1]]
 
 
-def read_dxf(path):
+def read_dxf(path, *, require_holes=True):
     """Read ASCII DXF: INSUNITS=4, LWPOLYLINE rectangles, CIRCLE holes.
 
     Text/annotation entities are ignored with a warning. Geometric entities
@@ -204,7 +204,7 @@ def read_dxf(path):
             areas.append({"id": entity_id, "layer": layer, "points": pts})
     if not areas:
         raise ValidationError("DXF 中没有可选的闭合矩形安装范围。请另建 LWPOLYLINE 矩形范围图层。")
-    if not holes:
+    if require_holes and not holes:
         raise ValidationError("DXF 中没有 CIRCLE 安装孔。请将安装孔导出为圆图元。")
     return {"areas": areas, "holes": holes, "units": "mm", "source_name": source.name,
             "source_sha256": hashlib.sha256(raw).hexdigest(),
@@ -241,7 +241,8 @@ def check_geometry(pcb, panel, config):
     Hole pass criterion is radial centre distance <= user tolerance. Diameters
     are recorded for review, not a screw/clearance fit or strength assessment.
     """
-    if pcb.get("component_count", 0) and config.get("independent_holes_confirmed") is not True:
+    full_coverage = pcb.get("coverage", {}).get("status") == "complete"
+    if pcb.get("component_count", 0) and not full_coverage and config.get("independent_holes_confirmed") is not True:
         raise ValidationError("此 PCB 含封装元件。本版不读取封装内部孔。请确认需校核的安装孔均已独立建为 NPTH，并勾选读取范围确认后重试。")
     tolerance = _number(config.get("tolerance_mm"), "孔位容差")
     edge_tolerance = _number(config.get("edge_tolerance_mm", 0.01), "板框数值容差")
@@ -252,7 +253,15 @@ def check_geometry(pcb, panel, config):
         raise ValidationError("请选择底板中明确允许安装的矩形范围。")
     area_points, bounds = _rectangle(area["points"])
     outline = [transform_point(p, config) for p in validate_outline(pcb.get("outline"))]
-    pcb_holes = _indexed(pcb.get("holes", []), "PCB 安装孔")
+    all_pcb_holes = _indexed(pcb.get("holes", []), "PCB 圆孔候选")
+    selected = config.get("selected_hole_ids")
+    if selected is not None:
+        if (not isinstance(selected, list) or not selected or any(not isinstance(v, str) for v in selected)
+                or len(set(selected)) != len(selected) or any(v not in all_pcb_holes for v in selected)):
+            raise ValidationError("请明确选取当前原生 PCB 中至少一个不重复的安装孔候选；选取不能引用旧编号。")
+        pcb_holes = {ident: all_pcb_holes[ident] for ident in selected}
+    else:
+        pcb_holes = all_pcb_holes
     panel_holes = _indexed(panel.get("holes", []), "底板安装孔")
     if not pcb_holes:
         raise ValidationError("所选 PCB 没有受支持的非金属化圆形安装孔。请选对 PCB 或在 EDA 中补齐安装孔。")
@@ -279,13 +288,23 @@ def check_geometry(pcb, panel, config):
     overrun = {"left": max(0.0, bounds[0] - min(xs)), "right": max(0.0, max(xs) - bounds[2]),
                "bottom": max(0.0, bounds[1] - min(ys)), "top": max(0.0, max(ys) - bounds[3])}
     outline_passed = max(overrun.values()) <= edge_tolerance + 1e-9
-    return {"passed": all(r["passed"] for r in rows) and outline_passed,
+    result = {"passed": all(r["passed"] for r in rows) and outline_passed,
             "rows": rows, "board_overrun": overrun, "outline_passed": outline_passed,
             "outline": outline, "area": {**area, "points": area_points},
             "config": dict(config), "tolerance_mm": tolerance, "edge_tolerance_mm": edge_tolerance,
             "max_deviation_mm": max(r["distance"] for r in rows),
-            "hole_scope": "standalone-npth", "component_count": pcb.get("component_count", 0),
-            "notes": ["仅包含独立 NPTH 圆孔；不包含封装内部定位孔、槽孔或金属化孔。",
+            "hole_scope": "selected-circular" if full_coverage else "standalone-npth", "component_count": pcb.get("component_count", 0),
+            "selected_hole_ids": list(pcb_holes), "excluded_hole_ids": [ident for ident in all_pcb_holes if ident not in pcb_holes],
+            "notes": [("只检查明确选取的圆孔；未选取的器件管脚等候选不参与安装孔判定。" if full_coverage else
+                       "仅包含独立 NPTH 圆孔；不包含封装内部定位孔、槽孔或金属化孔。"),
                       "孔位按中心距的径向偏差判定。孔径仅列示，未校核螺钉间隙或强度。",
                       "PCB 坐标绕原点逆时针旋转后平移；未采用安装孔自动拟合。",
                       "板框仅与所选矩形允许范围作二维比较；不代表三维装配验收。"]}
+    result["status"] = "pass" if result["passed"] else "fail"
+    if config.get("assembly") is not None:
+        from .assembly import check_assembly
+        assembly = check_assembly(pcb, config, config["assembly"])
+        result["assembly"] = assembly
+        result["passed"] = result["passed"] and assembly["passed"]
+        result["status"] = "incomplete" if assembly["status"] == "incomplete" else "pass" if result["passed"] else "fail"
+    return result

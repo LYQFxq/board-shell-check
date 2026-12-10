@@ -15,6 +15,7 @@ def main():
     parser.add_argument("--dxf", type=Path)
     parser.add_argument("--pcb", help="明确指定 PCB UUID")
     parser.add_argument("--config", type=Path, help="显式配准与配对 JSON")
+    parser.add_argument("--assembly", type=Path, help="高度、侧板与接口装配参数 JSON")
     parser.add_argument("--output", type=Path, help="检查报告目录")
     parser.add_argument("--cli", default="E:/电脑软件/lceda-pro/lceda-pro.exe")
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
@@ -37,9 +38,13 @@ def main():
         from board_shell.report import export_report
         panel = read_dxf(args.dxf)
         config = json.loads(args.config.read_text("utf-8-sig"))
+        sources = {"project": str(args.project), "dxf": str(args.dxf)}
+        if args.assembly:
+            from board_shell.assembly import load_assembly_file
+            config["assembly"] = load_assembly_file(args.assembly)
+            sources["assembly"] = str(args.assembly)
         result = check_geometry(pcb, panel, config)
-        report = export_report(args.output, pcb, panel, config, result,
-                               {"project": str(args.project), "dxf": str(args.dxf)})
+        report = export_report(args.output, pcb, panel, config, result, sources)
         print(json.dumps({"result": result, "report": report}, ensure_ascii=False, indent=2))
         return
     import tkinter as tk

@@ -3,7 +3,7 @@ from pathlib import Path
 root = Path(SPECPATH)
 a = Analysis([str(root / 'run.py')], pathex=[str(root / 'src')],
              binaries=[], datas=[(str(root / 'src' / 'board_shell' / 'js'), 'board_shell/js')],
-             hiddenimports=['board_shell.ui', 'board_shell.core', 'board_shell.eda', 'board_shell.report'],
+             hiddenimports=['board_shell.ui', 'board_shell.core', 'board_shell.eda', 'board_shell.report', 'board_shell.assembly'],
              hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=['PIL', 'pip', 'setuptools', 'pytest'],
              noarchive=False)
 pyz = PYZ(a.pure)
