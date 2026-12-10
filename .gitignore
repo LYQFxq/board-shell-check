@@ -16,6 +16,9 @@ scripts/prepare_samples.py
 dist-v2/
 dist-v02/
 build-v02/
+dist-v03/
+build-v03/
+evidence/v0.3-build-log.txt
 samples/control-board-family/library-discovery*.json
 samples/control-board-family/native-build.json
 evidence/v0.2-build-log.txt

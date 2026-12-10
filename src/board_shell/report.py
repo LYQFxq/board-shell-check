@@ -2,6 +2,7 @@
 import hashlib
 import html
 import json
+import re
 from datetime import datetime
 from pathlib import Path
 from . import __version__
@@ -19,6 +20,95 @@ def _table(headers, rows):
     esc = lambda value: html.escape(str(value))
     return '<table><thead><tr>' + ''.join('<th>'+esc(v)+'</th>' for v in headers) + '</tr></thead><tbody>' + ''.join(
         '<tr>' + ''.join('<td>'+esc(v)+'</td>' for v in row) + '</tr>' for row in rows) + '</tbody></table>'
+
+
+def _is_stl(panel):
+    return panel.get("format") == "stl-section/1"
+
+
+def _safe_metadata(value):
+    """Keep bounded summary data, never mesh triangle arrays or local paths."""
+    if isinstance(value, dict):
+        return {key: _safe_metadata(item) for key, item in value.items()
+                if key not in {"triangles", "vertices", "faces", "raw_data", "raw_bytes", "source_path", "file_path", "path", "work_path"}
+                or key in {"triangles", "vertices", "faces"} and isinstance(item, int)}
+    if isinstance(value, (tuple, list)):
+        return [_safe_metadata(item) for item in value]
+    if isinstance(value, str) and re.search(r"(?:[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|file:/{1,3}|/(?:Users|home|tmp|mnt|private)/)", value, re.I):
+        return "[已省略本机绝对路径]"
+    return value
+
+
+def _clean_panel(panel):
+    keys = ("areas", "holes", "units")
+    clean = {key: panel[key] for key in keys if key in panel}
+    if _is_stl(panel):
+        clean.update(format=panel["format"])
+        for key in ("source_sha256", "warnings"):
+            if key in panel:
+                clean[key] = _safe_metadata(panel[key])
+        if panel.get("source_name"):
+            clean["source_name"] = Path(str(panel["source_name"])).name
+        metadata = panel.get("mesh_metadata", {})
+        clean["mesh_metadata"] = _safe_metadata({key: metadata[key] for key in
+            ("source_format", "declared_units", "scale_to_mm", "bounds_mm", "counts", "quality", "axis", "level_mm", "basis", "max_chord_error_mm", "observed_max_chord_error_mm", "numerical_tolerance_mm", "section_loop_count", "section_segment_count", "scope", "source_geometry_error_mm", "through_holes_verified") if key in metadata})
+        clean["unsupported_features"] = [_safe_metadata({key: feature[key] for key in ("id", "reason", "points") if key in feature})
+                                         for feature in panel.get("unsupported_features", [])]
+    return clean
+
+
+def _hole_status(row):
+    return row.get("status", "pass" if row["passed"] else "fail")
+
+
+def _hole_label(row):
+    return {"pass": "通过", "fail": "超差", "incomplete": "信息不完整"}.get(_hole_status(row), "信息不完整")
+
+
+def _hole_color(row):
+    return {"pass": "#276b99", "fail": "#c5303b", "incomplete": "#9a6619"}.get(_hole_status(row), "#9a6619")
+
+
+def _stl_sections(panel, result):
+    if not _is_stl(panel):
+        return "", "", ""
+    esc = lambda value: html.escape(str(value))
+    metadata = panel.get("mesh_metadata", {})
+    basis = metadata.get("basis", {})
+    bounds = metadata.get("bounds_mm", {})
+    section = ("法向=" + str(basis.get("normal", "未知")) + "，U=" + str(basis.get("u", "未知")) + "，V=" + str(basis.get("v", "未知")))
+    provenance = f'''<section id="stl-provenance"><h2>STL 来源与选定截面</h2>
+<p>源文件：{esc(panel.get('source_name', '未提供文件名'))}；SHA256：{esc(panel.get('source_sha256', '未提供'))}。</p>
+<p>声明源单位：{esc(metadata.get('declared_units', '未知'))}；换算到毫米的倍率：{esc(metadata.get('scale_to_mm', '未知'))}。
+截面轴：{esc(metadata.get('axis', '未知'))}；选定平面位置：{esc(_number(metadata.get('level_mm'), 4))} mm；{esc(section)}。</p>
+<p>网格毫米包围范围 min={esc(json.dumps(bounds.get('min'), ensure_ascii=False))}，max={esc(json.dumps(bounds.get('max'), ensure_ascii=False))}。
+原 CAD / 实物几何误差：{esc('未知，不能按零处理' if metadata.get('source_geometry_error_mm') is None else _number(metadata['source_geometry_error_mm'], 6)+' mm')}。</p>
+<p>用户设置的截面近似量上限：{esc(_number(metadata.get('max_chord_error_mm'), 6))} mm；本截面圆候选实得最大弦差：{esc(_number(metadata.get('observed_max_chord_error_mm'), 6))} mm。
+孔近似量由该孔径向拟合残差、实得弦差及数值裕量组成；fine仅表示针对网格的近似量满足设置上限。</p>
+<p>只检查所选网格截面与声明的二维安装关系。拟合圆、弦差和误差预算针对输入网格，不还原 CAD 圆，不保证制造精度；未验证孔贯穿、未选截面或完整三维干涉。</p>
+<pre data-role="stl-mesh-metadata">{esc(json.dumps(metadata, ensure_ascii=False, indent=2))}</pre></section>'''
+    target_holes = {hole['id']: hole for hole in panel.get('holes', [])}
+    detail_rows = []
+    for row in result.get('rows', []):
+        hole = target_holes.get(row.get('panel_id'), {})
+        interval = row.get('distance_interval_mm')
+        interval_text = "未知" if not isinstance(interval, list) or len(interval) != 2 else f"[{_number(interval[0], 6)}, {_number(interval[1], 6)}]"
+        detail_rows.append([row.get('name', row.get('pcb_id', '')), row.get('quality', hole.get('quality', '未知')),
+                            _number(hole.get('approximation_mm'), 6), _number(row.get('error_budget_mm'), 6),
+                            interval_text, _number(hole.get('fit_residual_mm'), 6), _number(hole.get('max_chord_error_mm'), 6),
+                            _state(_hole_status(row)) + (' · '+str(row['message']) if row.get('message') else '')])
+    precision = '<section id="stl-hole-precision"><h2>STL 孔位近似与判定裕量 · mm</h2><p>中心距离 d 的判定区间为 [max(0, d−e), d+e]，e 为目标截面孔的误差预算。粗网格、未解析特征或区间跨越容差时不能判为通过。孔径为截面拟合结果，仅列示供核对。</p>' + _table(
+        ['孔', '网格质量', '孔近似量', '误差预算 e', '中心距区间', '拟合残差', '弦差量', '判定 / 说明'], detail_rows) + '</section>'
+    issues = []
+    for item in result.get('mechanical_issues', []):
+        issues.append('未支持机械特征：'+str(item.get('id', ''))+' · '+str(item.get('reason', '')))
+    for item in result.get('outline_violations', []):
+        issues.append('板框越出实际截面边界：'+json.dumps(item, ensure_ascii=False, sort_keys=True))
+    if issues:
+        outline = '<section id="stl-outline-issues"><h3>实际截面边界与未支持项</h3><ul>' + ''.join('<li>'+esc(item)+'</li>' for item in issues) + '</ul></section>'
+    else:
+        outline = '<p>实际截面简单多边形边界未检出越出项；本结论限于所选截面。</p>'
+    return provenance, precision, outline
 
 
 def _assembly_sections(result):
@@ -86,7 +176,7 @@ def export_report(target_dir, pcb, panel, config, result, source_info=None):
         if label in {"assembly", "assembly_json"} and config.get("assembly", {}).get("source_files"):
             sources[label] = {"filename": path.name, "files": config["assembly"]["source_files"]}
             continue
-        if path.suffix.lower() == ".dxf" and panel.get("source_sha256"):
+        if path.suffix.lower() in {".dxf", ".stl"} and panel.get("source_sha256"):
             sources[label] = {"filename": path.name, "sha256": panel["source_sha256"]}
             continue
         if path.suffix.lower() == ".eprj3" and pcb.get("source_files"):
@@ -103,10 +193,13 @@ def export_report(target_dir, pcb, panel, config, result, source_info=None):
             sources[label] = {"filename": path.name}
     # CLI bridge contains its session/work paths; only geometric and version fields belong in a shareable report.
     clean_pcb = {k: pcb[k] for k in ("pcb_id", "name", "holes", "outline", "eda_version", "pcbs", "warnings", "component_count", "components", "pins", "coverage", "default_selected_hole_ids", "scope", "hole_scope", "source_sha256", "source_files") if k in pcb}
-    clean_panel = {k: panel[k] for k in ("areas", "holes", "units") if k in panel}
+    clean_panel = _clean_panel(panel)
+    is_stl = _is_stl(clean_panel)
+    scope = ("所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配" if is_stl else
+             "直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配")
     payload = {"schema": "board-shell-check/report-2", "software": "钣金协同工作台 · 板壳校核 " + __version__,
                "created_local": datetime.now().astimezone().isoformat(timespec="seconds"),
-               "scope": "直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配",
+               "scope": scope,
                "sources": sources, "pcb": clean_pcb, "panel": clean_panel, "config": config, "result": result}
     jp = target / "检查结果.json"
     jp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), "utf-8")
@@ -116,26 +209,30 @@ def export_report(target_dir, pcb, panel, config, result, source_info=None):
         r.get("name", r.get("pcb_id", "")), f'{r["pcb_x"]:.4f}', f'{r["pcb_y"]:.4f}',
         f'{r["panel_x"]:.4f}', f'{r["panel_y"]:.4f}', f'{r["dx"]:+.4f}', f'{r["dy"]:+.4f}',
         f'{r["distance"]:.4f}', f'{r["pcb_diameter"]:.3f}', f'{r["panel_diameter"]:.3f}',
-        "通过" if r["passed"] else "超差"]) + "</tr>" for r in rows)
+        _hole_label(r)]) + "</tr>" for r in rows)
     svg = _svg(pcb, panel, config, result)
     passed = result["passed"]
     status = result.get("status", "pass" if passed else "fail")
     status_color = "#247b50" if passed else "#9a6619" if status == "incomplete" else "#bd3038"
     settings = json.dumps(config, ensure_ascii=False, indent=2)
-    warnings = "；".join(pcb.get("warnings", []) + panel.get("warnings", []))
+    warnings = "；".join(pcb.get("warnings", []) + clean_panel.get("warnings", panel.get("warnings", [])))
     evidence = json.dumps(sources, ensure_ascii=False, indent=2)
     overrun = result.get("board_overrun", {})
     edges = " / ".join(f"{k}: {float(v):.4f} mm" for k, v in overrun.items())
+    stl_provenance, stl_precision, stl_outline = _stl_sections(clean_panel, result)
+    legend = ("蓝色：变换后的PCB；灰色：所选STL截面与拟合圆孔；红色：确定超差；琥珀色：孔位/网格精度信息不足。" if is_stl else
+              "蓝色：变换后的 PCB；灰色：DXF 安装范围与底板孔；红色：超差孔中心及连线。")
+    criterion = ("STL判定需结合下列中心距区间和网格质量；仅针对该输入网格及所选截面。" if is_stl else "")
     hp = target / "检查报告.html"
     hp.write_text(f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>板壳校核检查报告</title>
 <style>body{{font:15px "Microsoft YaHei",sans-serif;color:#20262b;background:#f5f6f7;margin:32px auto;max-width:1120px;padding:0 24px}}header{{border-bottom:2px solid #252b30;padding-bottom:20px}}h1{{font-size:26px}}h2{{font-size:18px;margin-top:30px}}p{{line-height:1.7}}.status{{font-size:24px;color:{status_color}}}svg{{background:white;max-height:440px;width:100%;border:1px solid #dce0e3}}table{{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums}}th,td{{padding:12px 8px;text-align:right;border-bottom:1px solid #e1e4e7;font-size:13px}}th:first-child,td:first-child{{text-align:left}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:18px;font-size:12px}}footer{{color:#5f666d;margin:28px 0}}@media print{{body{{background:white;margin:0;max-width:none}}}}</style>
 <header>钣金协同工作台 · 板壳校核 <small>{esc(__version__)} 本地预览版</small><h1>PCB 与机壳装配校核报告</h1>
 <p class="status">{esc(_state(status))}</p><p>{esc(payload['created_local'])} · {esc(pcb.get('pcb_id',''))}</p></header>
-<h2>叠图 · 毫米坐标</h2>{svg}<p>蓝色：变换后的 PCB；灰色：DXF 安装范围与底板孔；红色：超差孔中心及连线。</p>
+<h2>叠图 · 毫米坐标</h2>{svg}<p>{esc(legend)}</p>
 <p>{esc(payload['scope'])}</p><p>{esc(warnings)}</p>
-<h2>安装孔中心偏差</h2><p>判定：欧氏中心距离 ≤ {esc(config.get('tolerance_mm', 0.3))} mm。原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
+{stl_provenance}<h2>安装孔中心偏差</h2><p>判定：欧氏中心距离 ≤ {esc(config.get('tolerance_mm', 0.3))} mm。{esc(criterion)}原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
 <table><thead><tr>{''.join('<th>'+x+'</th>' for x in ['孔','PCB X','PCB Y','底板 X','底板 Y','ΔX','ΔY','距离','PCB Ø','底板 Ø','判定'])}</tr></thead><tbody>{table}</tbody></table>
-<h2>板框与允许安装范围</h2><p>{esc(edges)}</p><p>边界容差：{esc(config.get('edge_tolerance_mm', 0.01))} mm。单位均为 mm。</p>
+{stl_precision}<h2>板框与允许安装范围</h2><p>{esc(edges)}</p><p>边界容差：{esc(config.get('edge_tolerance_mm', 0.01))} mm。单位均为 mm。</p>{stl_outline}
 {_assembly_sections(result)}
 <h2>复算参数</h2><pre>{esc(settings)}</pre><h2>输入文件指纹</h2><pre>{esc(evidence)}</pre>
 <footer>{esc(payload['scope'])}。报告只代表所列文件和参数的计算结果；物理打样与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。</footer></html>''', "utf-8")
@@ -156,7 +253,7 @@ def _svg(pcb, panel, config, result):
     for hole in panel["holes"]:
         items.append(f'<circle cx="{hole["x"]}" cy="{-hole["y"]}" r="{hole["diameter"]/2}" fill="white" stroke="#808890" stroke-width=".16"/>')
     for row in result["rows"]:
-        color = "#276b99" if row["passed"] else "#c5303b"
+        color = _hole_color(row)
         items.append(f'<circle cx="{row["pcb_x"]}" cy="{-row["pcb_y"]}" r="{row["pcb_diameter"]/2}" fill="none" stroke="{color}" stroke-width=".22"/>')
         items.append(f'<line x1="{row["panel_x"]}" y1="{-row["panel_y"]}" x2="{row["pcb_x"]}" y2="{-row["pcb_y"]}" stroke="{color}" stroke-width=".3"/>')
         items.append(f'<text x="{row["pcb_x"]+2.2}" y="{-row["pcb_y"]-1.2}" fill="{color}" font-family="sans-serif" font-size="1.7">{html.escape(row["name"])}</text>')

@@ -14,11 +14,19 @@ Ground #f4f6f7; sheet #ffffff; text #20272d; secondary #59636c; rule #e0e5e8; PC
 
 ## First viewport and interaction
 
-Question: do the explicitly selected installation objects and sourced envelopes fit the declared base, stack and openings? Sources and registration remain on the left. Each circle candidate has a checkbox and pairing control, with selected/total counts and an explicit statement that excluded candidates are not judged. Ordinary component PTHs are unchecked by default. The largest region remains measured evidence, with two working tabs: 孔位与板框 and 高度与接口.
+Question: do the explicitly selected installation objects and sourced envelopes fit the declared base, stack and openings? Sources and registration remain on the left. Each circle candidate has a checkbox and pairing control, with selected/total counts and an explicit statement that excluded candidates are not judged. Ordinary component PTHs are unchecked by default. The largest region remains measured evidence, with working tabs 孔位与板框, 高度与接口 and 模型与截面.
 
 The hole tab keeps the overlay, result rows and two-centre selection details. The assembly tab has component maximum-height/clearance rows and connector-opening rows beside a measured X-Z height-line view or an orthogonal U-Z envelope view. A height line uses actual native X and calculated Z extents, not a fabricated component body width. Missing height/source is shown as incomplete and a dash, not zero. Overall incomplete cannot become green pass. Projection, recess and pose remain separately inspectable; no full 3D collision or insertion-path claim is made.
 
 Each check re-reads the native project, base DXF, assembly JSON and dependent side-panel DXFs. Changed parameters mark old results stale and disable report export. Export validates current file fingerprints against the checked versions. The assembly JSON chooser lives in the top bar so additional source inputs do not crowd the installation-hole sidebar. Sample selection loads actual local source files and never injects a saved result.
+
+## v0.3 mechanical mesh input
+
+The mechanical-model dialog requires an explicit mm/cm/m/inch declaration, section axis, section position after conversion to millimetres, and maximum chord/approximation threshold. It does not infer the mounting Z or fit installation holes. The section becomes the planar mechanical source; U/V captions retain its actual basis (x section: Y/Z, y: Z/X, z: X/Y). STL circle candidates have S identifiers, not invented H names. Only an authored sample's explicit pair_hints may propose an H-to-S correspondence; the operator still confirms before a second native read.
+
+The model tab draws actual read triangles and the actual section plane in source coordinates. Preview sampling is capped at 1600 faces and disclosed; full triangles are used for the section calculation. Import is displayed as read but not checked. Coarse holes or distance intervals crossing the tolerance are amber and incomplete, never green or labelled out-of-tolerance without evidence. Unsupported section features remain visible, and a polygon boundary failure remains red even if its bounding-box overruns are zero. A successful result is named STL截面预检通过 and scoped to that mesh and section; no through-hole, original-CAD accuracy, physical accuracy or full-3D collision claim is made.
+
+STL read/slice operations run off the UI thread. Each check re-reads the file and section before reading native EDA, changed bytes require confirmation, and export validates source SHA plus units/axis/level/approximation settings. Native EDA is still required. The existing footer reserves its complete natural height before the body, and long status text wraps to the actual available width.
 
 ## Verification
 

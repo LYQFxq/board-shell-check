@@ -1,0 +1,7 @@
+# Preserve exact geometry input bytes and their recorded source fingerprints.
+*.stl -text
+*.eprj3 -text
+*.epcb2 -text
+*.esch2 -text
+*.epan2 -text
+*.dxf -text

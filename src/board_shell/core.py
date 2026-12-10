@@ -49,6 +49,121 @@ def _segments_meet(a, b, c, d):
     return on(a, b, c) or on(a, b, d) or on(c, d, a) or on(c, d, b)
 
 
+def _distance_segment(point, a, b):
+    dx, dy = b[0]-a[0], b[1]-a[1]
+    square = dx*dx+dy*dy
+    if square == 0:
+        return math.hypot(point[0]-a[0], point[1]-a[1])
+    t = max(0., min(1., ((point[0]-a[0])*dx+(point[1]-a[1])*dy)/square))
+    return math.hypot(point[0]-a[0]-t*dx, point[1]-a[1]-t*dy)
+
+
+def _inside_polygon(point, polygon):
+    """Boundary-inclusive ray test; caller supplies a validated simple polygon."""
+    inside = False
+    x, y = point
+    for a, b in zip(polygon, polygon[1:]+polygon[:1]):
+        if _distance_segment(point, a, b) <= 1e-10:
+            return True
+        if (a[1] > y) != (b[1] > y) and x < a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]):
+            inside = not inside
+    return inside
+
+
+def _linear_band(value, slope, low, high):
+    if abs(slope) < 1e-15:
+        return (0., 1.) if low-1e-12 <= value <= high+1e-12 else None
+    t0, t1 = sorted(((low-value)/slope, (high-value)/slope))
+    t0, t1 = max(0., t0), min(1., t1)
+    return (t0, t1) if t0 <= t1+1e-12 else None
+
+
+def _boundary_buffer_intervals(a, b, polygon, tolerance):
+    """Exact segment/capsule intersections for an outward numeric tolerance.
+
+    Merely sampling the edge midpoint could miss an excursion through a
+    concavity. The union of these intervals covers every point within the
+    declared tolerance of any boundary segment, including its end caps.
+    """
+    rx, ry = b[0]-a[0], b[1]-a[1]
+    square = rx*rx+ry*ry
+    intervals = []
+    for c, d in zip(polygon, polygon[1:]+polygon[:1]):
+        sx, sy = d[0]-c[0], d[1]-c[1]
+        ss = sx*sx+sy*sy
+        length = math.sqrt(ss)
+        projection = _linear_band(((a[0]-c[0])*sx+(a[1]-c[1])*sy)/ss,
+                                  (rx*sx+ry*sy)/ss, 0., 1.)
+        strip = _linear_band((sx*(a[1]-c[1])-sy*(a[0]-c[0]))/length,
+                             (sx*ry-sy*rx)/length, -tolerance, tolerance)
+        if projection and strip:
+            lower, upper = max(projection[0], strip[0]), min(projection[1], strip[1])
+            if lower <= upper+1e-12:
+                intervals.append((lower, upper))
+        for endpoint in (c, d):
+            ox, oy = a[0]-endpoint[0], a[1]-endpoint[1]
+            linear = 2*(ox*rx+oy*ry)
+            constant = ox*ox+oy*oy-tolerance*tolerance
+            discriminant = linear*linear-4*square*constant
+            if discriminant >= -1e-12:
+                root = math.sqrt(max(0., discriminant))
+                lower, upper = max(0., (-linear-root)/(2*square)), min(1., (-linear+root)/(2*square))
+                if lower <= upper+1e-12:
+                    intervals.append((lower, upper))
+    return sorted(intervals)
+
+
+def _polygon_outline_violations(outline, polygon, tolerance):
+    violations = []
+    boundary = list(zip(polygon, polygon[1:]+polygon[:1]))
+    for point in outline[:-1]:
+        distance = min(_distance_segment(point, a, b) for a, b in boundary)
+        if not _inside_polygon(point, polygon) and distance > tolerance+1e-9:
+            violations.append({"kind": "outside_vertex", "point": list(point), "distance_mm": distance})
+    for index, (a, b) in enumerate(zip(outline, outline[1:])):
+        rx, ry = b[0]-a[0], b[1]-a[1]
+        square = rx*rx+ry*ry
+        params = [0., 1.]
+        for c, d in boundary:
+            sx, sy, qx, qy = d[0]-c[0], d[1]-c[1], c[0]-a[0], c[1]-a[1]
+            denominator = rx*sy-ry*sx
+            if abs(denominator) > 1e-12:
+                t, u = (qx*sy-qy*sx)/denominator, (qx*ry-qy*rx)/denominator
+                if -1e-10 <= t <= 1+1e-10 and -1e-10 <= u <= 1+1e-10:
+                    params.append(max(0., min(1., t)))
+            elif abs(qx*ry-qy*rx) <= 1e-10:
+                for p in (c, d):
+                    t = ((p[0]-a[0])*rx+(p[1]-a[1])*ry)/square
+                    if 0 <= t <= 1:
+                        params.append(t)
+        params.sort()
+        unique = []
+        for value in params:
+            if not unique or value-unique[-1] > 1e-10:
+                unique.append(value)
+        buffers = None
+        for lower, upper in zip(unique, unique[1:]):
+            midpoint = (lower+upper)/2
+            point = [a[0]+rx*midpoint, a[1]+ry*midpoint]
+            if _inside_polygon(point, polygon):
+                continue
+            if buffers is None:
+                buffers = _boundary_buffer_intervals(a, b, polygon, tolerance+1e-10)
+            cursor = lower
+            for start, end in buffers:
+                if start > cursor+1e-10:
+                    break
+                if end >= cursor:
+                    cursor = end
+                if cursor >= upper-1e-10:
+                    break
+            if cursor < upper-1e-10:
+                violations.append({"kind": "outside_edge", "segment_index": index,
+                                   "segment": [list(a), list(b)], "outside_t": [lower, upper],
+                                   "sample_point": point})
+    return violations
+
+
 def validate_outline(points):
     """Return a closed, simple, non-degenerate straight polygon."""
     if not isinstance(points, (tuple, list)) or len(points) < 4:
@@ -242,6 +357,7 @@ def check_geometry(pcb, panel, config):
     are recorded for review, not a screw/clearance fit or strength assessment.
     """
     full_coverage = pcb.get("coverage", {}).get("status") == "complete"
+    stl_section = panel.get("format") == "stl-section/1"
     if pcb.get("component_count", 0) and not full_coverage and config.get("independent_holes_confirmed") is not True:
         raise ValidationError("此 PCB 含封装元件。本版不读取封装内部孔。请确认需校核的安装孔均已独立建为 NPTH，并勾选读取范围确认后重试。")
     tolerance = _number(config.get("tolerance_mm"), "孔位容差")
@@ -251,7 +367,17 @@ def check_geometry(pcb, panel, config):
     area = next((a for a in panel.get("areas", []) if a["id"] == config.get("area_id")), None)
     if area is None:
         raise ValidationError("请选择底板中明确允许安装的矩形范围。")
-    area_points, bounds = _rectangle(area["points"])
+    if stl_section:
+        area_points = [_xy(p, "STL截面外轮廓") for p in area["points"]]
+        if not area_points:
+            raise ValidationError("STL截面没有可选的闭合外轮廓。请换一个有效截面。")
+        if not _same(area_points[0], area_points[-1]):
+            area_points.append(list(area_points[0]))
+        area_points = validate_outline(area_points)[:-1]
+        bounds = (min(p[0] for p in area_points), min(p[1] for p in area_points),
+                  max(p[0] for p in area_points), max(p[1] for p in area_points))
+    else:
+        area_points, bounds = _rectangle(area["points"])
     outline = [transform_point(p, config) for p in validate_outline(pcb.get("outline"))]
     all_pcb_holes = _indexed(pcb.get("holes", []), "PCB 圆孔候选")
     selected = config.get("selected_hole_ids")
@@ -279,15 +405,33 @@ def check_geometry(pcb, panel, config):
         tx, ty = float(target["x"]), float(target["y"])
         dx, dy = x - tx, y - ty
         distance = math.hypot(dx, dy)
-        rows.append({"name": hole.get("name") or hole_id, "pcb_id": hole_id, "panel_id": target["id"],
+        row = {"name": hole.get("name") or hole_id, "pcb_id": hole_id, "panel_id": target["id"],
                      "pcb_x": x, "pcb_y": y, "panel_x": tx, "panel_y": ty,
                      "dx": dx, "dy": dy, "distance": distance,
                      "pcb_diameter": float(hole["diameter"]), "panel_diameter": float(target["diameter"]),
-                     "passed": distance <= tolerance + 1e-9})
+                     "passed": distance <= tolerance + 1e-9}
+        if stl_section:
+            error = _number(target.get("approximation_mm"), "STL孔位近似裕量")
+            if error < 0:
+                raise ValidationError("STL孔位近似裕量不能为负数。")
+            quality = target.get("quality")
+            interval = [max(0., distance-error), distance+error]
+            if quality != "fine":
+                status, message = "incomplete", "网格圆孔的精度或质量不足，请提高导出精度或使用更合适的截面。"
+            elif interval[1] <= tolerance+1e-9:
+                status, message = "pass", "在所列网格近似裕量下，选定截面孔位通过。"
+            elif interval[0] > tolerance+1e-9:
+                status, message = "fail", "考虑所列网格近似裕量后，孔位中心距离仍超出容差。"
+            else:
+                status, message = "incomplete", "中心距离区间跨越容差边界；请使用更精细的网格，不能判定通过。"
+            row.update(status=status, passed=status == "pass", quality=quality,
+                       error_budget_mm=error, distance_interval_mm=interval, message=message)
+        rows.append(row)
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     overrun = {"left": max(0.0, bounds[0] - min(xs)), "right": max(0.0, max(xs) - bounds[2]),
                "bottom": max(0.0, bounds[1] - min(ys)), "top": max(0.0, max(ys) - bounds[3])}
-    outline_passed = max(overrun.values()) <= edge_tolerance + 1e-9
+    outline_violations = _polygon_outline_violations(outline, area_points, edge_tolerance) if stl_section else []
+    outline_passed = not outline_violations if stl_section else max(overrun.values()) <= edge_tolerance + 1e-9
     result = {"passed": all(r["passed"] for r in rows) and outline_passed,
             "rows": rows, "board_overrun": overrun, "outline_passed": outline_passed,
             "outline": outline, "area": {**area, "points": area_points},
@@ -301,10 +445,24 @@ def check_geometry(pcb, panel, config):
                       "PCB 坐标绕原点逆时针旋转后平移；未采用安装孔自动拟合。",
                       "板框仅与所选矩形允许范围作二维比较；不代表三维装配验收。"]}
     result["status"] = "pass" if result["passed"] else "fail"
+    if stl_section:
+        unsupported = panel.get("unsupported_features", [])
+        if not isinstance(unsupported, list) or any(not isinstance(feature, dict) for feature in unsupported):
+            raise ValidationError("STL截面未支持特征清单格式无效。")
+        issues = [{"id": feature.get("id", "未命名特征"),
+                   "reason": feature.get("reason", "截面内轮廓未受支持，请确认并使用支持的几何。")} for feature in unsupported]
+        result.update(outline_violations=outline_violations, mechanical_issues=issues,
+                      mechanical_scope="selected-stl-section-and-fitted-round-hole-candidates")
+        result["notes"] = ["机械输入来自显式单位和轴向下的STL网格截面；未自动拟合安装孔或推断安装面Z。",
+                           "孔位区间包含本次截面圆拟合与弦高的近似裕量；不代表原CAD或实体制造误差界。",
+                           "板框仅与明确选择的截面外轮廓作投影比较，不验证材料支承、整体三维干涉或未支持孔型。"]
+        if issues or any(row["status"] == "incomplete" for row in rows):
+            result["passed"], result["status"] = False, "incomplete"
     if config.get("assembly") is not None:
         from .assembly import check_assembly
         assembly = check_assembly(pcb, config, config["assembly"])
         result["assembly"] = assembly
         result["passed"] = result["passed"] and assembly["passed"]
-        result["status"] = "incomplete" if assembly["status"] == "incomplete" else "pass" if result["passed"] else "fail"
+        result["status"] = ("incomplete" if assembly["status"] == "incomplete" or result["status"] == "incomplete"
+                            else "pass" if result["passed"] else "fail")
     return result
