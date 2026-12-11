@@ -1,0 +1,21 @@
+{
+  "schema": "board-shell-notch-design-input/1",
+  "generated_input_not_acceptance": true,
+  "generator": "scripts/create_notch_sample_v032.py",
+  "units": "mm",
+  "geometry_sha256": "fc95640914b9a1f33242f3ebef7518eb797dbf36759d26d963ff024d3b39943b",
+  "triangles": 1792,
+  "section": {
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02
+  },
+  "expected_file": "right-v-notch-expected.json",
+  "expected_sha256": "f3e937b92f95b7b8cb83d7a517cbe5164156d01f2dcfa33fcffe50905eb377e0",
+  "explicit_pairs": {
+    "H1": "S1",
+    "H2": "S2",
+    "H3": "S4",
+    "H4": "S3"
+  }
+}

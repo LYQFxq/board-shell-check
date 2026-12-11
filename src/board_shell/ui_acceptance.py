@@ -24,13 +24,14 @@ from .core import check_geometry
 PAIRING = {"H1": "S1", "H2": "S2", "H3": "S4", "H4": "S3"}
 STATUS_TEXT = {"pass": "通过", "fail": "超差", "incomplete": "无法判定"}
 CASES = (
-    ("stl-normal-binary", "01-normal", "pass", (("model", None, 26), ("hole", "H3", 6), ("height", "C4", 6), ("port", "J1", 6))),
-    ("stl-h3-plus2", "02-h3", "fail", (("hole", "H3", 15),)),
+    ("stl-normal-binary", "01-normal", "pass", (("model", None, 14), ("hole", "H3", 8), ("height", "C4", 6), ("port", "J1", 6))),
+    ("stl-h3-plus2", "02-h3", "fail", (("hole", "H3", 7),)),
     ("stl-coarse", "03-coarse", "incomplete", (("hole", "H3", 7),)),
-    ("stl-boundary-plus0p3", "07-boundary", "incomplete", (("hole", "H3", 11),)),
-    ("stl-low-lid", "04-low", "fail", (("height", "C4", 9),)),
-    ("stl-bad-opening", "05-opening", "fail", (("port", "J1", 9),)),
-    ("stl-missing-height", "06-missing", "incomplete", (("height", "U1", 13),)),
+    ("stl-boundary-plus0p3", "07-boundary", "incomplete", (("hole", "H3", 7),)),
+    ("stl-low-lid", "04-low", "fail", (("height", "C4", 7),)),
+    ("stl-bad-opening", "05-opening", "fail", (("port", "J1", 7),)),
+    ("stl-missing-height", "06-missing", "incomplete", (("height", "U1", 7),)),
+    ("stl-right-v-notch", "08-notch", "fail", (("notch_overview", None, 14), ("violation_list", None, 16), ("violation_point", None, 14))),
 )
 
 
@@ -118,6 +119,26 @@ def verify_configuration(pcb, panel, config):
                  "max_chord_error_mm": .02}.items()), "STL 单位或截面参数改变。")
 
 
+def verify_notch_result(result, panel):
+    """Design-level counterexample, independent of cached native reports."""
+    require(result.get("status") == "fail" and result.get("outline_passed") is False,
+            "凹口反例必须总体失败且实际非凸边界不通过。")
+    require(len(result["rows"]) == 4 and all(row["status"] == "pass" and row["quality"] == "fine"
+            and row["distance_interval_mm"][1] < .01 for row in result["rows"]), "凹口不应改变四孔精度与通过状态。")
+    require(all(value == 0 for value in result["board_overrun"].values()), "凹口反例的四方向包围盒越界量应均为零。")
+    violations = result.get("outline_violations", [])
+    require(len(violations) == 1 and violations[0]["segment_index"] == 2,
+            "凹口反例应定位 PCB 右侧第三条边段。")
+    point = violations[0]["sample_point"]
+    require(abs(point[0] - 100) < 1e-5 and abs(point[1] - 50) < 1e-5,
+            "凹口反例坐标应约为 (100,50) mm。")
+    require(result["assembly"]["status"] == "pass" and not result.get("mechanical_issues")
+            and not panel.get("unsupported_features"), "凹口反例出现无关装配或支持范围异常。")
+    return {"four_fine_holes_pass": True, "bounding_box_overrun_all_zero": True,
+            "nonconvex_outline_fails": True, "counterexample_point_mm": list(point),
+            "segment_index": 2, "no_invented_penetration_depth": True}
+
+
 def verify_expected(case_id, expected, pcb, panel, config, result):
     """Independent fixed case expectations plus whole-result recalculation."""
     verify_native(pcb)
@@ -127,7 +148,10 @@ def verify_expected(case_id, expected, pcb, panel, config, result):
     require(check_geometry(pcb, panel, config) == result, "实际 App.result 不能全对象复算。")
     rows = {row["name"]: row for row in result["rows"]}
     require(set(rows) == set(PAIRING), "实际结果缺少四个选检安装孔。")
-    require(result.get("outline_passed") is True, "本组案例出现无关板框异常。")
+    if case_id == "stl-right-v-notch":
+        verify_notch_result(result, panel)
+    else:
+        require(result.get("outline_passed") is True, "本组案例出现无关板框异常。")
     require(not result.get("mechanical_issues"), "本组案例出现未预期的不支持几何。")
     assembly = result["assembly"]
     heights = {row["ref"]: row for row in assembly["height_rows"]}
@@ -253,6 +277,11 @@ class AcceptanceDriver:
                                           "root_hwnd": self.root.winfo_id(), "bounds": self._bounds(self.root)}
         require(self.root.winfo_width() > 500 and self.root.winfo_height() > 400, "不能以未映射的 1px 窗口作布局验收。")
         self._event("window_mapped", **self.summary["mapped_window"])
+        require(self.app.input_mode == "empty" and self.app.loaded_sample_id is None
+                and self.app.export_button.instate(["disabled"])
+                and not self.app.outline_violation_table.get_children(), "启动空态或导出保护不正确。")
+        self._event("initial_empty_state_verified", input_mode="empty", export_disabled=True,
+                    no_outline_items=True, input_state_text=self.app.input_state_var.get())
         self._case_index = 0
         self._next_case()
 
@@ -279,10 +308,12 @@ class AcceptanceDriver:
             self._finish()
             return
         self.current = CASES[self._case_index]
-        self._sample = next((item for item in self.app.sample_cases if item["id"] == self.current[0]), None)
+        self._notch_baseline = self.current[0] == "stl-right-v-notch"
+        load_id = "stl-normal-binary" if self._notch_baseline else self.current[0]
+        self._sample = next((item for item in self.app.sample_cases if item["id"] == load_id), None)
         require(self._sample is not None, "原创验收样例不在当前样件清单中。")
         self._event("case_started", sample_id=self.current[0], expected_status=self.current[2])
-        self.app.load_sample(self.current[0])
+        self.app.load_sample(load_id)
         self._read_wait(lambda: self.app.panel is not None and len(self.app.pcbs) == 1 and self.app.pcb is None
                         and self.app.result is None, self._first_geometry, "load_sample_and_native_pcb_list")
 
@@ -317,7 +348,16 @@ class AcceptanceDriver:
 
     def _result_ready(self):
         app = self.app
+        if self._notch_baseline:
+            self._notch_baseline_ready()
+            return
         assertions = verify_expected(self.current[0], self.current[2], app.pcb, app.panel, app.config, app.result)
+        if self.current[0] == "stl-right-v-notch":
+            require(app.input_mode == "custom" and app.loaded_sample_id is None,
+                    "手动模型必须保持自定义输入，不能冒用正常预设身份。")
+            assertions.update(manual_left_stl_workflow=True, stale_results_invalidated=True,
+                              custom_input_not_preset=True, real_stl_worker=True,
+                              notch=verify_notch_result(app.result, app.panel))
         actual_rows = [list(app.table.item(iid, "values")) for iid in app.table.get_children()]
         require(len(actual_rows) == 4 and len(app.height_table.get_children()) == 13
                 and len(app.port_table.get_children()) == 1, "实际 Treeview 行数不符。")
@@ -331,7 +371,7 @@ class AcceptanceDriver:
         exported = json.loads(Path(paths["json"]).read_text("utf-8-sig"))
         require(exported["result"] == app.result and Path(paths["html"]).is_file(), "导出并非当前 App.result 或 HTML 缺失。")
         record = {"case": self.current[1], "sample_id": self.current[0], "passed": True, "live_read": True,
-                  "native_stages": 3, "result": app.result, "assertions": assertions,
+                  "native_stages": 4 if self.current[0] == "stl-right-v-notch" else 3, "result": app.result, "assertions": assertions,
                   "actual_hole_tree_rows": actual_rows, "source_inputs": exported["sources"],
                   "reports": {key: {"path": Path(value).relative_to(self.output).as_posix(), "sha256": sha256(value)}
                               for key, value in paths.items() if key in {"json", "html"}}}
@@ -348,6 +388,9 @@ class AcceptanceDriver:
             return
         kind, ref, hold = self._views.pop(0)
         app = self.app
+        if kind in {"notch_overview", "violation_list", "violation_point"}:
+            self._notch_view(kind, hold)
+            return
         if kind == "model":
             app.tabs.select(app.model_tab)
             tree, label, canvas = None, app.evidence_label, app.model_canvas
@@ -394,14 +437,206 @@ class AcceptanceDriver:
             self._later(round(hold * 1000), self._next_view)
         self._later(160, ready)
 
+    def _notch_baseline_ready(self):
+        app = self.app
+        verify_expected("stl-normal-binary", "pass", app.pcb, app.panel, app.config, app.result)
+        require(app.input_mode == "preset" and app.loaded_sample_id == "stl-normal-binary",
+                "正常基线必须明确显示为已载入正常预设。")
+        require(not app.outline_violation_table.get_children() and app.selected_outline_violation is None
+                and "0 项" in app.outline_detail_var.get(), "正常结果的越界空态不清楚。")
+        self._notch_baseline = False
+        self._notch_dirty_guard_done = False
+        app.tabs.select(app.hole_tab)
+        self.root.update_idletasks()
+        self._event("phase_ready", phase="baseline_normal", hold_seconds=14,
+                    input_mode=app.input_mode, loaded_sample_id=app.loaded_sample_id,
+                    detail=app.outline_detail_var.get(), summary=app.summary_var.get(),
+                    normal_four_holes_and_outline_pass=True)
+        self._later(14000, self._notch_entry_button)
+
+    def _notch_entry_button(self):
+        app = self.app
+        require(app.stl_input_button.winfo_ismapped() and not app.stl_input_button.instate(["disabled"]),
+                "左侧模型入口未映射或不可用。")
+        self._event("phase_ready", phase="stl_entry_button", hold_seconds=8,
+                    bounds=self._bounds(app.stl_input_button), detail="从左侧独立模型入口导入真实 STL。")
+        self._later(8000, self._notch_open_dialog)
+
+    def _notch_open_dialog(self):
+        from .window_icons import _user32
+        app = self.app
+        app.stl_input_button.invoke()
+        dialog = app.stl_dialog
+        require(dialog is not None and dialog.winfo_exists(), "左侧入口未打开真实模型参数窗口。")
+        self._notch_path = app.project_root / "samples/stl-original/right-v-notch-binary.stl"
+        parameters = {"path": str(self._notch_path), "units": "mm", "axis": "z",
+                      "level_mm": "-1.5", "max_chord_error_mm": ".02"}
+        for key, value in parameters.items():
+            app.stl_dialog_vars[key].set(value)
+        self.root.update_idletasks()
+        require(dialog.winfo_ismapped() and self._bounds(dialog)["width"] > 200,
+                "真实模型参数窗口尚未映射。")
+        api = _user32()
+        wrapper = int(api.GetAncestor(dialog.winfo_id(), 2) or dialog.winfo_id())
+        self._event("phase_ready", phase="stl_dialog", hold_seconds=22,
+                    wrapper_hwnd=wrapper, client_hwnd=dialog.winfo_id(), pid=os.getpid(),
+                    dialog_bounds=self._bounds(dialog), title=dialog.title(),
+                    dialog={"wrapper_hwnd": wrapper, "client_hwnd": dialog.winfo_id(), "pid": os.getpid(),
+                            "bounds": self._bounds(dialog), "title": dialog.title(),
+                            "parameters": {**parameters, "path": self._notch_path.name}},
+                    parameters={**parameters, "path": self._notch_path.name},
+                    detail="真实参数窗：原创凹口STL / mm / Z=-1.5 / 门限0.02。")
+        self._later(22000, self._notch_apply_dialog)
+
+    def _notch_apply_dialog(self):
+        app = self.app
+        self._notch_previous_pcb = app.pcb
+        app.stl_apply_button.invoke()
+        require(app.busy and app.result is None and app.config is None and app.dirty,
+                "新模型导入启动时未立即使旧结果失效。")
+        require(app.input_mode == "custom" and app.loaded_sample_id is None
+                and app.export_button.instate(["disabled"]), "新模型仍冒用预设身份或允许旧结果导出。")
+        require(not app.outline_violation_table.get_children() and app.selected_outline_violation is None,
+                "新模型启动时遗留旧越界列表或选中。")
+        self._event("manual_import_invalidated_previous_result", stale_export_disabled=True,
+                    result_cleared=True, input_mode=app.input_mode, loaded_sample_id=app.loaded_sample_id)
+        self._read_wait(lambda: app.panel_path == self._notch_path and app.panel is not None
+                        and app.panel.get("source_sha256") == sha256(self._notch_path)
+                        and app.result is None, self._notch_custom_loaded, "real_manual_stl_read_and_slice")
+
+    def _notch_custom_loaded(self):
+        app = self.app
+        require(app.input_mode == "custom" and app.loaded_sample_id is None, "自定义模型被错误标为正常预设。")
+        require(app.stl_options == {"units": "mm", "axis": "z", "level_mm": -1.5, "max_chord_error_mm": .02},
+                "模型的明确单位或截面参数未应用。")
+        require(len(app.panel["holes"]) == 4 and app.assembly_path is not None,
+                "真实凹口截面四孔或明确装配输入丢失。")
+        require(not app.sample_pair_hints and app.export_button.instate(["disabled"]),
+                "手动输入遗留预设暗示或旧导出。")
+        app.tabs.select(app.model_tab)
+        self.root.update_idletasks()
+        self._event("phase_ready", phase="custom_input", hold_seconds=16,
+                    input_mode=app.input_mode, loaded_sample_id=app.loaded_sample_id,
+                    detail=app.model_summary.get(), stl_sha256=sha256(self._notch_path),
+                    explicit_stl_parameters=app.stl_options, old_result_unavailable=True,
+                    bounds={"model": self._bounds(app.model_canvas)})
+        self._later(16000, self._notch_confirm_manual_pairs)
+
+    def _notch_confirm_manual_pairs(self):
+        app = self.app
+        verify_native(app.pcb)
+        targets = {hole["layer"]: hole["id"] for hole in app.panel["holes"]}
+        mounts = {hole["name"]: hole for hole in app.pcb["holes"]
+                  if hole.get("origin") == "standalone" and hole.get("metallized") is False}
+        require(set(mounts) == set(PAIRING), "自定义输入的原生安装孔身份改变。")
+        for ident, var in app.hole_selected_vars.items():
+            var.set(ident in {hole["id"] for hole in mounts.values()})
+        for name, layer in PAIRING.items():
+            ident = mounts[name]["id"]
+            label = next(key for key, value in app.pair_choices.items() if value == targets[layer])
+            app.pair_vars[ident].set(label)
+        self.first_pcb = app.pcb
+        self._event("manual_identity_pairs_explicitly_selected", explicit_pairs=dict(PAIRING), automatic_fit=False)
+        app.run_check()
+        self._read_wait(lambda: app.result is not None and not app.dirty and app.pcb is not self.first_pcb,
+                        self._result_ready, "manual_model_fresh_native_recheck")
+
+    def _notch_view(self, phase, hold):
+        app = self.app
+        app.tabs.select(app.hole_tab)
+        require(len(app.outline_violation_table.get_children()) == 1, "凹口越界列表必须保留实际一项。")
+        if phase == "violation_list":
+            tree = app.outline_violation_table
+            tree.selection_set("0"); tree.focus("0"); tree.see("0")
+            tree.event_generate("<<TreeviewSelect>>", when="tail")
+        elif phase == "violation_point":
+            # First select H3 through its actual table event, proving the marker
+            # event changes selection instead of merely reasserting old B1 state.
+            index = next(i for i, row in enumerate(app.result["rows"]) if row["name"] == "H3")
+            app.table.selection_set(str(index)); app.table.focus(str(index))
+            app.table.event_generate("<<TreeviewSelect>>", when="tail")
+            self._later(120, lambda: self._notch_marker_event(hold))
+            return
+        self._later(160, lambda: self._notch_phase_ready(phase, hold))
+
+    def _notch_marker_event(self, hold):
+        app = self.app
+        require(app.selected_outline_violation is None and app.selected_hole is not None,
+                "选孔事件未先清除越界选中，不能验证红点交互变化。")
+        tag = "outline-violation-0"
+        ids = app.canvas.find_withtag(tag)
+        require(ids and app.canvas.tag_bind(tag, "<Button-1>"), "真实红点未绑定越界选择事件。")
+        marker = next(ident for ident in ids if app.canvas.type(ident) == "oval")
+        x0, y0, x1, y1 = app.canvas.coords(marker)
+        x, y = round((x0+x1)/2), round((y0+y1)/2)
+        app.canvas.event_generate("<Motion>", x=x, y=y, when="now")
+        self.root.update_idletasks()
+        app.canvas.event_generate("<Button-1>", x=x, y=y, when="tail")
+        self._later(160, lambda: self._notch_phase_ready("violation_point", hold))
+
+    def _notch_phase_ready(self, phase, hold):
+        app = self.app
+        self.root.update_idletasks()
+        details = app.outline_detail_var.get()
+        if phase != "notch_overview":
+            require(app.selected_outline_violation == 0 and app.selected_hole is None
+                    and app.outline_violation_table.selection() == ("0",) and not app.table.selection(),
+                    "越界列表、红点与孔位选中不同步。")
+            require(app.detail_var.get() == details and all(word in details for word in
+                    ("B1", "outside_edge", "segment_index=2", "100.0000", "50.0000", "越界深度未计算")),
+                    "越界详情缺少同源边段、坐标或未计算深度说明。")
+            self.completed[-1]["assertions"][phase + "_selection_synchronized"] = True
+        require(app.canvas.winfo_ismapped() and app.outline_violation_table.winfo_ismapped(),
+                "凹口叠图或实际越界列表未映射。")
+        require(app.canvas.find_withtag("outline-violation-0"), "越界反例点未绘制。")
+        self._event("phase_ready", phase=phase, hold_seconds=hold, detail=details,
+                    summary=app.summary_var.get(), evidence=app.evidence_var.get(),
+                    selected_outline_violation=app.selected_outline_violation,
+                    actual_violation_rows=[list(app.outline_violation_table.item(i, "values"))
+                                           for i in app.outline_violation_table.get_children()],
+                    bounds={"canvas": self._bounds(app.canvas), "tree": self._bounds(app.outline_violation_table),
+                            "detail": self._bounds(app.detail_label)})
+        self._later(round(hold*1000), self._next_view)
+
     def _finish(self):
+        if self.current[0] == "stl-right-v-notch" and not self._notch_dirty_guard_done:
+            self._notch_dirty_guard_done = True
+            app = self.app
+            app.origin_x.set("20.1")
+            require(app.dirty and app.export_button.instate(["disabled"])
+                    and app.selected_outline_violation is None and not app.outline_violation_table.get_children()
+                    and not app.canvas.find_withtag("outline-violation-0")
+                    and "旧定位" in app.detail_var.get(), "参数变更未使旧越界定位/导出失效。")
+            self._event("dirty_outline_invalidated", export_disabled=True, old_violation_list_cleared=True,
+                        old_marker_removed=True, old_selection_cleared=True)
+            app.origin_x.set("20")
+            old_pcb = app.pcb
+            app.run_check()
+            def restored():
+                verify_expected("stl-right-v-notch", "fail", app.pcb, app.panel, app.config, app.result)
+                require(app.input_mode == "custom" and app.selected_outline_violation is None,
+                        "重检后输入身份或初始选择状态异常。")
+                app.select_outline_violation(0)
+                paths = app.export_current_report(self.output / "08-notch")
+                record = self.completed[-1]
+                record["result"] = app.result
+                record["native_stages"] = 5
+                record["assertions"]["dirty_outline_and_export_guard"] = True
+                record["reports"] = {key: {"path": Path(value).relative_to(self.output).as_posix(), "sha256": sha256(value)}
+                                     for key, value in paths.items() if key in {"json", "html"}}
+                self._event("final_actual_notch_report_exported", reports=record["reports"])
+                self._finish()
+            self._read_wait(lambda: app.result is not None and not app.dirty and app.pcb is not old_pcb,
+                            restored, "dirty_parameter_restore_fresh_native_recheck")
+            return
         after = fingerprint_tree(self.app.project_root / "samples")
         require(after == self.before_inputs, "GUI 验收期间原始样件输入发生改变。")
-        require(len(self.completed) == 7 and all(row["passed"] and row["live_read"] for row in self.completed), "七例尚未全部实测。")
+        require(len(self.completed) == 8 and all(row["passed"] and row["live_read"] for row in self.completed), "八例尚未全部实测。")
         self.summary.update(source_inputs_after=after, source_inputs_unchanged=True)
-        self._event("phase_ready", phase="export_end", hold_seconds=15.4,
-                    detail="七例实际 App 报告已导出；等待录屏检查。", reports_exported=7)
-        self._later(15400, self._complete)
+        self._event("phase_ready", phase="export_end", hold_seconds=16,
+                    detail="八例实际 App 报告已导出；凹口边段与坐标可复算，等待录屏检查。", reports_exported=8,
+                    reports=self.completed[-1]["reports"])
+        self._later(16000, self._complete)
 
     def _complete(self):
         self.summary.update(status="completed", passed=True, live_read=True, completed_case_count=len(self.completed),

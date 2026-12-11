@@ -12,6 +12,7 @@ import math
 import queue
 import threading
 import tkinter as tk
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
@@ -23,6 +24,7 @@ from .report import export_report
 from .assembly import load_assembly_file, assembly_matches_snapshot
 from .display import configure_tk_display, enable_system_dpi_awareness, scale_widget_spacing
 from .window_icons import install_window_icons, set_app_user_model_id
+from .ui_outline import outline_items, outline_row, outline_detail
 try:
     from .stl import read_stl, slice_stl
 except ImportError:
@@ -67,6 +69,12 @@ class App:
         self.hole_selected_vars, self.pair_combos = {}, {}
         self.assembly_view = None
         self.selected_hole = None
+        self.selected_outline_violation = None
+        self.outline_violations = []
+        self.input_mode, self.loaded_sample_id = "empty", None
+        self._programmatic_input_depth, self._pending_sample = 0, None
+        self.stl_dialog = None
+        self.stl_dialog_vars = {}
         self.busy, self.dirty, self._closing = False, True, False
         self.events, self.action_controls = queue.Queue(), []
         self.exe_var = tk.StringVar(value="E:/电脑软件/lceda-pro/lceda-pro.exe")
@@ -74,6 +82,7 @@ class App:
         self.origin_x, self.origin_y = tk.StringVar(value="0.00"), tk.StringVar(value="0.00")
         self.rotation, self.tolerance = tk.StringVar(value="0"), tk.StringVar(value="0.30")
         self.edge_tolerance, self.sample_var = tk.StringVar(value="0.01"), tk.StringVar(value="正常配合")
+        self.input_state_var = tk.StringVar(value="当前输入：尚未载入")
         self.independent_holes_confirmed = tk.BooleanVar(value=False)
         self.source_label = tk.StringVar(value="尚未选择原生工程")
         self.panel_label = tk.StringVar(value="尚未选择底板 DXF")
@@ -86,13 +95,14 @@ class App:
         self.evidence_var = tk.StringVar(value="嘉立创 EDA 原生工程 → 明确 DXF / STL 截面 → 装配预检")
         self.edge_var = tk.StringVar(value="板框越界：—")
         self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
+        self.outline_detail_var = tk.StringVar(value="板框尚未检查。")
         self._style()
         self._build()
         scale_widget_spacing(self.root, self.display["scale"])
         self._load_preferences()
         if self.sample_manifest_error:
             self.status_var.set(self.sample_manifest_error)
-        for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance, self.area_var):
+        for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance, self.area_var, self.pcb_var, self.independent_holes_confirmed):
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
@@ -201,9 +211,19 @@ class App:
         self.table.tag_configure("fail", foreground=RED)
         self.table.tag_configure("incomplete", foreground=AMBER)
         self.table.bind("<<TreeviewSelect>>", self._table_selected)
-        ttk.Separator(self.hole_tab).grid(row=4, column=0, sticky="ew", pady=(10, 10))
+        self.outline_violation_table = ttk.Treeview(self.hole_tab, columns=("item", "kind", "edge", "point"), show="headings", height=1, selectmode="browse")
+        for key, title, width in (("item", "越界项", 65), ("kind", "类型", 135), ("edge", "板框位置", 120), ("point", "定位坐标 / mm", 230)):
+            self.outline_violation_table.heading(key, text=title, anchor="w")
+            self.outline_violation_table.column(key, width=self._px(width), minwidth=self._px(55), anchor="w", stretch=True)
+        self.outline_violation_table.grid(row=4, column=0, sticky="ew", pady=(8, 0))
+        self.outline_violation_table.grid_remove()
+        self.outline_violation_table.bind("<<TreeviewSelect>>", self._outline_table_selected)
+        self.outline_violation_table.bind("<Return>", self._outline_table_selected)
+        self.outline_violation_table.bind("<space>", self._outline_table_selected)
+        ttk.Separator(self.hole_tab).grid(row=5, column=0, sticky="ew", pady=(8, 8))
         self.detail_label = ttk.Label(self.hole_tab, textvariable=self.detail_var, style="Sheet.TLabel", wraplength=self._px(780), justify="left")
-        self.detail_label.grid(row=5, column=0, sticky="ew")
+        self.detail_label.grid(row=6, column=0, sticky="ew")
+        self.outline_detail_label = self.detail_label
         sheet.bind("<Configure>", lambda e: (self.detail_label.configure(wraplength=max(300, e.width - 42)), self.evidence_label.configure(wraplength=max(300, e.width - 42))))
         self._build_assembly_tab()
         self._build_model_tab()
@@ -216,12 +236,16 @@ class App:
         status.bind("<Configure>", lambda event: status.configure(wraplength=max(1, event.width)))
 
     def _build_controls(self, left):
-        ttk.Label(left, text="检查来源", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
+        ttk.Label(left, text="载入预设", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 8))
         samples = ttk.Frame(left)
         samples.grid(row=1, column=0, sticky="ew", pady=(0, 8))
+        samples.columnconfigure(0, weight=1)
         sample = ttk.Combobox(samples, textvariable=self.sample_var, values=[case["name"] for case in self.sample_cases], state="readonly", width=17)
-        sample.pack(side="left", fill="x", expand=True)
-        self._button(samples, "载入样例", lambda: self.load_sample(self.sample_var.get())).pack(side="right", padx=(8, 0))
+        sample.grid(row=0, column=0, sticky="ew")
+        self.sample_combo = sample
+        self._button(samples, "载入", lambda: self.load_sample(self.sample_var.get())).grid(row=0, column=1, padx=(8, 0))
+        self.input_state_label = ttk.Label(samples, textvariable=self.input_state_var, style="Muted.TLabel", wraplength=self._px(308))
+        self.input_state_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.action_controls.append(sample)
         row = ttk.Frame(left)
         row.grid(row=2, column=0, sticky="ew")
@@ -237,8 +261,11 @@ class App:
         self.action_controls.append(self.pcb_combo)
         row = ttk.Frame(left)
         row.grid(row=6, column=0, sticky="ew", pady=(10, 0))
-        ttk.Label(row, text="机械输入 · DXF / STL截面", style="Muted.TLabel").pack(side="left")
-        self._button(row, "选择 DXF", self.choose_panel).pack(side="right")
+        ttk.Label(row, text="机械输入", style="Muted.TLabel").pack(side="left")
+        self.stl_input_button = self._button(row, "导入 STL", self.choose_stl)
+        self.stl_input_button.pack(side="right")
+        self.dxf_input_button = self._button(row, "选择 DXF", self.choose_panel)
+        self.dxf_input_button.pack(side="right", padx=(0, 5))
         ttk.Label(left, textvariable=self.panel_label, wraplength=self._px(308)).grid(row=7, column=0, sticky="w", pady=(4, 6))
         self.area_combo = ttk.Combobox(left, textvariable=self.area_var, state="readonly")
         self.area_combo.grid(row=8, column=0, sticky="ew")
@@ -280,7 +307,7 @@ class App:
         self.pair_canvas.bind("<MouseWheel>", lambda e: self.pair_canvas.yview_scroll(-int(e.delta / 120), "units"))
         left.rowconfigure(16, weight=1)
         ttk.Label(self.pair_frame, text="读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。", style="Muted.TLabel", justify="left", wraplength=self._px(308)).pack(anchor="w")
-        self.scope_check = ttk.Checkbutton(left, text="安装孔已独立建为 NPTH\n本次不含封装内孔", variable=self.independent_holes_confirmed, command=self._setting_changed)
+        self.scope_check = ttk.Checkbutton(left, text="安装孔已独立建为 NPTH\n本次不含封装内孔", variable=self.independent_holes_confirmed)
         self.scope_check.grid(row=17, column=0, sticky="w", pady=(8, 0))
         self.scope_check.grid_remove()
         self.action_controls.append(self.scope_check)
@@ -326,28 +353,33 @@ class App:
     def choose_stl(self):
         if self.busy:
             return
+        if self.stl_dialog is not None and self.stl_dialog.winfo_exists():
+            self.stl_dialog.lift()
+            return
         if not callable(read_stl) or not callable(slice_stl):
             self._show_error("STL 读取模块不可用", "请使用包含 STL 读取模块的完整软件目录，或选择毫米 DXF。")
             return
         win = tk.Toplevel(self.root)
+        self.stl_dialog = win
         win.title("机械模型与孔位截面")
         win.transient(self.root)
         win.resizable(False, False)
         frame = ttk.Frame(win, padding=18)
         frame.pack(fill="both", expand=True)
         options = self.stl_options or {}
-        selected_path = [self.panel_path if self.panel_source_mode == "stl" else None]
-        filename = tk.StringVar(value=selected_path[0].name if selected_path[0] else "尚未选择 STL")
+        path_var = tk.StringVar(value=str(self.panel_path) if self.panel_source_mode == "stl" and self.panel_path else "")
+        filename = tk.StringVar(value=Path(path_var.get()).name if path_var.get() else "尚未选择 STL")
         units = tk.StringVar(value=options.get("units", ""))
         axis = tk.StringVar(value=options.get("axis", "z"))
         level = tk.StringVar(value=str(options.get("level_mm", "2.00")))
         error = tk.StringVar(value=str(options.get("max_chord_error_mm", ".02")))
         feedback = tk.StringVar(value="必须声明原始单位；截面位置为换算后的毫米坐标。")
+        self.stl_dialog_vars = {"path": path_var, "units": units, "axis": axis, "level_mm": level, "max_chord_error_mm": error}
+        path_var.trace_add("write", lambda *_: filename.set(Path(path_var.get()).name if path_var.get() else "尚未选择 STL"))
         def browse():
             path = filedialog.askopenfilename(parent=win, title="选择 STL 机械模型", filetypes=[("STL 三角网格", "*.stl")])
             if path:
-                selected_path[0] = Path(path)
-                filename.set(Path(path).name)
+                path_var.set(path)
                 units.set("")
         ttk.Label(frame, text="机械模型 · STL", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 10))
         ttk.Button(frame, text="选择 STL", command=browse).grid(row=1, column=1, sticky="e")
@@ -367,19 +399,36 @@ class App:
         def apply():
             try:
                 settings = stl_settings(units.get(), axis.get(), level.get(), error.get())
-                if selected_path[0] is None:
+                if not path_var.get():
                     raise ValidationError("请先选择一个实际 STL 文件。")
+                path = Path(path_var.get())
+                if not path.is_file():
+                    raise ValidationError("STL 文件不存在，请重新选择实际文件。")
             except ValidationError as exc:
                 feedback.set(str(exc))
                 return
-            path = selected_path[0]
             win.destroy()
-            self.sample_pair_hints = {}
-            self._start_worker("stl", lambda _progress: self._read_stl_input(path, settings))
+            self.begin_stl_import(path, settings)
         ttk.Button(buttons, text="取消", command=win.destroy).pack(side="left", padx=(0, 8))
-        ttk.Button(buttons, text="读取模型与截面", command=apply).pack(side="left")
+        self.stl_apply_button = ttk.Button(buttons, text="读取模型与截面", command=apply)
+        self.stl_apply_button.pack(side="left")
         win.bind("<Escape>", lambda _event: win.destroy())
         win.grab_set()
+
+    def begin_stl_import(self, path, options):
+        """Use the same validated worker path as the visible import dialog."""
+        if self.busy:
+            return False
+        settings = stl_settings(options.get("units"), options.get("axis"), options.get("level_mm"), options.get("max_chord_error_mm", .02))
+        path = Path(path)
+        if not path.is_file():
+            raise ValidationError("STL 文件不存在，请重新选择实际文件。")
+        self._pending_sample = None
+        self.sample_pair_hints = {}
+        self._mark_custom_input()
+        self._clear_result()
+        self._start_worker("stl", lambda _progress: self._read_stl_input(path, settings))
+        return True
 
     @staticmethod
     def _read_stl_input(path, options):
@@ -395,6 +444,8 @@ class App:
 
     def _on_stl(self, payload):
         self._install_panel(payload["path"], payload["panel"], "stl", payload["model"], payload["options"])
+        if self._pending_sample is not None:
+            self._set_input_preset(self._pending_sample)
         self.tabs.select(self.model_tab)
         self.summary_var.set("截面已读取，尚未检查")
         self.status_var.set("已读取实际 STL 与孔位截面。请确认轮廓、单位、截面位置和配对；检查仍会重新读取原生 PCB。")
@@ -694,14 +745,38 @@ class App:
         if path:
             self._set_project(Path(path))
 
+    @contextmanager
+    def _programmatic_inputs(self):
+        """Native reads and preset loading may fill controls without a user edit."""
+        self._programmatic_input_depth += 1
+        try:
+            yield
+        finally:
+            self._programmatic_input_depth -= 1
+
+    def _mark_custom_input(self):
+        if self._programmatic_input_depth:
+            return
+        previous = self.loaded_sample_id
+        self.input_mode, self.loaded_sample_id = "custom", None
+        self._pending_sample = None
+        self.input_state_var.set("当前输入：自定义 / 已修改" + ("（已偏离载入预设）" if previous else ""))
+
+    def _set_input_preset(self, entry):
+        self.input_mode, self.loaded_sample_id = "preset", entry["id"]
+        self._pending_sample = None
+        self.input_state_var.set(f'当前输入：预设「{entry["name"]}」')
+
     def _set_project(self, path):
+        self._mark_custom_input()
         self.sample_pair_hints = {}
         self.project_path = Path(path)
         self.source_label.set(self.project_path.name)
         self.pcbs, self.pcb = [], None
-        self.independent_holes_confirmed.set(False)
+        with self._programmatic_inputs():
+            self.independent_holes_confirmed.set(False)
+            self.pcb_var.set("")
         self.scope_check.grid_remove()
-        self.pcb_var.set("")
         self.pcb_combo.configure(values=())
         self._clear_result()
         self._build_pairs()
@@ -740,9 +815,11 @@ class App:
             panel = read_dxf(path)
         except Exception as exc:
             self._show_error("DXF 读取失败", exc)
-            return
+            return False
+        self._mark_custom_input()
         self.sample_pair_hints = {}
         self._install_panel(path, panel)
+        return True
 
     def _install_panel(self, path, panel, mode="dxf", model=None, options=None):
         self.panel_path, self.panel = Path(path), panel
@@ -769,7 +846,8 @@ class App:
         self.table.heading("dy",text="ΔV / mm" if mode=="stl" else "ΔY / mm")
         self.area_options = {f'{area["layer"]} · {area["id"]}': area["id"] for area in panel.get("areas", [])}
         self.area_combo.configure(values=list(self.area_options))
-        self.area_var.set(next(iter(self.area_options), ""))
+        with self._programmatic_inputs():
+            self.area_var.set(next(iter(self.area_options), ""))
         self._clear_result()
         self._build_pairs()
         self._draw()
@@ -814,6 +892,8 @@ class App:
 
     def load_sample(self, case="正常配合"):
         """Choose actual native/DXF/assembly input files; never inject a result."""
+        if self.busy:
+            return
         entry = next((item for item in self.sample_cases if case in (item["id"], item["name"])), None)
         if entry is None:
             self._show_error("样例名称不存在", "请从当前样例清单选择，或手动指定真实原生工程、DXF 与装配 JSON。")
@@ -824,25 +904,39 @@ class App:
         if not project.is_file() or not mechanical.is_file():
             self._show_error("样例文件缺失", "请确认 samples 目录与程序放在一起，然后重新选择样例。")
             return
-        self._set_project(project)
-        self._clear_assembly()
-        if entry.get("assembly") and not self._set_assembly(self.project_root / entry["assembly"]):
-            return
-        self.origin_x.set(str(entry.get("origin_x", "0.00")))
-        self.origin_y.set(str(entry.get("origin_y", "0.00")))
-        self.rotation.set(str(entry.get("rotation_deg", "0")))
-        self.tolerance.set(str(entry.get("tolerance_mm", "0.30")))
+        self.input_mode, self.loaded_sample_id = "empty", None
+        self.input_state_var.set(f'正在载入预设「{entry["name"]}」')
+        with self._programmatic_inputs():
+            self._set_project(project)
+            self._clear_assembly()
+            if entry.get("assembly") and not self._set_assembly(self.project_root / entry["assembly"]):
+                self._mark_incomplete_preset()
+                return
+            self.origin_x.set(str(entry.get("origin_x", "0.00")))
+            self.origin_y.set(str(entry.get("origin_y", "0.00")))
+            self.rotation.set(str(entry.get("rotation_deg", "0")))
+            self.tolerance.set(str(entry.get("tolerance_mm", "0.30")))
+            self.edge_tolerance.set(str(entry.get("edge_tolerance_mm", "0.01")))
+            self.sample_pair_hints = dict(entry.get("pair_hints",{}))
+            if entry.get("stl"):
+                source=entry["stl_options"]
+                options=stl_settings(source.get("units"),source.get("axis"),source.get("level_mm",source.get("position_mm")),
+                                     source.get("max_chord_error_mm",source.get("max_circle_error_mm",.02)))
+                self._pending_sample = entry
+                self._start_worker("stl",lambda _progress:self._read_stl_input(mechanical,options),{"list_after":True})
+                return
+            if not self._set_panel(mechanical):
+                self._mark_incomplete_preset()
+                return
         self.sample_pair_hints = dict(entry.get("pair_hints",{}))
-        if entry.get("stl"):
-            source=entry["stl_options"]
-            options=stl_settings(source.get("units"),source.get("axis"),source.get("level_mm",source.get("position_mm")),
-                                 source.get("max_chord_error_mm",source.get("max_circle_error_mm",.02)))
-            self._start_worker("stl",lambda _progress:self._read_stl_input(mechanical,options),{"list_after":True})
-            return
-        self._set_panel(mechanical)
-        self.sample_pair_hints = dict(entry.get("pair_hints",{}))
+        self._set_input_preset(entry)
         self.status_var.set("已选择原创样例；正在通过 EDA 读取可选 PCB 清单。")
         self.read_project_list()
+
+    def _mark_incomplete_preset(self):
+        self.input_mode, self.loaded_sample_id = "custom", None
+        self._pending_sample = None
+        self.input_state_var.set("当前输入：自定义（预设载入未完成）")
 
     def read_project_list(self):
         if self.busy:
@@ -854,6 +948,7 @@ class App:
         self._start_worker("list", lambda progress: read_project(exe, project, work_dir=self.runtime_dir / "eda", progress=progress))
 
     def _pcb_changed(self, _event=None):
+        self._mark_custom_input()
         self.pcb = None
         self._clear_result()
         self._build_pairs()
@@ -886,7 +981,7 @@ class App:
             selected = tk.BooleanVar(value=previous_selected.get(hole["id"], hole["id"] in defaults))
             label = (hole.get("name") or hole["id"]) + (" PTH" if hole.get("metallized") else " NPTH")
             ttk.Checkbutton(self.pair_frame, text=label, variable=selected,
-                command=self._hole_selection_changed).grid(row=idx, column=0, sticky="w", padx=(0, 8), pady=2)
+                ).grid(row=idx, column=0, sticky="w", padx=(0, 8), pady=2)
             self.hole_selected_vars[hole["id"]] = selected
             value = previous.get(hole["id"], "")
             if value not in self.pair_choices:
@@ -899,6 +994,7 @@ class App:
             var.trace_add("write", self._setting_changed)
             self.pair_vars[hole["id"]] = var
             self.pair_combos[hole["id"]] = combo
+            selected.trace_add("write", self._hole_selection_changed)
         self._update_hole_count()
 
     def _update_hole_count(self):
@@ -906,7 +1002,7 @@ class App:
         selected = sum(var.get() for var in self.hole_selected_vars.values())
         self.hole_count_var.set(f"圆孔候选 {total} · 选检 {selected} · 其余不判定")
 
-    def _hole_selection_changed(self):
+    def _hole_selection_changed(self, *_):
         self._update_hole_count()
         for ident, combo in self.pair_combos.items():
             combo.configure(state="readonly" if self.hole_selected_vars[ident].get() else "disabled")
@@ -976,6 +1072,7 @@ class App:
 
     def _on_stl_refresh(self,payload,context):
         if payload["panel"]["source_sha256"] != self.panel.get("source_sha256"):
+            self._mark_custom_input()
             self._install_panel(payload["path"],payload["panel"],"stl",payload["model"],payload["options"])
             self.summary_var.set("STL 已更新，请确认截面与配对")
             self.status_var.set("磁盘上的 STL 已改变，已重新读取完整网格与截面；请确认轮廓、截面和配对，再次检查。")
@@ -1035,6 +1132,8 @@ class App:
                     self.status_var.set(event[1])
                 elif event[0] == "error":
                     self._finish_worker()
+                    if self._pending_sample is not None:
+                        self._mark_incomplete_preset()
                     self._show_error("STL 截面读取失败" if event[1].startswith("stl") else "原生工程读取失败", event[2])
                 elif event[0] == "done":
                     self._finish_worker()
@@ -1067,12 +1166,14 @@ class App:
 
     def _on_project_list(self, data):
         self.pcb = None
-        self.independent_holes_confirmed.set(False)
+        with self._programmatic_inputs():
+            self.independent_holes_confirmed.set(False)
         self.scope_check.grid_remove()
         self._clear_result()
         self.pcbs = data.get("pcbs", [])
         self.pcb_combo.configure(values=[self._pcb_title(pcb) for pcb in self.pcbs])
-        self.pcb_var.set(self._pcb_title(self.pcbs[0]) if len(self.pcbs) == 1 else "")
+        with self._programmatic_inputs():
+            self.pcb_var.set(self._pcb_title(self.pcbs[0]) if len(self.pcbs) == 1 else "")
         self.summary_var.set("PCB 清单已读取")
         self.evidence_var.set(f"发现 {len(self.pcbs)} 个 PCB · 选择后将读取实际原生几何")
         self.status_var.set("已读取 PCB 清单。确认 PCB、范围与坐标后，点击检查。")
@@ -1137,8 +1238,9 @@ class App:
                 {"pass":"通过","fail":"超差","incomplete":"无法判定"}.get(row_status(row),"无法判定")),
                 tags=() if row_status(row)=="pass" else (row_status(row),))
         self.selected_hole = None
-        self.detail_var.set("选择孔位行查看 PCB / 底板坐标及偏差；坐标与数值均为毫米。")
-        self.status_var.set("本地检查完成；原始工程未写入。可选择孔位定位，或导出可复算报告。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
+        self._populate_outline_violations()
+        self.detail_var.set("选择孔位行或 B 编号越界项查看计算依据；坐标与数值均为毫米。")
+        self.status_var.set("本地检查完成；原始工程未写入。可点选孔位 / B 编号越界项，或导出可复算报告。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
         if self.panel_source_mode == "stl":
             self.status_var.set("本次仅检查所选 STL 网格截面，不是全三维干涉；原CAD及实物误差未知。"+
                 ("；存在未支持截面特征，不能整件判定通过。" if result.get("mechanical_issues") else ""))
@@ -1151,11 +1253,13 @@ class App:
 
     def _table_selected(self, _event=None):
         selection = self.table.selection()
-        if not selection or not self.result:
+        if not selection or not self.result or self.dirty or self.busy:
             return
         idx = int(selection[0])
         row = self.result["rows"][idx]
         self.selected_hole = idx
+        self.selected_outline_violation = None
+        self.outline_violation_table.selection_remove(*self.outline_violation_table.selection())
         self.detail_var.set(f'{row["name"]}  ·  PCB ({row["pcb_x"]:.4f}, {row["pcb_y"]:.4f})  /  底板 ({row["panel_x"]:.4f}, {row["panel_y"]:.4f}) mm\n'
             f'ΔX {row["dx"]:+.4f}   ΔY {row["dy"]:+.4f}   中心距 {row["distance"]:.4f} mm   /   容差 {self.config["tolerance_mm"]:.2f} mm')
         if self.panel_source_mode == "stl":
@@ -1165,8 +1269,66 @@ class App:
             self.detail_var.set(self.detail_var.get()+f'\n截面近似 ±{row.get("error_budget_mm",0):.5f} mm · 距离区间 [{interval[0]:.5f}, {interval[1]:.5f}] mm · {row.get("message","")}')
         self._draw()
 
+    def _clear_outline_violations(self, message="板框尚未检查。"):
+        self.outline_violations = []
+        self.selected_outline_violation = None
+        self.outline_detail_var.set(message)
+        if hasattr(self, "outline_violation_table"):
+            self.outline_violation_table.delete(*self.outline_violation_table.get_children())
+            self.outline_violation_table.grid_remove()
+
+    def _populate_outline_violations(self):
+        self._clear_outline_violations()
+        self.outline_violations = outline_items(self.result)
+        for index, item in enumerate(self.outline_violations):
+            self.outline_violation_table.insert("", "end", iid=str(index), values=outline_row(index, item))
+        if self.outline_violations:
+            self.outline_violation_table.configure(height=min(2, len(self.outline_violations)))
+            self.outline_violation_table.grid()
+            self.edge_var.set(self.edge_var.get() + f" · 越界 {len(self.outline_violations)} 项（B 编号可点选）")
+            self.outline_detail_var.set("选择 B 编号越界项，查看边段、坐标与判定依据。")
+        else:
+            self.edge_var.set("板框越界：0 项 · " + self.edge_var.get().removeprefix("板框越界："))
+            self.outline_detail_var.set("板框越界：0 项；当前检查没有可定位的越界条目。")
+
+    def _outline_table_selected(self, _event=None):
+        selected = self.outline_violation_table.selection()
+        if selected:
+            self.select_outline_violation(int(selected[0]), focus=False)
+
+    def select_outline_violation(self, index, *, focus=True):
+        """Select the same evidence from keyboard, result row, or canvas marker."""
+        if self.dirty or self.busy or not self.result or not 0 <= index < len(self.outline_violations):
+            return False
+        item = self.outline_violations[index]
+        self.selected_hole, self.selected_outline_violation = None, index
+        self.table.selection_remove(*self.table.selection())
+        ident = str(index)
+        if self.outline_violation_table.selection() != (ident,):
+            self.outline_violation_table.selection_set(ident)
+        self.outline_violation_table.focus(ident)
+        self.outline_violation_table.see(ident)
+        if focus:
+            self.outline_violation_table.focus_set()
+        self.tabs.select(self.hole_tab)
+        area = self.result.get("area", {})
+        source = self.panel_path.name if self.panel_path else "机械输入"
+        if self.panel_source_mode == "stl":
+            options = self.stl_options or {}
+            source += f' · {options.get("axis", "?").upper()}={options.get("level_mm", "?")} mm / 声明 {options.get("units", "?")}'
+        basis = source + f' · 允许轮廓 {area.get("layer", "")} / {area.get("id", "—")} · 边界容差 {self.config.get("edge_tolerance_mm", .01):g} mm'
+        self.outline_detail_var.set(outline_detail(index, item, basis))
+        self.detail_var.set(self.outline_detail_var.get())
+        self._draw()
+        return True
+
     def _setting_changed(self, *_):
+        self._mark_custom_input()
         self.dirty = True
+        self.selected_hole = None
+        self._clear_outline_violations("输入已修改，越界条目待重新检查。")
+        self.export_button.state(["disabled"])
+        self.detail_var.set("输入已修改；旧定位详情已清除，请重新读取并检查。")
         if self.result:
             self.summary_var.set("参数已更改，需重新检查")
             self.result_label.configure(foreground=INK)
@@ -1175,10 +1337,12 @@ class App:
             if hasattr(self, "assembly_summary"):
                 self.assembly_summary.set("上次装配结果（待重检）；当前参数变化后尚未形成新结论。")
                 self._draw_assembly()
+            self._draw()
 
     def _clear_result(self):
         self.result = self.config = self.selected_hole = None
         self.dirty = True
+        self._clear_outline_violations()
         self.summary_var.set("等待检查")
         self.result_label.configure(foreground=INK)
         self.edge_var.set("板框越界：—")
@@ -1196,6 +1360,9 @@ class App:
         self.evidence_var.set("本次操作未完成；修正输入后可重试。")
         self.export_button.state(["disabled"])
         self.dirty = True
+        self.selected_hole = None
+        self._clear_outline_violations("本次检查未完成，尚无可用的越界定位。")
+        self.detail_var.set("本次操作未完成；修正输入后重新检查，旧定位不可用。")
         self._draw()
         self._draw_assembly()
 
@@ -1281,11 +1448,23 @@ class App:
                 c.create_text(width / 2, 18, text=label, fill=RED, font=("Microsoft YaHei UI", 11, "bold"), anchor="n")
             elif self.result.get("outline_passed") is False:
                 c.create_text(width/2,18,text="板框超出实际允许轮廓",fill=RED,font=("Microsoft YaHei UI",11,"bold"),anchor="n")
-            for violation in self.result.get("outline_violations",[]):
+            for index, violation in enumerate(self.outline_violations if not self.dirty else []):
                 point=violation.get("point",violation.get("sample_point"))
                 if point:
                     x,y=xy(*point)
-                    c.create_oval(x-5,y-5,x+5,y+5,fill=RED,outline=WHITE,width=1.5)
+                    tag = f"outline-violation-{index}"
+                    selected = self.selected_outline_violation == index
+                    if selected and violation.get("segment"):
+                        c.create_line(path(violation["segment"]), fill=RED, width=3.5, dash=(5, 3))
+                    radius = self._px(6)
+                    c.create_oval(x-radius,y-radius,x+radius,y+radius,fill=RED,outline=WHITE,width=2,tags=tag)
+                    c.create_text(x+radius+5,y-radius-3,text=f'B{index+1}' + (" 已选" if selected else ""),anchor="sw",fill=RED,font=("Microsoft YaHei UI",10,"bold"),tags=tag)
+                    if selected:
+                        ring = radius + self._px(4)
+                        c.create_oval(x-ring,y-ring,x+ring,y+ring,outline=INK,width=1.5,dash=(3,2),tags=tag)
+                    c.tag_bind(tag,"<Button-1>",lambda _event,idx=index:self.select_outline_violation(idx))
+                    c.tag_bind(tag,"<Enter>",lambda _event:c.configure(cursor="hand2"))
+                    c.tag_bind(tag,"<Leave>",lambda _event:c.configure(cursor=""))
         elif self.pcb:
             for hole in self.pcb.get("holes", []):
                 try:
@@ -1302,6 +1481,8 @@ class App:
             c.create_text(width - 14, 14, text="上次检查结果 · 待更新", fill=MUTED, anchor="ne", font=("Microsoft YaHei UI", 9))
 
     def _select_index(self, idx):
+        if self.dirty or self.busy:
+            return
         self.table.selection_set(str(idx))
         self.table.focus(str(idx))
         self.table.see(str(idx))

@@ -1,0 +1,84 @@
+{
+  "schema": "original-notch-independent-expectations/1",
+  "status": "design-expectations-not-acceptance",
+  "units": "mm",
+  "outer_bbox_xy_mm": [
+    18,
+    18,
+    102,
+    82
+  ],
+  "z_range_mm": [
+    -3,
+    0
+  ],
+  "section": {
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02
+  },
+  "deformation": "x_new=x-8*max(0,(x-85)/17)*max(0,1-abs(y-50)/12); y,z unchanged",
+  "right_edge_apex_mm": [
+    94,
+    50
+  ],
+  "right_notch_y_range_mm": [
+    38,
+    62
+  ],
+  "pcb_datum_mm": [
+    20,
+    20
+  ],
+  "pcb_size_mm": [
+    80,
+    60
+  ],
+  "independent_counterexample_point_mm": [
+    100,
+    50
+  ],
+  "nominal_pcb_right_edge_outside_y_interval_mm": [
+    41,
+    59
+  ],
+  "horizontal_intrusion_at_y50_mm": 6,
+  "expected_hole_centers": {
+    "H1": [
+      25,
+      25
+    ],
+    "H2": [
+      95,
+      25
+    ],
+    "H3": [
+      95,
+      75
+    ],
+    "H4": [
+      25,
+      75
+    ]
+  },
+  "explicit_pairs": {
+    "H1": "S1",
+    "H2": "S2",
+    "H3": "S4",
+    "H4": "S3"
+  },
+  "expected_mesh": {
+    "triangles": 1792,
+    "connected_surface_shells": 1,
+    "section_circles": 4,
+    "all_circle_quality": "fine"
+  },
+  "expected_result": {
+    "four_selected_holes": "pass",
+    "outline_passed": false,
+    "status": "fail",
+    "four_bbox_overruns_mm": 0,
+    "real_polygon_outline_violations_nonempty": true
+  },
+  "scope": "Original digital mesh. The 6 mm X-direction design difference is not a generic penetration-depth calculation or physical/full-3D acceptance."
+}
