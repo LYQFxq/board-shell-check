@@ -22,6 +22,7 @@ from .eda import read_project
 from .report import export_report
 from .assembly import load_assembly_file, assembly_matches_snapshot
 from .display import configure_tk_display, enable_system_dpi_awareness, scale_widget_spacing
+from .window_icons import install_window_icons, set_app_user_model_id
 try:
     from .stl import read_stl, slice_stl
 except ImportError:
@@ -94,6 +95,7 @@ class App:
         for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance, self.area_var):
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
         self.root.after(80, self._poll_events)
 
     def _style(self):
@@ -1349,6 +1351,7 @@ class App:
 
 
 def main(project_root=None):
+    set_app_user_model_id()
     enable_system_dpi_awareness()
     root = tk.Tk()
     app = App(root, project_root or Path(__file__).resolve().parents[2])

@@ -84,6 +84,8 @@ def main():
         print(json.dumps({"result": result, "report": report}, ensure_ascii=False, indent=2))
         return
     from board_shell.display import enable_system_dpi_awareness
+    from board_shell.window_icons import set_app_user_model_id
+    set_app_user_model_id()
     enable_system_dpi_awareness()
     import tkinter as tk
     from board_shell.ui import App
