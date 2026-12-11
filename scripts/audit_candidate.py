@@ -196,6 +196,28 @@ def _local_test_import(root: Path, relative: str, module: str) -> bool:
         return False
 
 
+def _local_script_import(root: Path, relative: str, module: str) -> bool:
+    """Resolve declared fixture/check helpers inside the same source project.
+
+    This does not allow similarly named third-party packages, absent helpers,
+    or imports from product runtime code. The candidate must contain the actual
+    independent source package and the exact sibling scripts file.
+    """
+    if module not in {"create_stl_samples", "create_notch_sample_v032", "regression_stl_v032", "verify_gui_v032"}:
+        return False
+    source = root / relative
+    if source.parent.name.casefold() not in {"scripts", "tests"}:
+        return False
+    project = source.parent.parent
+    helper = project / "scripts" / (module + ".py")
+    try:
+        return ((project / "src/board_shell/__init__.py").is_file()
+                and helper.is_file() and not _is_reparse(helper)
+                and helper.resolve().is_relative_to(project.resolve()))
+    except OSError:
+        return False
+
+
 def audit(root: Path, output: Path) -> dict:
     findings, manifest, imported, binaries, archives, requirements = [], [], [], [], [], []
     excluded_outputs, historical_refs = [], []
@@ -391,11 +413,12 @@ def audit(root: Path, output: Path) -> dict:
                             module = item["module"]
                             root_module = module.partition(".")[0]
                             local_test = _local_test_import(root, relative, module)
-                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES or local_test
+                            local_script = _local_script_import(root, relative, module)
+                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES or local_test or local_script
                             if FORBIDDEN_PACKAGE.search(module) or OLD_CODE.search(module):
                                 allowed = False
                             imported.append({"path": relative, **item, "allowed": allowed,
-                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "test-local" if local_test else "third-party-or-unknown"})
+                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "test-local" if local_test else "project-script" if local_script else "third-party-or-unknown"})
                             if not allowed:
                                 finding("error", "python-dependency-whitelist", relative, f"Python 导入不在标准库/board_shell 白名单内：{module}", item["line"])
                 except OSError as exc:
