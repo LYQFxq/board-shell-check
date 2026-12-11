@@ -83,7 +83,7 @@ class App:
         self.assembly_detail = tk.StringVar(value="选中元件高度行或接口行，查看实际计算的剖面与投影。")
         self.status_var = tk.StringVar(value="选择原生工程与机械输入（DXF 或 STL 截面），读取 PCB 清单，再检查。")
         self.summary_var = tk.StringVar(value="等待检查")
-        self.evidence_var = tk.StringVar(value="嘉立创 EDA 原生工程 → DXF 明确安装范围 → 二维装配校核")
+        self.evidence_var = tk.StringVar(value="嘉立创 EDA 原生工程 → 明确 DXF / STL 截面 → 装配预检")
         self.edge_var = tk.StringVar(value="板框越界：—")
         self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
         self._style()

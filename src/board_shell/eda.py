@@ -12,12 +12,22 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from .core import ValidationError, _number, validate_outline
 
 
 JS_DIR = Path(__file__).resolve().parent / "js"
+_OWNER_RECOVERY_VERSION = "4.1.126.e878aa07"
+
+
+def _missing_wmic_bootstrap(error):
+    """Only a structured stock-CLI bootstrap failure permits owner recovery."""
+    detail = getattr(error, "_cli_error_detail", "")
+    return (getattr(error, "_cli_error_code", None) == "SPAWN_OWNER_FAILED"
+            and "Failed to spawn the server copy" in detail
+            and re.search(r"\bspawn\s+[^\r\n]*WMIC\.exe\s+ENOENT\b", detail, re.I) is not None)
 
 
 def _associated_files(project):
@@ -133,6 +143,7 @@ class _CLI:
             raise ValidationError("找不到 EDA CLI 程序。请在设置中选择嘉立创 EDA 专业版 lceda-pro.exe。")
         self.run_dir = run_dir
         self.counter = 0
+        self._owner_process = None
 
     def run(self, arguments, timeout=50, envelope=True):
         self.counter += 1
@@ -173,12 +184,70 @@ class _CLI:
             raise ValidationError("EDA CLI 未返回受支持的 JSON 结果。请使用专业版 4.1.126 或兼容的 4.1.x CLI，并查看本地诊断日志。")
         if completed.returncode != 0 or message.get("ok") is not True:
             detail = message.get("error", {})
+            code = detail.get("code") if isinstance(detail, dict) and message.get("ok") is False else None
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail.get("code") or str(detail)
             detail = str(detail or error or "未提供错误原因")
             # Keep exception concise; raw output remains inside local run_dir.
-            raise ValidationError("EDA CLI 读取失败：" + detail[:600])
+            failure = ValidationError("EDA CLI 读取失败：" + detail[:600])
+            failure._cli_error_code = code
+            failure._cli_error_detail = detail
+            raise failure
         return message.get("value")
+
+    def start_owner(self, expected_version, timeout=45):
+        """Start the stock client's resident mode without changing its files.
+
+        This installed-version fallback keeps the owner managed by EDA. We
+        never stop it: it may serve other editor windows after this read.
+        Popen duplicates redirected handles; closing our copies after launch
+        leaves the child's D-directory log handles valid until it exits.
+        """
+        if expected_version != _OWNER_RECOVERY_VERSION:
+            raise ValidationError("当前 EDA 版本未验证本地后台恢复方式，请先正常打开专业版客户端后重试。")
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        try:
+            with (self.run_dir / "owner.stdout.txt").open("wb") as out, (self.run_dir / "owner.stderr.txt").open("wb") as err:
+                self._owner_process = subprocess.Popen([str(self.exe), "--owner"], cwd=self.run_dir,
+                                                       stdout=out, stderr=err, creationflags=creationflags)
+        except OSError:
+            raise ValidationError("无法启动 EDA 本地后台，请先正常打开专业版客户端后重试，并查看本地诊断日志。") from None
+        deadline = time.monotonic() + timeout
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            returncode = self._owner_process.poll()
+            if returncode is not None and returncode != 0:
+                raise ValidationError("EDA 本地后台启动后退出，请先正常打开专业版客户端，并查看本地诊断日志。")
+            try:
+                state = self.run(["doctor"], timeout=min(5, remaining))
+            except ValidationError:
+                state = None
+            if isinstance(state, dict) and state.get("connected") is True:
+                if state.get("versionMatch") is True and state.get("bridgeVersion") == expected_version:
+                    return
+                raise ValidationError("EDA 本地后台版本未匹配，请使用已验证的专业版客户端并重试。")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(.5, remaining))
+        raise ValidationError("等待 EDA 本地后台就绪超时，请先正常打开专业版客户端后重试，并查看本地诊断日志。")
+
+    def open_snapshot(self, snapshot, version, progress):
+        arguments = ["open", "--path", str(snapshot), "--headless", "true"]
+        try:
+            return self.run(arguments)
+        except ValidationError as initial:
+            if version != _OWNER_RECOVERY_VERSION or not _missing_wmic_bootstrap(initial):
+                raise
+            progress("正在恢复 EDA 本地后台连接…")
+            try:
+                self.start_owner(version)
+            except ValidationError as recovery:
+                raise recovery from initial
+            # One retry only. A repeated or different failure is never hidden.
+            return self.run(arguments)
 
 
 def _parse_outline(sources):
@@ -353,7 +422,7 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
         if not ((4, 1, 126) <= version_nums < (4, 2, 0)):
             raise ValidationError(f"当前 CLI {version} 未在本版兼容范围内。本版适配 4.1.126 至 4.1.x，请使用已验证版本或升级适配器。")
         progress("启动独立 EDA 读取会话…")
-        opened = cli.run(["open", "--path", str(snapshot), "--headless", "true"])
+        opened = cli.open_snapshot(snapshot, version, progress)
         if not isinstance(opened, dict) or not opened.get("sessionId"):
             raise ValidationError("EDA 未返回新读取会话编号。请重试并检查本地诊断日志。")
         session_id = str(opened["sessionId"])
