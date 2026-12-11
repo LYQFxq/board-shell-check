@@ -1,9 +1,24 @@
 param([string]$Python = 'python')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$env:TEMP = Join-Path $PSScriptRoot 'build\tmp'
-$env:TMP = $env:TEMP
-New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+$buildDataRoot = Join-Path $PSScriptRoot 'build\local-process-data'
+$buildEnvironment = @{
+    TEMP = (Join-Path $PSScriptRoot 'build\tmp')
+    TMP = (Join-Path $PSScriptRoot 'build\tmp')
+    APPDATA = (Join-Path $buildDataRoot 'Roaming')
+    LOCALAPPDATA = (Join-Path $buildDataRoot 'Local')
+    PYINSTALLER_CONFIG_DIR = (Join-Path $buildDataRoot 'PyInstaller')
+    PYTHONPYCACHEPREFIX = (Join-Path $buildDataRoot 'PythonCache')
+}
+$savedBuildEnvironment = @{}
+foreach ($buildVariable in $buildEnvironment.Keys) {
+    $savedBuildEnvironment[$buildVariable] = [Environment]::GetEnvironmentVariable($buildVariable, 'Process')
+}
+try {
+foreach ($buildVariable in $buildEnvironment.Keys) {
+    New-Item -ItemType Directory -Force -Path $buildEnvironment[$buildVariable] | Out-Null
+    [Environment]::SetEnvironmentVariable($buildVariable, $buildEnvironment[$buildVariable], 'Process')
+}
 & $Python -m PyInstaller --noconfirm 'BoardShell.spec'
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed' }
 $sampleSource = (Resolve-Path -LiteralPath 'samples').Path
@@ -22,4 +37,9 @@ Copy-Item -LiteralPath 'assets\workbench.ico' -Destination 'dist\BoardShellCheck
 Copy-Item -LiteralPath 'README.md' -Destination 'dist\BoardShellCheck\README.md' -Force
 Copy-Item -LiteralPath 'licenses' -Destination 'dist\BoardShellCheck\licenses' -Recurse -Force
 Write-Output 'Built dist/BoardShellCheck. 嘉立创 EDA 专业版须单独安装；不随包再分发。'
+} finally {
+    foreach ($buildVariable in $savedBuildEnvironment.Keys) {
+        [Environment]::SetEnvironmentVariable($buildVariable, $savedBuildEnvironment[$buildVariable], 'Process')
+    }
+}
 

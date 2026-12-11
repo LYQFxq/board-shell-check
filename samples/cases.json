@@ -1,13 +1,322 @@
 {
   "schema": "board-shell-cases/1",
   "cases": [
-    {"id":"control-normal","name":"带元件 · 正常装配","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"control-low-lid","name":"带元件 · 盖板过低","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-low-lid.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"control-bad-opening","name":"带元件 · 开口偏移","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-bad-opening.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"control-missing-height","name":"带元件 · 高度未知","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-missing-height.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"control-rotated90","name":"带元件 · 旋转90度","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-rotated90.dxf","assembly":"samples/control-enclosure/assembly-rotated90.json","origin_x":80,"origin_y":20,"rotation_deg":90,"tolerance_mm":0.3},
-    {"id":"control-overrun","name":"带元件 · 板框越界","project":"samples/control-board-family/normal/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-narrow-right.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"native-j1-rotation","name":"J1原生旋转90度","project":"samples/control-board-family/j1-rot90/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3},
-    {"id":"native-j1-offset","name":"J1原生右移3mm","project":"samples/control-board-family/j1-x-plus3/ControlInterface5V.eprj3","dxf":"samples/control-enclosure/mounting-normal.dxf","assembly":"samples/control-enclosure/assembly-normal.json","origin_x":20,"origin_y":20,"rotation_deg":0,"tolerance_mm":0.3}
+    {
+      "id": "control-normal",
+      "name": "带元件 · 正常装配",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "control-low-lid",
+      "name": "带元件 · 盖板过低",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-low-lid.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "control-bad-opening",
+      "name": "带元件 · 开口偏移",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-bad-opening.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "control-missing-height",
+      "name": "带元件 · 高度未知",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-missing-height.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "control-rotated90",
+      "name": "带元件 · 旋转90度",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-rotated90.dxf",
+      "assembly": "samples/control-enclosure/assembly-rotated90.json",
+      "origin_x": 80,
+      "origin_y": 20,
+      "rotation_deg": 90,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "control-overrun",
+      "name": "带元件 · 板框越界",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-narrow-right.dxf",
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "native-j1-rotation",
+      "name": "J1原生旋转90度",
+      "project": "samples/control-board-family/j1-rot90/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "native-j1-offset",
+      "name": "J1原生右移3mm",
+      "project": "samples/control-board-family/j1-x-plus3/ControlInterface5V.eprj3",
+      "dxf": "samples/control-enclosure/mounting-normal.dxf",
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3
+    },
+    {
+      "id": "stl-normal-binary",
+      "name": "STL·正常二进制",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-normal-ascii",
+      "name": "STL·正常ASCII",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-ascii.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-h3-plus2",
+      "name": "STL·H3错位",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/h3-plus2x-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-narrow-right",
+      "name": "STL·板框越界",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/narrow-right-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-coarse",
+      "name": "STL·粗网格",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/coarse8-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-h3-nonround-manual",
+      "name": "STL·H3非圆先取消H3",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/h3-nonround-inner-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-boundary-plus0p3",
+      "name": "STL·临界不明",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/h3-plus0p3x-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-normal.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-low-lid",
+      "name": "STL·上盖偏低",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-low-lid.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-bad-opening",
+      "name": "STL·开口偏移",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-bad-opening.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "stl-missing-height",
+      "name": "STL·缺少高度",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-missing-height.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    }
   ]
 }

@@ -18,6 +18,11 @@ dist-v02/
 build-v02/
 dist-v03/
 build-v03/
+build-dpi/
+dist-dpi/
+build-final/
+dist-final/
+debug.log
 evidence/v0.3-build-log.txt
 samples/control-board-family/library-discovery*.json
 samples/control-board-family/native-build.json
@@ -25,4 +30,10 @@ evidence/v0.2-build-log.txt
 work/
 .impeccable/
 .taste-skill/
+
+# Large rendered/recorded media is retained in the full local delivery, not Git objects.
+evidence/*-video/**/*.mp4
+evidence/*-video/**/*.wav
+evidence/*-video/**/qc/
+evidence/*-video/**/temp/
 

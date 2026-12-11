@@ -1,0 +1,143 @@
+{
+  "schema": "board-shell-stl-original-samples/1",
+  "status": "original-design-inputs-not-test-results",
+  "creator": "Independent board-shell fixture generator; Python standard library only",
+  "units": "mm",
+  "default_parameters": {
+    "outer_bounds": [
+      18,
+      18,
+      102,
+      82
+    ],
+    "z_range": [
+      -3,
+      0
+    ],
+    "hole_centers": {
+      "H1": [
+        25,
+        25
+      ],
+      "H2": [
+        95,
+        25
+      ],
+      "H3": [
+        95,
+        75
+      ],
+      "H4": [
+        25,
+        75
+      ]
+    },
+    "hole_diameter_mm": 3.2,
+    "circle_segments": 64
+  },
+  "section": {
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02,
+    "basis": {
+      "normal": "Z",
+      "u": "X",
+      "v": "Y"
+    }
+  },
+  "explicit_normal_pairing": {
+    "H1": "S1",
+    "H2": "S2",
+    "H3": "S4",
+    "H4": "S3"
+  },
+  "normal_pairing_note": "STL candidate order is U/V sort by V then U, so upper left is S3; confirm roles explicitly.",
+  "geometry_scope": "selected-section-only; no general 3D collision, original CAD or manufacturing accuracy claim",
+  "serialization": "Coordinates quantized once to IEEE754 float32 before both serializers; ASCII stores their exact round-trip values.",
+  "files": [
+    {
+      "file": "normal-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {},
+      "triangles": 1792,
+      "expected_property": "normal-mesh-section",
+      "sha256": "bd0d0253e171533811db17439a6caa473830b83eb012ab462e0848b8573c9d79"
+    },
+    {
+      "file": "normal-ascii.stl",
+      "encoding": "ascii",
+      "units": "mm",
+      "parameters": {},
+      "triangles": 1792,
+      "expected_property": "same-geometry-as-normal-binary",
+      "sha256": "cebcf206d91d29914e8ef4c77a8c21db6779fc4b97e7d8a1a81c30c19ee0bc1f"
+    },
+    {
+      "file": "h3-plus2x-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "h3_dx": 2.0
+      },
+      "triangles": 1792,
+      "expected_property": "H3-center-X-plus2",
+      "sha256": "d11909919989e3a8698d350b3ce2ea2749759c1e04c307857c7c8563a7e91d96"
+    },
+    {
+      "file": "narrow-right-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "right": 99.0
+      },
+      "triangles": 1792,
+      "expected_property": "right-boundary-X99",
+      "sha256": "7327047850c0e2eda87418b4d49644b94e9f18019199b7ff4053a8e763b721d9"
+    },
+    {
+      "file": "coarse8-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "segments": 8
+      },
+      "triangles": 896,
+      "expected_property": "round-candidates-coarse-at-0.02mm",
+      "sha256": "dcc04f188c9f4ac05572b7e3fc9dd953ef4f51eb13fee25434518706948dd762"
+    },
+    {
+      "file": "nonrect-outer-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "nonrect": true
+      },
+      "triangles": 1792,
+      "expected_property": "parallelogram-not-bounding-box",
+      "sha256": "f6a5b87008abe66dc5fac5520e4c7fae02bd813f127eb811f30179966a432217"
+    },
+    {
+      "file": "nonround-inner-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "hole_shape": "ellipse"
+      },
+      "triangles": 1792,
+      "expected_property": "nonround-inner-unsupported",
+      "sha256": "59ef1243691e2e64a5d2ddee4156cdefb2c4b1fc4df380a752865bad1434fed6"
+    },
+    {
+      "file": "open-mesh-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "parameters": {
+        "remove_triangle_index": 0
+      },
+      "triangles": 1791,
+      "expected_property": "boundary-edges-slice-rejected",
+      "sha256": "2181af503a157a0d448e3d0435d7563da219a58ae57c34be7022512d6dc4f5d9"
+    }
+  ]
+}

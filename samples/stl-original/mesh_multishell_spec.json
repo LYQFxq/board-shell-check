@@ -1,0 +1,36 @@
+{
+  "schema": "board-shell-stl-multishell-refusal/1",
+  "status": "original-design-input-not-test-result",
+  "base_spec": "mesh_sample_spec.json",
+  "units": "mm",
+  "section": {
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02
+  },
+  "extra_solid": {
+    "shape": "closed outward cylinder shell",
+    "center_xy_mm": [
+      60,
+      50
+    ],
+    "radius_mm": 1.6,
+    "z_range_mm": [
+      -2.5,
+      -0.5
+    ],
+    "circle_segments": 64,
+    "meaning": "solid material entirely inside existing plate material, not an empty hole"
+  },
+  "expected_property": "read-only mesh geometry remains available; section rejects multiple surface shells before creating any hole candidates and asks for independently exported single-shell parts",
+  "expected_surface_shells": 2,
+  "files": [
+    {
+      "file": "multishell-solid-pillar-binary.stl",
+      "encoding": "binary",
+      "units": "mm",
+      "triangles": 2048,
+      "sha256": "e61f2969394b627adb8fa54d3e92e91b12e83ba61349a0deb75451a6de026c0b"
+    }
+  ]
+}

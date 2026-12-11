@@ -29,7 +29,7 @@ FORBIDDEN_DIRS = {".cache", ".runtime", "logs", "log", "private", "node_modules"
 TEXT_EXTENSIONS = {
     ".py", ".pyw", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonl",
     ".txt", ".md", ".html", ".htm", ".css", ".svg", ".toml", ".ini", ".cfg", ".yml",
-    ".yaml", ".bat", ".cmd", ".spec", ".csv", ".xml", ".eprj3", ".epcb2", ".esch2", ".dxf",
+    ".yaml", ".bat", ".cmd", ".spec", ".csv", ".xml", ".manifest", ".eprj3", ".epcb2", ".esch2", ".dxf",
     ".efoo", ".efoo2", ".esym", ".esym2", ".edev", ".edev2", ".edevice", ".elib",
     ".tcl", ".msg", ".properties", ".env", ".gitignore", ".gitattributes",
 }

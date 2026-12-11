@@ -172,8 +172,12 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path,default=Path(__file__).resolve().parents[1]/"samples"/"stl-original")
     parser.add_argument("--extra-variants",action="store_true",help="Add new independently named fixtures only; never overwrite original eight or their manifest")
+    parser.add_argument("--multishell-refusal",action="store_true",help="Generate the independently named nested solid-shell refusal fixture; do not overwrite any original input")
     args=parser.parse_args()
-    result=create_extra_samples(args.output) if args.extra_variants else create_samples(args.output)
+    if args.extra_variants and args.multishell_refusal:
+        parser.error("Choose only one independent generation mode")
+    result=(create_multishell_sample(args.output) if args.multishell_refusal else
+            create_extra_samples(args.output) if args.extra_variants else create_samples(args.output))
     print(json.dumps({"output":str(args.output),"files":len(result["files"]),"status":"generated-inputs"},ensure_ascii=False))
 
 
@@ -196,6 +200,36 @@ def create_extra_samples(output):
             "base_spec":"mesh_sample_spec.json","section":{"axis":"z","level_mm":-1.5,"max_chord_error_mm":.02},
             "files":entries}
     (output/"mesh_extra_spec.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    return result
+
+
+def create_multishell_sample(output):
+    """An extra outward SOLID inside plate material is not a circular void."""
+    output=Path(output)
+    output.mkdir(parents=True,exist_ok=True)
+    path=output/"multishell-solid-pillar-binary.stl"
+    spec_path=output/"mesh_multishell_spec.json"
+    if path.exists() or spec_path.exists():
+        raise ValueError("Multi-shell fixture target already exists; no existing sample will be overwritten")
+    geometry=plate_triangles()
+    points=[(60+1.6*math.cos(2*math.pi*i/64),50+1.6*math.sin(2*math.pi*i/64)) for i in range(64)]
+    cylinder=[]
+    for a,b in zip(points,points[1:]+points[:1]):
+        at,bt=(a[0],a[1],-.5),(b[0],b[1],-.5)
+        ab,bb=(a[0],a[1],-2.5),(b[0],b[1],-2.5)
+        cylinder.extend([((60,50,-.5),at,bt),((60,50,-2.5),bb,ab),(at,ab,bb),(at,bb,bt)])
+    write_stl(path,geometry+cylinder)
+    result={"schema":"board-shell-stl-multishell-refusal/1",
+            "status":"original-design-input-not-test-result","base_spec":"mesh_sample_spec.json",
+            "units":"mm","section":{"axis":"z","level_mm":-1.5,"max_chord_error_mm":.02},
+            "extra_solid":{"shape":"closed outward cylinder shell","center_xy_mm":[60,50],
+                           "radius_mm":1.6,"z_range_mm":[-2.5,-.5],"circle_segments":64,
+                           "meaning":"solid material entirely inside existing plate material, not an empty hole"},
+            "expected_property":"read-only mesh geometry remains available; section rejects multiple surface shells before creating any hole candidates and asks for independently exported single-shell parts",
+            "expected_surface_shells":2,
+            "files":[{"file":path.name,"encoding":"binary","units":"mm","triangles":len(geometry)+len(cylinder),
+                      "sha256":hashlib.sha256(path.read_bytes()).hexdigest()}]}
+    spec_path.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     return result
 
 

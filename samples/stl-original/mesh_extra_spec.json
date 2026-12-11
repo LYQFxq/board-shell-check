@@ -1,0 +1,35 @@
+{
+  "schema": "board-shell-stl-original-extras/1",
+  "status": "original-design-inputs-not-test-results",
+  "base_spec": "mesh_sample_spec.json",
+  "section": {
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02
+  },
+  "files": [
+    {
+      "file": "h3-nonround-inner-binary.stl",
+      "units": "mm",
+      "encoding": "binary",
+      "parameters": {
+        "hole_shape": "ellipse",
+        "ellipse_hole": "H3"
+      },
+      "triangles": 1792,
+      "expected_property": "H3-ellipse-unsupported-other-three-circles-remain",
+      "sha256": "10da1c702194c39a042c656b4dd421c43abff162ff052f0a853ce6f4a8955311"
+    },
+    {
+      "file": "h3-plus0p3x-binary.stl",
+      "units": "mm",
+      "encoding": "binary",
+      "parameters": {
+        "h3_dx": 0.3
+      },
+      "triangles": 1792,
+      "expected_property": "near-0.3mm-tolerance-approximation-interval-straddles-boundary",
+      "sha256": "7cb779084a3c74b96109b11d83c022e7106b081d1581788cc0c5efc6c2c0fad3"
+    }
+  ]
+}
