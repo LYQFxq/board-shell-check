@@ -1,4 +1,7 @@
 # Preserve exact geometry input bytes and their recorded source fingerprints.
+# All sample inputs, including native .ecfg and JSON bindings, are hash-pinned.
+# Keep their tested bytes on Windows Git checkouts regardless of autocrlf.
+samples/** -text
 *.stl -text
 *.eprj3 -text
 *.epcb2 -text
