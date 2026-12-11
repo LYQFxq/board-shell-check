@@ -25,7 +25,10 @@ def main():
     parser.add_argument("--output", type=Path, help="检查报告目录")
     parser.add_argument("--cli", default="E:/电脑软件/lceda-pro/lceda-pro.exe")
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
+    parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    if args.ui_acceptance_output and (args.project or args.dxf or args.stl or args.version):
+        parser.error("--ui-acceptance-output 须独立运行 GUI，不能与命令行检查或版本查询混用。")
     # Frozen Windows applications may ignore PYTHONIOENCODING and inherit GBK.
     # The CLI contract is UTF-8 JSON, including sourced part symbols such as Ø.
     if args.project or args.version or args.stl:
@@ -90,7 +93,13 @@ def main():
     import tkinter as tk
     from board_shell.ui import App
     root = tk.Tk()
-    App(root, app_root)
+    app = App(root, app_root)
+    if args.ui_acceptance_output:
+        from board_shell.ui_acceptance import AcceptanceDriver
+        app.exe_var.set(args.cli)
+        # Keep the driver alive for callbacks, without replacing any App reader.
+        app.acceptance_driver = AcceptanceDriver(app, args.ui_acceptance_output)
+        app.acceptance_driver.start()
     root.mainloop()
 
 
