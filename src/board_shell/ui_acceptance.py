@@ -87,6 +87,35 @@ class ReadGate:
         return False
 
 
+@dataclass
+class VisibilityGate:
+    """Pause acceptance time while the owned root cannot be viewed.
+
+    This describes Tk mapping only, not screen occlusion or physical visibility.
+    It neither restores the window nor changes focus or operating-system input.
+    """
+    timeout: float = 240
+    hidden_since: float | None = None
+    total_paused: float = 0
+
+    def observe(self, *, now, state, viewable):
+        visible = state not in {"iconic", "withdrawn"} and bool(viewable)
+        if self.hidden_since is not None and now - self.hidden_since > self.timeout:
+            raise AcceptanceError(f"主窗口最小化或不可见已超过 {self.timeout:g} 秒；未自动恢复窗口，未将未映射状态记为通过。")
+        if not visible:
+            if self.hidden_since is None:
+                self.hidden_since = now
+            return False
+        if self.hidden_since is not None:
+            self.total_paused += now - self.hidden_since
+            self.hidden_since = None
+        return True
+
+    def active_time(self, now):
+        pending = 0 if self.hidden_since is None else now - self.hidden_since
+        return now - self.total_paused - pending
+
+
 def verify_native(pcb):
     require(pcb.get("eda_version") == "4.1.126.e878aa07", "原生读取版本与本轮实测版本不一致。")
     require(pcb.get("component_count") == 13 and len(pcb.get("components", [])) == 13,
@@ -208,6 +237,8 @@ class AcceptanceDriver:
         self.finished = False
         self.current = None
         self.first_pcb = None
+        self.visibility = VisibilityGate()
+        self._view_context = {}
         self.events, self.completed = [], []
         self.before_inputs = fingerprint_tree(app.project_root / "samples")
         self.source = {"mode": "frozen" if getattr(sys, "frozen", False) else "source-python",
@@ -234,12 +265,42 @@ class AcceptanceDriver:
         if self.finished:
             return
         try:
+            waiting = self.visibility.hidden_since is not None
+            state, viewable = self.root.state(), bool(self.root.winfo_viewable())
+            if not self.visibility.observe(now=time.monotonic(), state=state, viewable=viewable):
+                if not waiting:
+                    diagnostic = self._view_diagnostic(**self._view_context)
+                    self.summary["window_visibility"] = {"status": "window_not_viewable", "since_utc": utc_now(),
+                        "state": state, "viewable": viewable, "automatic_restore": False,
+                        "callback": getattr(callback, "__qualname__", type(callback).__name__)}
+                    self._event("window_not_viewable", visibility=self.summary["window_visibility"], diagnostic=diagnostic)
+                self.root.after(250, lambda: self._safe(callback))
+                return
+            if waiting:
+                self.summary["window_visibility"] = {"status": "viewable", "state": state, "viewable": viewable,
+                    "paused_seconds": round(self.visibility.total_paused, 4), "automatic_restore": False}
+                self._event("window_viewable_restored", visibility=self.summary["window_visibility"],
+                            diagnostic=self._view_diagnostic(**self._view_context))
             callback()
         except Exception as exc:
             self._fail(exc)
 
     def _later(self, ms, callback):
-        self.root.after(ms, lambda: self._safe(callback))
+        deadline = self._active_time() + ms / 1000
+        def due():
+            remaining = deadline - self._active_time()
+            if remaining > .0005:
+                self.root.after(max(1, round(remaining * 1000)), lambda: self._safe(due))
+            else:
+                callback()
+        self.root.after(ms, lambda: self._safe(due))
+
+    def _active_time(self):
+        return self.visibility.active_time(time.monotonic())
+
+    def _visibility_tick(self):
+        # Observe minimization during long phase holds as well as native polls.
+        self.root.after(250, lambda: self._safe(self._visibility_tick))
 
     def _tk_exception(self, kind, value, trace):
         self._fail(AcceptanceError("Tk 回调异常：" + kind.__name__ + ": " + str(value)))
@@ -259,14 +320,15 @@ class AcceptanceDriver:
     def start(self):
         self.root.title("钣金协同工作台 · 板壳校核 · 自动验收·原生重读")
         self._event("acceptance_started")
-        self._mapped_deadline = time.monotonic() + 15
+        self._mapped_deadline = self._active_time() + 15
+        self.root.after(250, lambda: self._safe(self._visibility_tick))
         self._later(100, self._wait_mapped)
 
     def _wait_mapped(self):
         binding = getattr(self.root, "_board_shell_native_icons", None)
         record = getattr(binding, "record", {})
         if not self.root.winfo_ismapped() or not record.get("applied"):
-            require(time.monotonic() < self._mapped_deadline, "窗口或原生图标在 15 秒内未映射。")
+            require(self._active_time() < self._mapped_deadline, "窗口或原生图标在 15 秒内未映射。")
             self._later(100, self._wait_mapped)
             return
         self.root.update_idletasks()
@@ -289,13 +351,50 @@ class AcceptanceDriver:
         return {"x": widget.winfo_rootx(), "y": widget.winfo_rooty(), "width": widget.winfo_width(),
                 "height": widget.winfo_height(), "mapped": bool(widget.winfo_ismapped())}
 
+    def _widget_diagnostic(self, widget):
+        if widget is None:
+            return None
+        record = {"path": str(widget), "exists": bool(widget.winfo_exists())}
+        if not record["exists"]:
+            return record
+        record.update(bounds=self._bounds(widget), requested_size={"width": widget.winfo_reqwidth(),
+            "height": widget.winfo_reqheight()}, manager=widget.winfo_manager(), viewable=bool(widget.winfo_viewable()))
+        ancestors = []
+        current = widget
+        while current is not None:
+            ancestors.append({"path": str(current), "mapped": bool(current.winfo_ismapped()),
+                              "viewable": bool(current.winfo_viewable()), "bounds": self._bounds(current)})
+            current = getattr(current, "master", None)
+        record["ancestors"] = ancestors
+        return record
+
+    def _view_diagnostic(self, requested_tab=None, label=None, canvas=None, tree=None, phase=None):
+        tabs = getattr(self.app, "tabs", None)
+        active = tabs.select() if tabs is not None else None
+        record = {"phase": phase, "root_state": self.root.state(), "root": self._widget_diagnostic(self.root),
+                  "requested_tab": str(requested_tab) if requested_tab is not None else None, "actual_tab": active,
+                  "actual_tab_index": tabs.index("current") if active else None,
+                  "requested_tab_state": tabs.tab(requested_tab, "state") if requested_tab is not None else None,
+                  "target_tab": self._widget_diagnostic(requested_tab), "label": self._widget_diagnostic(label),
+                  "canvas": self._widget_diagnostic(canvas), "tree": self._widget_diagnostic(tree)}
+        if tree is not None:
+            selection = tree.selection()
+            record["tree_selection"] = list(selection)
+            record["selected_row_bounds"] = [list(tree.bbox(iid)) for iid in selection]
+        return record
+
+    def _phase_diagnostic(self, phase, requested_tab, label=None, canvas=None, tree=None):
+        self._view_context = {"phase": phase, "requested_tab": requested_tab, "label": label,
+                              "canvas": canvas, "tree": tree}
+        self._event("phase_view_diagnostic", diagnostic=self._view_diagnostic(**self._view_context))
+
     def _read_wait(self, ready, then, phase):
-        gate = ReadGate(time.monotonic(), saw_busy=bool(self.app.busy))
+        gate = ReadGate(self._active_time(), saw_busy=bool(self.app.busy))
         require(gate.saw_busy, phase + " 没有启动实际工作线程。")
         self._event("native_stage_started", phase=phase, busy=True)
         def poll():
             error = self.app.status_var.get() if self.app.evidence_var.get().startswith("本次操作未完成") else None
-            if gate.observe(now=time.monotonic(), busy=self.app.busy, ready=ready(), error=error):
+            if gate.observe(now=self._active_time(), busy=self.app.busy, ready=ready(), error=error):
                 self._event("native_stage_completed", phase=phase, busy=False)
                 then()
             else:
@@ -394,9 +493,11 @@ class AcceptanceDriver:
         if kind == "model":
             app.tabs.select(app.model_tab)
             tree, label, canvas = None, app.evidence_label, app.model_canvas
+            target_tab = app.model_tab
         elif kind == "hole":
             app.tabs.select(app.hole_tab)
             tree, label, canvas = app.table, app.detail_label, app.canvas
+            target_tab = app.hole_tab
             index = next(i for i, row in enumerate(app.result["rows"]) if row["name"] == ref)
         else:
             app.tabs.select(app.assembly_tab)
@@ -404,6 +505,9 @@ class AcceptanceDriver:
             source_rows = app.result["assembly"]["height_rows" if kind == "height" else "port_rows"]
             index = next(i for i, row in enumerate(source_rows) if row["ref"] == ref)
             label, canvas = app.assembly_detail_label, app.assembly_canvas
+            target_tab = app.assembly_tab
+        self._view_context = {"phase": kind, "requested_tab": target_tab, "label": label,
+                              "canvas": canvas, "tree": tree}
         if tree is not None:
             iid = str(index)
             tree.selection_set(iid)
@@ -412,6 +516,7 @@ class AcceptanceDriver:
             tree.event_generate("<<TreeviewSelect>>", when="tail")
         def ready():
             self.root.update_idletasks()
+            self._phase_diagnostic(kind, target_tab, label, canvas, tree)
             require(label.winfo_ismapped() and label.winfo_width() > 100 and label.winfo_height() > 10,
                     "详情/状态标签未映射或布局异常。")
             bounds, frame = self._bounds(label), self._bounds(self.root)
@@ -448,6 +553,7 @@ class AcceptanceDriver:
         self._notch_dirty_guard_done = False
         app.tabs.select(app.hole_tab)
         self.root.update_idletasks()
+        self._phase_diagnostic("baseline_normal", app.hole_tab, app.detail_label, app.canvas, app.table)
         self._event("phase_ready", phase="baseline_normal", hold_seconds=14,
                     input_mode=app.input_mode, loaded_sample_id=app.loaded_sample_id,
                     detail=app.outline_detail_var.get(), summary=app.summary_var.get(),
@@ -456,6 +562,7 @@ class AcceptanceDriver:
 
     def _notch_entry_button(self):
         app = self.app
+        self._phase_diagnostic("stl_entry_button", app.hole_tab, app.stl_input_button, app.canvas)
         require(app.stl_input_button.winfo_ismapped() and not app.stl_input_button.instate(["disabled"]),
                 "左侧模型入口未映射或不可用。")
         self._event("phase_ready", phase="stl_entry_button", hold_seconds=8,
@@ -474,6 +581,7 @@ class AcceptanceDriver:
         for key, value in parameters.items():
             app.stl_dialog_vars[key].set(value)
         self.root.update_idletasks()
+        self._phase_diagnostic("stl_dialog", app.hole_tab, dialog, app.canvas)
         require(dialog.winfo_ismapped() and self._bounds(dialog)["width"] > 200,
                 "真实模型参数窗口尚未映射。")
         api = _user32()
@@ -515,6 +623,7 @@ class AcceptanceDriver:
                 "手动输入遗留预设暗示或旧导出。")
         app.tabs.select(app.model_tab)
         self.root.update_idletasks()
+        self._phase_diagnostic("custom_input", app.model_tab, app.evidence_label, app.model_canvas)
         self._event("phase_ready", phase="custom_input", hold_seconds=16,
                     input_mode=app.input_mode, loaded_sample_id=app.loaded_sample_id,
                     detail=app.model_summary.get(), stl_sha256=sha256(self._notch_path),
@@ -577,6 +686,7 @@ class AcceptanceDriver:
     def _notch_phase_ready(self, phase, hold):
         app = self.app
         self.root.update_idletasks()
+        self._phase_diagnostic(phase, app.hole_tab, app.detail_label, app.canvas, app.outline_violation_table)
         details = app.outline_detail_var.get()
         if phase != "notch_overview":
             require(app.selected_outline_violation == 0 and app.selected_hole is None
@@ -633,6 +743,8 @@ class AcceptanceDriver:
         require(after == self.before_inputs, "GUI 验收期间原始样件输入发生改变。")
         require(len(self.completed) == 8 and all(row["passed"] and row["live_read"] for row in self.completed), "八例尚未全部实测。")
         self.summary.update(source_inputs_after=after, source_inputs_unchanged=True)
+        self._phase_diagnostic("export_end", self.app.hole_tab, self.app.detail_label, self.app.canvas,
+                               self.app.outline_violation_table)
         self._event("phase_ready", phase="export_end", hold_seconds=16,
                     detail="八例实际 App 报告已导出；凹口边段与坐标可复算，等待录屏检查。", reports_exported=8,
                     reports=self.completed[-1]["reports"])

@@ -6,7 +6,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from board_shell.ui_acceptance import AcceptanceError, ReadGate, verify_configuration, verify_native
+from board_shell.ui_acceptance import AcceptanceError, ReadGate, VisibilityGate, verify_configuration, verify_native
 
 
 class ReadGateTests(unittest.TestCase):
@@ -43,6 +43,61 @@ class ReadGateTests(unittest.TestCase):
         gate = ReadGate(10, timeout=5)
         with self.assertRaisesRegex(AcceptanceError, "超时"):
             gate.observe(now=16, busy=True, ready=False)
+
+
+class VisibilityGateTests(unittest.TestCase):
+    def test_normal_viewable_window_advances_without_changing_clock(self):
+        gate = VisibilityGate()
+        self.assertTrue(gate.observe(now=10, state="normal", viewable=True))
+        self.assertEqual(gate.active_time(11), 11)
+        self.assertIsNone(gate.hidden_since)
+
+    def test_iconic_window_never_passes_even_if_mapping_flag_is_stale(self):
+        gate = VisibilityGate()
+        self.assertFalse(gate.observe(now=10, state="iconic", viewable=True))
+        self.assertFalse(gate.observe(now=11, state="iconic", viewable=False))
+        self.assertEqual(gate.active_time(11), 10)
+        self.assertEqual(gate.hidden_since, 10)
+
+    def test_normal_but_unmapped_and_withdrawn_are_both_wait_states(self):
+        for state, viewable in (("normal",False),("withdrawn",True),("withdrawn",False)):
+            with self.subTest(state=state, viewable=viewable):
+                gate = VisibilityGate()
+                self.assertFalse(gate.observe(now=20, state=state, viewable=viewable))
+                self.assertEqual(gate.active_time(30), 20)
+
+    def test_restoring_window_resumes_remaining_full_visible_hold(self):
+        gate = VisibilityGate()
+        deadline = gate.active_time(10) + 14
+        self.assertFalse(gate.observe(now=15, state="iconic", viewable=False))
+        self.assertEqual(deadline-gate.active_time(100), 9)
+        self.assertTrue(gate.observe(now=100, state="normal", viewable=True))
+        self.assertEqual(gate.total_paused, 85)
+        self.assertEqual(deadline-gate.active_time(100), 9)
+        self.assertEqual(gate.active_time(109), deadline)
+
+    def test_repeated_minimizations_accumulate_without_resetting_native_gate(self):
+        visibility = VisibilityGate()
+        read = ReadGate(visibility.active_time(10), timeout=30, saw_busy=True)
+        self.assertFalse(visibility.observe(now=15, state="iconic", viewable=False))
+        self.assertTrue(visibility.observe(now=115, state="normal", viewable=True))
+        self.assertFalse(visibility.observe(now=120, state="iconic", viewable=False))
+        self.assertTrue(visibility.observe(now=220, state="normal", viewable=True))
+        self.assertEqual(visibility.total_paused, 200)
+        self.assertTrue(read.observe(now=visibility.active_time(225), busy=False, ready=True))
+
+    def test_hidden_state_has_bounded_240_second_wait(self):
+        gate = VisibilityGate()
+        gate.observe(now=10, state="iconic", viewable=False)
+        self.assertFalse(gate.observe(now=250, state="iconic", viewable=False))
+        with self.assertRaisesRegex(AcceptanceError, "不可见.*240"):
+            gate.observe(now=250.001, state="iconic", viewable=False)
+
+    def test_late_restore_cannot_bypass_visibility_deadline(self):
+        gate = VisibilityGate()
+        gate.observe(now=10, state="iconic", viewable=False)
+        with self.assertRaisesRegex(AcceptanceError, "未.*记为通过"):
+            gate.observe(now=251, state="normal", viewable=True)
 
 
 class ExplicitSelectionTests(unittest.TestCase):
