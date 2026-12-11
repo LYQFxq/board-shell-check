@@ -21,6 +21,7 @@ from .core import ValidationError, check_geometry, read_dxf, transform_point
 from .eda import read_project
 from .report import export_report
 from .assembly import load_assembly_file, assembly_matches_snapshot
+from .display import configure_tk_display, enable_system_dpi_awareness, scale_widget_spacing
 try:
     from .stl import read_stl, slice_stl
 except ImportError:
@@ -86,6 +87,7 @@ class App:
         self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
         self._style()
         self._build()
+        scale_widget_spacing(self.root, self.display["scale"])
         self._load_preferences()
         if self.sample_manifest_error:
             self.status_var.set(self.sample_manifest_error)
@@ -96,8 +98,7 @@ class App:
 
     def _style(self):
         self.root.title("钣金协同工作台 · 板壳校核 " + __version__)
-        self.root.geometry("1360x860")
-        self.root.minsize(1120, 760)
+        self.display = configure_tk_display(self.root)
         self.root.configure(bg=GROUND)
         try:
             self.root.iconbitmap(str(self.project_root / "assets" / "workbench.ico"))
@@ -115,22 +116,25 @@ class App:
         s.configure("Section.TLabel", background=GROUND, foreground=INK, font=("Microsoft YaHei UI", 11, "bold"))
         s.configure("Title.TLabel", background=GROUND, foreground=INK, font=("Microsoft YaHei UI", 18, "bold"))
         s.configure("Result.TLabel", background=WHITE, foreground=INK, font=("Microsoft YaHei UI", 16, "bold"))
-        s.configure("TButton", padding=(9, 4), background=WHITE, foreground=INK, bordercolor="#cbd2d7", relief="flat")
+        s.configure("TButton", font=("Microsoft YaHei UI", 10), padding=(self._px(9), self._px(4)), background=WHITE, foreground=INK, bordercolor="#cbd2d7", relief="flat")
         s.map("TButton", background=[("active", "#e9eef1"), ("disabled", "#f0f2f3")], foreground=[("disabled", "#8a939a")])
-        s.configure("Primary.TButton", background=INK, foreground=WHITE, bordercolor=INK, padding=(16, 9))
+        s.configure("Primary.TButton", background=INK, foreground=WHITE, bordercolor=INK, padding=(self._px(16), self._px(9)))
         s.map("Primary.TButton", background=[("active", "#38434c"), ("disabled", "#bbc2c7")], foreground=[("disabled", WHITE)])
-        s.configure("TEntry", padding=3, fieldbackground=WHITE, bordercolor="#cbd2d7")
-        s.configure("TCombobox", padding=3, fieldbackground=WHITE, background=WHITE, bordercolor="#cbd2d7", arrowsize=13)
+        s.configure("TEntry", padding=self._px(3), fieldbackground=WHITE, bordercolor="#cbd2d7")
+        s.configure("TCombobox", padding=self._px(3), fieldbackground=WHITE, background=WHITE, bordercolor="#cbd2d7", arrowsize=self._px(13))
         s.map("TCombobox", fieldbackground=[("readonly", WHITE)], foreground=[("readonly", INK)])
-        s.configure("Treeview", background=WHITE, fieldbackground=WHITE, foreground=INK, rowheight=34, borderwidth=0, font=("Consolas", 11))
-        s.configure("Treeview.Heading", background=WHITE, foreground=MUTED, font=("Microsoft YaHei UI", 9), padding=(4, 8), relief="flat")
+        s.configure("Treeview", background=WHITE, fieldbackground=WHITE, foreground=INK, rowheight=self._px(34), borderwidth=0, font=("Consolas", 11))
+        s.configure("Treeview.Heading", background=WHITE, foreground=MUTED, font=("Microsoft YaHei UI", 9), padding=(self._px(4), self._px(8)), relief="flat")
         s.map("Treeview", background=[("selected", "#e6eef3")], foreground=[("selected", INK)])
         s.map("Treeview.Heading", background=[("active", "#f2f4f5")])
         s.configure("Horizontal.TProgressbar", background=BLUE, troughcolor=GROUND, bordercolor=GROUND)
         s.configure("TCheckbutton", background=GROUND, foreground=INK, font=("Microsoft YaHei UI", 9))
         s.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=0)
-        s.configure("TNotebook.Tab", padding=(16, 7), background="#eef1f3", foreground=MUTED)
+        s.configure("TNotebook.Tab", padding=(self._px(16), self._px(7)), background="#eef1f3", foreground=MUTED)
         s.map("TNotebook.Tab", background=[("selected", WHITE)], foreground=[("selected", INK)])
+
+    def _px(self, value):
+        return max(1, round(value*self.display["scale"]))
 
     def _button(self, parent, text, command, **kwargs):
         button = ttk.Button(parent, text=text, command=command, **kwargs)
@@ -152,7 +156,7 @@ class App:
         body.pack(fill="both", expand=True)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(0, weight=1)
-        left = ttk.Frame(body, width=316)
+        left = ttk.Frame(body, width=self._px(316))
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 16))
         left.grid_propagate(False)
         left.columnconfigure(0, weight=1)
@@ -168,7 +172,7 @@ class App:
         self.export_button = self._button(result_head, "导出检查报告", self.export_current_report)
         self.export_button.pack(side="right")
         self.export_button.state(["disabled"])
-        self.evidence_label = ttk.Label(sheet, textvariable=self.evidence_var, style="Caption.TLabel", wraplength=900)
+        self.evidence_label = ttk.Label(sheet, textvariable=self.evidence_var, style="Caption.TLabel", wraplength=self._px(900))
         self.evidence_label.grid(row=1, column=0, sticky="w", pady=(5, 10))
         self.tabs = ttk.Notebook(sheet)
         self.tabs.grid(row=2, column=0, sticky="nsew")
@@ -190,13 +194,13 @@ class App:
         columns = [("hole", "PCB 孔", 85, "w"), ("pair", "底板孔", 110, "w"), ("dx", "ΔX / mm", 95, "e"), ("dy", "ΔY / mm", 95, "e"), ("distance", "中心距 / mm", 110, "e"), ("tolerance", "容差 / mm", 95, "e"), ("result", "判定", 70, "center")]
         for key, title, width, anchor in columns:
             self.table.heading(key, text=title, anchor=anchor)
-            self.table.column(key, width=width, minwidth=60, anchor=anchor, stretch=True)
+            self.table.column(key, width=self._px(width), minwidth=self._px(60), anchor=anchor, stretch=True)
         self.table.grid(row=3, column=0, sticky="ew")
         self.table.tag_configure("fail", foreground=RED)
         self.table.tag_configure("incomplete", foreground=AMBER)
         self.table.bind("<<TreeviewSelect>>", self._table_selected)
         ttk.Separator(self.hole_tab).grid(row=4, column=0, sticky="ew", pady=(10, 10))
-        self.detail_label = ttk.Label(self.hole_tab, textvariable=self.detail_var, style="Sheet.TLabel", wraplength=780, justify="left")
+        self.detail_label = ttk.Label(self.hole_tab, textvariable=self.detail_var, style="Sheet.TLabel", wraplength=self._px(780), justify="left")
         self.detail_label.grid(row=5, column=0, sticky="ew")
         sheet.bind("<Configure>", lambda e: (self.detail_label.configure(wraplength=max(300, e.width - 42)), self.evidence_label.configure(wraplength=max(300, e.width - 42))))
         self._build_assembly_tab()
@@ -205,7 +209,7 @@ class App:
         bottom.pack(side="bottom", fill="x", before=body)
         self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=85)
         self.progress.pack(side="right", padx=(12, 0))
-        status = ttk.Label(bottom, textvariable=self.status_var, style="Muted.TLabel", wraplength=1100)
+        status = ttk.Label(bottom, textvariable=self.status_var, style="Muted.TLabel", wraplength=self._px(1100))
         status.pack(side="left", fill="x", expand=True)
         status.bind("<Configure>", lambda event: status.configure(wraplength=max(1, event.width)))
 
@@ -221,7 +225,7 @@ class App:
         row.grid(row=2, column=0, sticky="ew")
         ttk.Label(row, text="嘉立创 EDA 原生工程", style="Muted.TLabel").pack(side="left")
         self._button(row, "选择 .eprj3", self.choose_project).pack(side="right")
-        ttk.Label(left, textvariable=self.source_label, wraplength=308).grid(row=3, column=0, sticky="w", pady=(4, 6))
+        ttk.Label(left, textvariable=self.source_label, wraplength=self._px(308)).grid(row=3, column=0, sticky="w", pady=(4, 6))
         pcb_row = ttk.Frame(left)
         pcb_row.grid(row=4, column=0, sticky="ew")
         self._button(pcb_row, "读 PCB", self.read_project_list).pack(side="right", padx=(6, 0))
@@ -233,7 +237,7 @@ class App:
         row.grid(row=6, column=0, sticky="ew", pady=(10, 0))
         ttk.Label(row, text="机械输入 · DXF / STL截面", style="Muted.TLabel").pack(side="left")
         self._button(row, "选择 DXF", self.choose_panel).pack(side="right")
-        ttk.Label(left, textvariable=self.panel_label, wraplength=308).grid(row=7, column=0, sticky="w", pady=(4, 6))
+        ttk.Label(left, textvariable=self.panel_label, wraplength=self._px(308)).grid(row=7, column=0, sticky="w", pady=(4, 6))
         self.area_combo = ttk.Combobox(left, textvariable=self.area_var, state="readonly")
         self.area_combo.grid(row=8, column=0, sticky="ew")
         self.action_controls.append(self.area_combo)
@@ -257,12 +261,12 @@ class App:
         entry.pack(side="right")
         self.action_controls.append(entry)
         ttk.Label(left, text="示例值 0.30 mm；请按实际图纸设定。", style="Muted.TLabel").grid(row=12, column=0, sticky="w", pady=(4, 0))
-        ttk.Label(left, text="PCB (0,0) 先旋转，再平移到所填底板原点。", style="Muted.TLabel", wraplength=310).grid(row=13, column=0, sticky="w", pady=(3, 0))
+        ttk.Label(left, text="PCB (0,0) 先旋转，再平移到所填底板原点。", style="Muted.TLabel", wraplength=self._px(310)).grid(row=13, column=0, sticky="w", pady=(3, 0))
         ttk.Label(left, text="安装孔配对", style="Section.TLabel").grid(row=14, column=0, sticky="w", pady=(12, 5))
-        ttk.Label(left, textvariable=self.hole_count_var, style="Muted.TLabel", wraplength=300).grid(row=15, column=0, sticky="w", pady=(0, 4))
+        ttk.Label(left, textvariable=self.hole_count_var, style="Muted.TLabel", wraplength=self._px(300)).grid(row=15, column=0, sticky="w", pady=(0, 4))
         self.pair_container = ttk.Frame(left)
         self.pair_container.grid(row=16, column=0, sticky="nsew")
-        self.pair_canvas = tk.Canvas(self.pair_container, width=284, height=132, bg=GROUND, highlightthickness=0)
+        self.pair_canvas = tk.Canvas(self.pair_container, width=self._px(284), height=self._px(132), bg=GROUND, highlightthickness=0)
         self.pair_canvas.pack(side="left", fill="both", expand=True)
         self.pair_scroll = ttk.Scrollbar(self.pair_container, orient="vertical", command=self.pair_canvas.yview)
         self.pair_scroll.pack(side="right", fill="y")
@@ -273,7 +277,7 @@ class App:
         self.pair_canvas.bind("<Configure>", lambda e: self.pair_canvas.itemconfigure(self._pair_window, width=e.width))
         self.pair_canvas.bind("<MouseWheel>", lambda e: self.pair_canvas.yview_scroll(-int(e.delta / 120), "units"))
         left.rowconfigure(16, weight=1)
-        ttk.Label(self.pair_frame, text="读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。", style="Muted.TLabel", justify="left", wraplength=308).pack(anchor="w")
+        ttk.Label(self.pair_frame, text="读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。", style="Muted.TLabel", justify="left", wraplength=self._px(308)).pack(anchor="w")
         self.scope_check = ttk.Checkbutton(left, text="安装孔已独立建为 NPTH\n本次不含封装内孔", variable=self.independent_holes_confirmed, command=self._setting_changed)
         self.scope_check.grid(row=17, column=0, sticky="w", pady=(8, 0))
         self.scope_check.grid_remove()
@@ -305,15 +309,15 @@ class App:
         self.model_tab = tab
         self.model_summary = tk.StringVar(value="尚未导入机械模型；可继续使用毫米 DXF。")
         self.model_detail = tk.StringVar(value="STL 只提供三角网格几何。单位和截面位置须明确；导入成功不等于装配通过。")
-        summary=ttk.Label(tab, textvariable=self.model_summary, style="Sheet.TLabel", wraplength=850)
+        summary=ttk.Label(tab, textvariable=self.model_summary, style="Sheet.TLabel", wraplength=self._px(850))
         summary.grid(row=0, column=0, sticky="ew")
         scope=ttk.Label(tab, text="孔位截面；非自动安装面 Z / 非全三维干涉。截面二维坐标参与现有原点、轴向与孔配对。",
-                  style="Caption.TLabel", wraplength=850)
+                  style="Caption.TLabel", wraplength=self._px(850))
         scope.grid(row=1, column=0, sticky="w", pady=(8, 10))
         self.model_canvas = tk.Canvas(tab, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER)
         self.model_canvas.grid(row=2, column=0, sticky="nsew")
         self.model_canvas.bind("<Configure>", lambda _event: self._draw_model())
-        detail = ttk.Label(tab, textvariable=self.model_detail, style="Caption.TLabel", wraplength=850, justify="left")
+        detail = ttk.Label(tab, textvariable=self.model_detail, style="Caption.TLabel", wraplength=self._px(850), justify="left")
         detail.grid(row=3, column=0, sticky="ew", pady=(10, 0))
         tab.bind("<Configure>", lambda event: [label.configure(wraplength=max(300,event.width-10)) for label in (summary,scope,detail)])
 
@@ -345,7 +349,7 @@ class App:
                 units.set("")
         ttk.Label(frame, text="机械模型 · STL", style="Section.TLabel").grid(row=0, column=0, sticky="w", pady=(0, 10))
         ttk.Button(frame, text="选择 STL", command=browse).grid(row=1, column=1, sticky="e")
-        ttk.Label(frame, textvariable=filename, wraplength=360).grid(row=1, column=0, sticky="w", padx=(0, 12))
+        ttk.Label(frame, textvariable=filename, wraplength=self._px(360)).grid(row=1, column=0, sticky="w", padx=(0, 12))
         for row, label, variable, values in ((2, "原始坐标单位（必选）", units, ("mm", "cm", "m", "inch")),
                                             (3, "截面轴", axis, ("x", "y", "z"))):
             ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=(12, 0))
@@ -354,8 +358,8 @@ class App:
             ttk.Label(frame, text=label).grid(row=row, column=0, sticky="w", pady=(12, 0))
             ttk.Entry(frame, textvariable=variable, width=17).grid(row=row, column=1, sticky="e", pady=(12, 0))
         ttk.Label(frame, text="z 截面→X/Y；x 截面→Y/Z；y 截面→Z/X。\n孔位截面不是自动安装面 Z，也不执行全三维干涉。",
-                  style="Muted.TLabel", wraplength=475, justify="left").grid(row=6, column=0, columnspan=2, sticky="w", pady=(16, 0))
-        ttk.Label(frame, textvariable=feedback, foreground=AMBER, wraplength=475).grid(row=7, column=0, columnspan=2, sticky="w", pady=(12, 0))
+                  style="Muted.TLabel", wraplength=self._px(475), justify="left").grid(row=6, column=0, columnspan=2, sticky="w", pady=(16, 0))
+        ttk.Label(frame, textvariable=feedback, foreground=AMBER, wraplength=self._px(475)).grid(row=7, column=0, columnspan=2, sticky="w", pady=(12, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=8, column=0, columnspan=2, sticky="e", pady=(18, 0))
         def apply():
@@ -445,9 +449,9 @@ class App:
         tab.rowconfigure(2, weight=1)
         source = ttk.Frame(tab, style="Sheet.TFrame")
         source.grid(row=0, column=0, sticky="ew")
-        ttk.Label(source, textvariable=self.assembly_label, style="Caption.TLabel", wraplength=650).pack(side="left")
+        ttk.Label(source, textvariable=self.assembly_label, style="Caption.TLabel", wraplength=self._px(650)).pack(side="left")
         self._button(source, "仅检查二维", self._clear_assembly).pack(side="right")
-        ttk.Label(tab, textvariable=self.assembly_summary, style="Sheet.TLabel", wraplength=860).grid(row=1, column=0, sticky="w", pady=(8, 12))
+        ttk.Label(tab, textvariable=self.assembly_summary, style="Sheet.TLabel", wraplength=self._px(860)).grid(row=1, column=0, sticky="w", pady=(8, 12))
         panes = ttk.Panedwindow(tab, orient="horizontal")
         panes.grid(row=2, column=0, sticky="nsew")
         tables = ttk.Frame(panes, style="Sheet.TFrame")
@@ -468,7 +472,7 @@ class App:
         for key, label, width, anchor in (("ref", "位号", 60, "w"), ("height", "最大高/mm", 88, "e"),
                 ("clearance", "间隙/mm", 80, "e"), ("required", "需留/mm", 75, "e"), ("state", "判定", 70, "center")):
             self.height_table.heading(key, text=label, anchor=anchor)
-            self.height_table.column(key, width=width, minwidth=55, anchor=anchor)
+            self.height_table.column(key, width=self._px(width), minwidth=self._px(55), anchor=anchor)
         self.height_table.grid(row=0, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(height_box, orient="vertical", command=self.height_table.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
@@ -483,7 +487,7 @@ class App:
         for key, label, width, anchor in (("ref", "接口", 65, "w"), ("state", "判定", 70, "center"),
                 ("margin", "最小余量/mm", 96, "e"), ("recess", "凹入/mm", 80, "e"), ("pose", "朝向", 70, "center")):
             self.port_table.heading(key, text=label, anchor=anchor)
-            self.port_table.column(key, width=width, minwidth=55, anchor=anchor)
+            self.port_table.column(key, width=self._px(width), minwidth=self._px(55), anchor=anchor)
         self.port_table.grid(row=0, column=0, sticky="nsew")
         scrollbar = ttk.Scrollbar(port_box, orient="vertical", command=self.port_table.yview)
         scrollbar.grid(row=0, column=1, sticky="ns")
@@ -494,12 +498,12 @@ class App:
             table.tag_configure("incomplete", foreground="#8b5b19")
             table.tag_configure("pending", foreground=MUTED)
         self.assembly_canvas_title = tk.StringVar(value="实际计算的高度剖面 / 接口 U-Z 投影")
-        ttk.Label(drawings, textvariable=self.assembly_canvas_title, style="Caption.TLabel", wraplength=370).grid(row=0, column=0, sticky="w", pady=(0, 8))
-        self.assembly_canvas = tk.Canvas(drawings, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER, width=350, height=340)
+        ttk.Label(drawings, textvariable=self.assembly_canvas_title, style="Caption.TLabel", wraplength=self._px(370)).grid(row=0, column=0, sticky="w", pady=(0, 8))
+        self.assembly_canvas = tk.Canvas(drawings, bg="#fbfcfd", highlightthickness=1, highlightbackground=BORDER, width=self._px(350), height=self._px(340))
         self.assembly_canvas.grid(row=1, column=0, sticky="nsew")
         self.assembly_canvas.bind("<Configure>", lambda e: self._draw_assembly())
-        ttk.Label(drawings, text="二维投影与安装高度包络；不代表完整三维干涉或插拔路径验收。", style="Caption.TLabel", wraplength=340).grid(row=2, column=0, sticky="w", pady=(8, 0))
-        self.assembly_detail_label = ttk.Label(tab, textvariable=self.assembly_detail, style="Sheet.TLabel", wraplength=850, justify="left")
+        ttk.Label(drawings, text="二维投影与安装高度包络；不代表完整三维干涉或插拔路径验收。", style="Caption.TLabel", wraplength=self._px(340)).grid(row=2, column=0, sticky="w", pady=(8, 0))
+        self.assembly_detail_label = ttk.Label(tab, textvariable=self.assembly_detail, style="Sheet.TLabel", wraplength=self._px(850), justify="left")
         self.assembly_detail_label.grid(row=3, column=0, sticky="ew", pady=(12, 0))
         tab.bind("<Configure>", lambda e: self.assembly_detail_label.configure(wraplength=max(300, e.width - 15)))
         self._height_rows, self._port_rows = [], []
@@ -869,7 +873,7 @@ class App:
         self.pair_canvas.yview_moveto(0)
         if not self.pcb or not self.panel:
             text = "首次检查将读取孔位，建立配对建议。\n检查前需确认安装范围与原点。" if self.pcbs and self.panel else "读取 PCB 并选择 DXF 后设置配对。\n同名配对是建议值，可逐孔修改。"
-            ttk.Label(self.pair_frame, text=text, style="Muted.TLabel", wraplength=308, justify="left").pack(anchor="w")
+            ttk.Label(self.pair_frame, text=text, style="Muted.TLabel", wraplength=self._px(308), justify="left").pack(anchor="w")
             self.hole_count_var.set("读取后显式选取安装孔；未选候选不判定。")
             return
         panel_holes = self.panel.get("holes", [])
@@ -1345,6 +1349,7 @@ class App:
 
 
 def main(project_root=None):
+    enable_system_dpi_awareness()
     root = tk.Tk()
     app = App(root, project_root or Path(__file__).resolve().parents[2])
     root.mainloop()

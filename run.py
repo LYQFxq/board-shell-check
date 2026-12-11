@@ -83,6 +83,8 @@ def main():
         report = export_report(args.output, pcb, panel, config, result, sources)
         print(json.dumps({"result": result, "report": report}, ensure_ascii=False, indent=2))
         return
+    from board_shell.display import enable_system_dpi_awareness
+    enable_system_dpi_awareness()
     import tkinter as tk
     from board_shell.ui import App
     root = tk.Tk()
