@@ -31,3 +31,9 @@ STL read/slice operations run off the UI thread. Each check re-reads the file an
 ## Verification
 
 Native screenshot and interaction verification is performed by the parent in this chat. Web DOM inspection and HTML/CSS detectors cannot judge native Tk widgets. No browser mockup is presented as native software.
+
+## v0.3.2 input identity and outline diagnosis
+
+The mechanical side exposes direct STL import. Loading a preset has an explicit load affordance; changing a source, datum, tolerance or pair marks current input custom/modified and invalidates the old result. A preset label cannot identify changed inputs as the unchanged preset.
+
+Actual outline violations have a selectable list, red canvas markers and synchronized details. Either selection identifies the computed edge segment and counterexample coordinates with its source basis; a bounding box cannot explain a concave notch. Details do not invent penetration depth. Empty, stale and unsupported states remain actionable. Native key and mouse interaction must be verified through actual GUI events and current-build recording. That visible acceptance and new media are deferred by the user on 2026-12-12; implementation tests do not substitute for them.
