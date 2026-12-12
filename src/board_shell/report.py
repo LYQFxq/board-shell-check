@@ -26,15 +26,21 @@ def _is_stl(panel):
     return panel.get("format") == "stl-section/1"
 
 
+_ABSOLUTE_PATH = re.compile(
+    r"(?:[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|(?<!:)//[^/\s]+/|file:/{1,3}|/(?:Users|home|tmp|mnt|private)/|^/(?!/))",
+    re.I)
+
+
 def _safe_metadata(value):
     """Keep bounded summary data, never mesh triangle arrays or local paths."""
     if isinstance(value, dict):
         return {key: _safe_metadata(item) for key, item in value.items()
-                if key not in {"triangles", "vertices", "faces", "raw_data", "raw_bytes", "source_path", "file_path", "path", "work_path"}
-                or key in {"triangles", "vertices", "faces"} and isinstance(item, int)}
+                if not (isinstance(key, str) and _ABSOLUTE_PATH.search(key))
+                and (key not in {"triangles", "vertices", "faces", "raw_data", "raw_bytes", "source_path", "file_path", "path", "work_path"}
+                     or key in {"triangles", "vertices", "faces"} and isinstance(item, int))}
     if isinstance(value, (tuple, list)):
         return [_safe_metadata(item) for item in value]
-    if isinstance(value, str) and re.search(r"(?:[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|file:/{1,3}|/(?:Users|home|tmp|mnt|private)/)", value, re.I):
+    if isinstance(value, str) and _ABSOLUTE_PATH.search(value):
         return "[已省略本机绝对路径]"
     return value
 
@@ -168,8 +174,17 @@ def _port_svg(row):
 
 
 def export_report(target_dir, pcb, panel, config, result, source_info=None):
+    from .report_delivery import publish_report_pair
+    return publish_report_pair(target_dir, lambda stage: _write_report_files(
+        stage, pcb, panel, config, result, source_info))
+
+
+def _write_report_files(target_dir, pcb, panel, config, result, source_info=None):
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
+    # Shareable copies only: profile provenance and arbitrary nested metadata can
+    # contain local paths even when bridge session fields have been omitted.
+    pcb, panel, config, result = [_safe_metadata(value) for value in (pcb, panel, config, result)]
     sources = {}
     for label, value in (source_info or {}).items():
         path = Path(str(value))
@@ -193,7 +208,8 @@ def export_report(target_dir, pcb, panel, config, result, source_info=None):
             sources[label] = {"filename": path.name}
     # CLI bridge contains its session/work paths; only geometric and version fields belong in a shareable report.
     clean_pcb = {k: pcb[k] for k in ("pcb_id", "name", "holes", "outline", "eda_version", "pcbs", "warnings", "component_count", "components", "pins", "coverage", "default_selected_hole_ids", "scope", "hole_scope", "source_sha256", "source_files") if k in pcb}
-    clean_panel = _clean_panel(panel)
+    clean_panel = _safe_metadata(_clean_panel(panel))
+    sources = _safe_metadata(sources)
     is_stl = _is_stl(clean_panel)
     scope = ("所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配" if is_stl else
              "直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配")

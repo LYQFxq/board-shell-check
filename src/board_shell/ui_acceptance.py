@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
+import copy
 import json
 import os
 from pathlib import Path
@@ -451,6 +452,8 @@ class AcceptanceDriver:
             self._notch_baseline_ready()
             return
         assertions = verify_expected(self.current[0], self.current[2], app.pcb, app.panel, app.config, app.result)
+        if hasattr(app, "viewport"):
+            assertions["view_controls_do_not_change_engineering"] = self._verify_view_controls()
         if self.current[0] == "stl-right-v-notch":
             require(app.input_mode == "custom" and app.loaded_sample_id is None,
                     "手动模型必须保持自定义输入，不能冒用正常预设身份。")
@@ -478,6 +481,37 @@ class AcceptanceDriver:
         self._event("case_result_verified_and_exported", assertions=assertions, reports=record["reports"], live_read=True)
         self._views = list(self.current[3])
         self._next_view()
+
+    def _verify_view_controls(self):
+        """Operate this App's real widgets; no OS pointer or result substitution."""
+        app = self.app
+        app.tabs.select(app.hole_tab)
+        self.root.update_idletasks()
+        before_config, before_result = copy.deepcopy(app.config), copy.deepcopy(app.result)
+        index = next(i for i, row in enumerate(app.result["rows"]) if row["name"] == "H3")
+        app._select_index(index)
+        self.root.update_idletasks()
+        width, height = app.canvas.winfo_width(), app.canvas.winfo_height()
+        previous = app.viewport.scale
+        app.canvas.event_generate("<MouseWheel>", delta=120, x=width//2, y=height//2)
+        require(app.viewport.scale > previous and not app.viewport.auto_fit, "实际滚轮没有放大视图。")
+        app.canvas.event_generate("<ButtonPress-2>", x=width//2, y=height//2)
+        app.canvas.event_generate("<B2-Motion>", x=width//2+20, y=height//2+10)
+        app.canvas.event_generate("<ButtonRelease-2>", x=width//2+20, y=height//2+10)
+        view = vars(app.viewport).copy()
+        app._select_index(index)
+        require(vars(app.viewport) == view, "切换选择重置了视图。")
+        app.locate_view_button.invoke()
+        row = app.result["rows"][index]
+        require((app.viewport.center_x, app.viewport.center_y) == (row["pcb_x"], row["pcb_y"]), "定位选中没有居中实际孔坐标。")
+        app.fit_view_button.invoke()
+        require(app.viewport.auto_fit and app.config == before_config and app.result == before_result and not app.dirty,
+                "视图操作改变了工程参数、计算结果或有效状态。")
+        require("孔位" in app.scope_var.get() and "板框" in app.scope_var.get() and "高度 / 接口" in app.scope_var.get(),
+                "检查范围摘要缺失。")
+        self._event("view_controls_verified", canvas_bounds=self._bounds(app.canvas),
+                    actual_widget_events=True, engineering_config_unchanged=True, entire_result_unchanged=True)
+        return True
 
     def _next_view(self):
         if not self._views:

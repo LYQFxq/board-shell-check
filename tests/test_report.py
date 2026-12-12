@@ -1,3 +1,4 @@
+import copy
 import json
 import sys
 import tempfile
@@ -11,6 +12,51 @@ from board_shell.report import export_report
 
 
 class ShareableReportTests(unittest.TestCase):
+    def test_custom_assembly_private_paths_are_sanitized_without_mutating_geometry(self):
+        from test_assembly import fixture
+        pcb_components, _, assembly = fixture()
+        panel = read_dxf(ROOT / "samples" / "panels" / "normal.dxf")
+        pcb = {"pcb_id": "analytical-private-provenance", "outline": [[0,0],[60,0],[60,40],[0,40],[0,0]],
+               "components": pcb_components["components"],
+               "holes": [{"id": h["layer"], "name": h["layer"], "x": h["x"], "y": h["y"],
+                          "diameter": h["diameter"]} for h in panel["holes"]]}
+        source = assembly["component_profiles"]["J1"]["source"]
+        source.update(title=r"尺寸依据 D:\客户项目\privatepaths\connector.step",
+                      notes=r"\\customer-server\privatepaths\规格书.pdf",
+                      extra={r"D:\客户项目\privatepaths\key": "sensitive-key-value",
+                             "nested": ["file:///D:/privatepaths/model.stl", "/private/privatepaths/data.json"],
+                             "relative_sample": "samples/assembly/original.json", "sha256": "a"*64})
+        pcb["components"][0]["extra"] = {r"\\server\privatepaths\key": "private-component-key"}
+        panel["holes"][0]["extra"] = {"drawing": "D:/privatepaths/plate.dxf"}
+        assembly["source_files"] = {"original.json": "b"*64, "side.dxf": "c"*64,
+                                    r"D:\客户项目\privatepaths\old.json": "d"*64}
+        config = {"area_id": panel["areas"][0]["id"], "pairs": {h["layer"]: h["id"] for h in panel["holes"]},
+                  "origin_x": 0, "origin_y": 0, "rotation_deg": 0, "tolerance_mm": .3, "assembly": assembly,
+                  "extra": {"unc": "//server/privatepaths/source.json"}}
+        result = check_geometry(pcb, panel, config)
+        original = copy.deepcopy((pcb, panel, config, result))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = export_report(tmp, pcb, panel, config, result,
+                                  {"assembly_json": "D:/privatepaths/assembly.json"})
+            content = Path(paths["json"]).read_text("utf-8")
+            document = Path(paths["html"]).read_text("utf-8")
+        for text in (content, document):
+            for private in ("privatepaths", "客户项目", "customer-server", "sensitive-key-value", "private-component-key"):
+                self.assertNotIn(private, text)
+        payload = json.loads(content)
+        self.assertEqual(check_geometry(payload["pcb"], payload["panel"], payload["config"]), payload["result"])
+        self.assertEqual((pcb, panel, config, result), original)
+        self.assertEqual(payload["pcb"]["outline"], pcb["outline"])
+        self.assertEqual(payload["config"]["assembly"]["stack"], assembly["stack"])
+        self.assertEqual(payload["config"]["assembly"]["walls"], assembly["walls"])
+        for clean, before in zip(payload["result"]["assembly"]["height_rows"], result["assembly"]["height_rows"]):
+            for key in ("z_min_mm", "z_max_mm", "clearance_mm", "max_height_mm", "status", "passed"):
+                self.assertEqual(clean[key], before[key])
+        safe_source = payload["config"]["assembly"]["component_profiles"]["J1"]["source"]
+        self.assertEqual(safe_source["extra"]["relative_sample"], "samples/assembly/original.json")
+        self.assertEqual(safe_source["extra"]["sha256"], "a"*64)
+        self.assertEqual(payload["sources"]["assembly_json"]["files"], {"original.json":"b"*64, "side.dxf":"c"*64})
+
     def test_component_report_recomputes_and_shows_incomplete_height(self):
         from test_assembly import fixture
         pcb_components, _, assembly = fixture()

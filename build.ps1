@@ -1,10 +1,10 @@
-param([string]$Python = 'python')
+param([string]$Python = 'python', [string]$DistPath = 'dist', [string]$WorkPath = 'build')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$buildDataRoot = Join-Path $PSScriptRoot 'build\local-process-data'
+$buildDataRoot = Join-Path (Join-Path $PSScriptRoot $WorkPath) 'local-process-data'
 $buildEnvironment = @{
-    TEMP = (Join-Path $PSScriptRoot 'build\tmp')
-    TMP = (Join-Path $PSScriptRoot 'build\tmp')
+    TEMP = (Join-Path $buildDataRoot 'tmp')
+    TMP = (Join-Path $buildDataRoot 'tmp')
     APPDATA = (Join-Path $buildDataRoot 'Roaming')
     LOCALAPPDATA = (Join-Path $buildDataRoot 'Local')
     PYINSTALLER_CONFIG_DIR = (Join-Path $buildDataRoot 'PyInstaller')
@@ -19,10 +19,11 @@ foreach ($buildVariable in $buildEnvironment.Keys) {
     New-Item -ItemType Directory -Force -Path $buildEnvironment[$buildVariable] | Out-Null
     [Environment]::SetEnvironmentVariable($buildVariable, $buildEnvironment[$buildVariable], 'Process')
 }
-& $Python -m PyInstaller --noconfirm 'BoardShell.spec'
+& $Python -m PyInstaller --noconfirm --distpath $DistPath --workpath $WorkPath 'BoardShell.spec'
 if ($LASTEXITCODE -ne 0) { throw 'PyInstaller build failed' }
 $sampleSource = (Resolve-Path -LiteralPath 'samples').Path
-$sampleTarget = Join-Path $PSScriptRoot 'dist\BoardShellCheck\samples'
+$runtimeTarget = Join-Path (Join-Path $PSScriptRoot $DistPath) 'BoardShellCheck'
+$sampleTarget = Join-Path $runtimeTarget 'samples'
 Get-ChildItem -LiteralPath $sampleSource -Recurse -File | Where-Object {
     $_.Name -notlike 'library-discovery*' -and $_.Name -notin @('native-build.json','assembly-tall-cap.json') -and
     $_.FullName -notmatch '[\\/]__pycache__[\\/]'
@@ -32,11 +33,11 @@ Get-ChildItem -LiteralPath $sampleSource -Recurse -File | Where-Object {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $sampleDestination) | Out-Null
     Copy-Item -LiteralPath $_.FullName -Destination $sampleDestination -Force
 }
-New-Item -ItemType Directory -Force -Path 'dist\BoardShellCheck\assets' | Out-Null
-Copy-Item -LiteralPath 'assets\workbench.ico' -Destination 'dist\BoardShellCheck\assets\workbench.ico' -Force
-Copy-Item -LiteralPath 'README.md' -Destination 'dist\BoardShellCheck\README.md' -Force
-Copy-Item -LiteralPath 'licenses' -Destination 'dist\BoardShellCheck\licenses' -Recurse -Force
-Write-Output 'Built dist/BoardShellCheck. 嘉立创 EDA 专业版须单独安装；不随包再分发。'
+New-Item -ItemType Directory -Force -Path (Join-Path $runtimeTarget 'assets') | Out-Null
+Copy-Item -LiteralPath 'assets\workbench.ico' -Destination (Join-Path $runtimeTarget 'assets\workbench.ico') -Force
+Copy-Item -LiteralPath 'README.md' -Destination (Join-Path $runtimeTarget 'README.md') -Force
+Copy-Item -LiteralPath 'licenses' -Destination (Join-Path $runtimeTarget 'licenses') -Recurse -Force
+Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"
 } finally {
     foreach ($buildVariable in $savedBuildEnvironment.Keys) {
         [Environment]::SetEnvironmentVariable($buildVariable, $savedBuildEnvironment[$buildVariable], 'Process')
