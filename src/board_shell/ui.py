@@ -750,7 +750,15 @@ class App:
 
     @staticmethod
     def _number_text(value, decimals=2):
-        return "—" if value is None else f"{float(value):.{decimals}f}"
+        """Keep the usual display width unless finer precision is meaningful."""
+        if value is None:
+            return "—"
+        number = float(value)
+        for places in range(decimals, 9):
+            text = f"{number:.{places}f}"
+            if math.isclose(float(text), number, rel_tol=1e-12):
+                return text
+        return f"{number:.8g}"
 
     @staticmethod
     def _status_text(status):
@@ -761,14 +769,21 @@ class App:
             return
         self.height_table.delete(*self.height_table.get_children())
         self.port_table.delete(*self.port_table.get_children())
+        self.assembly_view = None
+        self.assembly_canvas_title.set("实际计算的高度剖面 / 接口 U-Z 投影")
+        if self.dirty and (self.result or {}).get("assembly"):
+            self._height_rows, self._port_rows = [], []
+            self.assembly_summary.set("上次装配结果已失效，待重检。")
+            self.assembly_detail.set("请确认当前输入并重新检查，再查看高度和接口。")
+            self._draw_assembly()
+            return
         assembly = (self.result or {}).get("assembly") if self.assembly_data is not None else None
         if assembly:
             self._height_rows = assembly.get("height_rows", [])
             self._port_rows = assembly.get("port_rows", [])
             missing = sum(row.get("status") == "incomplete" for row in self._height_rows + self._port_rows) + len(assembly.get("missing", []))
             failures = sum(row.get("status") == "fail" for row in self._height_rows + self._port_rows)
-            prefix = "上次结果（待重检） · " if self.dirty else ""
-            self.assembly_summary.set(prefix + f"高度 {len(self._height_rows)} 项 / 接口 {len(self._port_rows)} 项 · 不通过 {failures} · 缺失 {missing}")
+            self.assembly_summary.set(f"高度 {len(self._height_rows)} 项 / 接口 {len(self._port_rows)} 项 · 不通过 {failures} · 缺失 {missing}")
         else:
             self._height_rows = [{"ref": component["ref"], "status": "pending", "message": "已读取原生元件；装配检查尚未执行。"}
                                  for component in (self.pcb or {}).get("components", [])]
@@ -784,7 +799,6 @@ class App:
             pose = "通过" if row.get("orientation_passed") is True else "不符" if row.get("orientation_passed") is False else "—"
             self.port_table.insert("", "end", iid=str(index), values=(row.get("id", row.get("ref", "—")),
                 self._status_text(row.get("status")), self._number_text(least), self._number_text(row.get("recess_mm")), pose), tags=(row.get("status", "pending"),))
-        self.assembly_view = None
         if assembly and assembly.get("missing"):
             labels = {"base_z_mm": "底板基准Z", "standoff_mm": "铜柱高度", "pcb_thickness_mm": "PCB厚度",
                       "lid_inner_z_mm": "上盖内表面Z", "required_top_clearance_mm": "顶面要求间隙", "required_bottom_clearance_mm": "底面要求间隙"}
@@ -794,6 +808,8 @@ class App:
         self._draw_assembly()
 
     def _height_selected(self, _event=None):
+        if self.dirty or self.busy:
+            return
         selected = self.height_table.selection()
         if not selected:
             return
@@ -807,11 +823,13 @@ class App:
             missing = "、".join(names.get(item, item) for item in row.get("missing", []))
             self.assembly_detail.set(f'{ref} · {row.get("message", "信息不全，不能判定通过。")}' + (f"\n缺少或不匹配：{missing}" if missing else ""))
         else:
-            self.assembly_detail.set(f'{ref} · 最大安装高度 {row["max_height_mm"]:.2f} mm · 剩余间隙 {row["clearance_mm"]:.2f} mm / 要求 {row["required_clearance_mm"]:.2f} mm\n'
-                f'要求余量差额 {row["shortfall_mm"]:.2f} mm · 实际包络干涉 {row["actual_collision_mm"]:.2f} mm · 依据：{source.get("title", "—")}')
+            self.assembly_detail.set(f'{ref} · 最大安装高度 {self._number_text(row["max_height_mm"])} mm · 剩余间隙 {self._number_text(row["clearance_mm"])} mm / 要求 {self._number_text(row["required_clearance_mm"])} mm\n'
+                f'要求余量差额 {self._number_text(row["shortfall_mm"])} mm · 实际包络干涉 {self._number_text(row["actual_collision_mm"])} mm · 依据：{source.get("title", "—")}')
         self._draw_assembly()
 
     def _port_selected(self, _event=None):
+        if self.dirty or self.busy:
+            return
         selected = self.port_table.selection()
         if not selected:
             return
@@ -826,7 +844,7 @@ class App:
             self.assembly_detail.set(f'{row.get("id", "接口")} · {row.get("message", "信息不全")}\n缺少：' + "、".join(labels.get(key, key) for key in row.get("missing", [])))
         else:
             cn = {"left": "左", "right": "右", "bottom": "下", "top": "上"}
-            margins = " / ".join(f"{cn[key]} {value:.2f}" for key, value in (row.get("margins_mm") or {}).items())
+            margins = " / ".join(f"{cn[key]} {self._number_text(value)}" for key, value in (row.get("margins_mm") or {}).items())
             self.assembly_detail.set(f'{row.get("id", "接口")} · 开口净余量 {margins} mm / 要求 {self._number_text(row.get("required_clearance_mm"))} mm\n'
                 f'凹入 {self._number_text(row.get("recess_mm"))} mm · 朝向 {"通过" if row.get("orientation_passed") else "不符"} · {row.get("message", "")}')
         self._draw_assembly()
@@ -838,6 +856,9 @@ class App:
         canvas.delete("all")
         width, height = max(200, canvas.winfo_width()), max(200, canvas.winfo_height())
         if not self.assembly_view:
+            if self.dirty and (self.result or {}).get("assembly"):
+                canvas.create_text(width / 2, height / 2, text="装配结果待重检", fill=MUTED)
+                return
             incomplete_stack = ((self.result or {}).get("assembly") or {}).get("missing")
             text = "堆叠尺寸缺失\n不能计算有效高度或开口结论" if incomplete_stack else "选择元件高度或接口行\n显示本次实际计算的剖面 / 投影"
             canvas.create_text(width / 2, height / 2, text=text, width=width - 40,
@@ -900,8 +921,8 @@ class App:
             color=BLUE if row.get("passed") else RED
             canvas.create_line(x,y0,x,y1,fill=color,width=10)
             label_left = x > width * .65
-            canvas.create_text(x-12 if label_left else x+10,(y0+y1)/2,text=f'{row["max_height_mm"]:.2f} mm',anchor="e" if label_left else "w",fill=color,font=("Consolas",10))
-            canvas.create_text(width/2,18,text=f'间隙 {row["clearance_mm"]:.2f} / 要求 {row["required_clearance_mm"]:.2f} mm',fill=color,font=("Microsoft YaHei UI",10))
+            canvas.create_text(x-12 if label_left else x+10,(y0+y1)/2,text=f'{self._number_text(row["max_height_mm"])} mm',anchor="e" if label_left else "w",fill=color,font=("Consolas",10))
+            canvas.create_text(width/2,18,text=f'间隙 {self._number_text(row["clearance_mm"])} / 要求 {self._number_text(row["required_clearance_mm"])} mm',fill=color,font=("Microsoft YaHei UI",10))
             canvas.create_text(10,12,text="Z / mm",anchor="nw",fill=MUTED)
             canvas.create_text(width-self._px(10),height-self._px(7),text="X / mm",anchor="se",fill=MUTED)
             for xval in (minx,maxx):
@@ -1162,6 +1183,9 @@ class App:
     def _pcb_changed(self, _event=None):
         self._mark_custom_input()
         self.pcb = None
+        with self._programmatic_inputs():
+            self.independent_holes_confirmed.set(False)
+        self.scope_check.grid_remove()
         self._clear_result()
         self._build_pairs()
         self.status_var.set("PCB 已选定。点击检查会从原生工程重新读取几何。")
@@ -1236,8 +1260,17 @@ class App:
         for ident, combo in self.pair_combos.items():
             combo.configure(state="readonly" if self.hole_selected_vars[ident].get() else "disabled")
         self._setting_changed()
-        if not self.result:
-            self._draw()
+
+    def _placement(self):
+        """Read the same placement for both previews and confirmed checks."""
+        try:
+            ox, oy = float(self.origin_x.get()), float(self.origin_y.get())
+            rotation = int(self.rotation.get())
+        except (ValueError, tk.TclError):
+            raise ValidationError("原点需要填写数字；角度请选择 0、90、180 或 270。") from None
+        if not all(math.isfinite(v) for v in (ox, oy)) or rotation not in (0, 90, 180, 270):
+            raise ValidationError("原点必须是有限数字；角度请选择 0、90、180 或 270。")
+        return {"origin_x": ox, "origin_y": oy, "rotation_deg": rotation}
 
     def _make_config(self):
         if not self.panel:
@@ -1245,12 +1278,12 @@ class App:
         area_id = self.area_options.get(self.area_var.get())
         if not area_id:
             raise ValidationError("请选择机械输入中明确允许安装的闭合轮廓。")
+        placement = self._placement()
         try:
-            ox, oy = float(self.origin_x.get()), float(self.origin_y.get())
-            tol, edge, rotation = float(self.tolerance.get()), float(self.edge_tolerance.get()), int(self.rotation.get())
+            tol, edge = float(self.tolerance.get()), float(self.edge_tolerance.get())
         except ValueError:
             raise ValidationError("原点和容差需要填写数字；角度请选择 0、90、180 或 270。")
-        if not all(math.isfinite(v) for v in (ox, oy, tol, edge)) or tol < 0 or edge < 0:
+        if not all(math.isfinite(v) for v in (tol, edge)) or tol < 0 or edge < 0:
             raise ValidationError("原点必须是有限数字，容差必须是非负有限数字。")
         selected = [ident for ident, var in self.hole_selected_vars.items() if var.get()]
         if self.pcb and not selected:
@@ -1258,8 +1291,8 @@ class App:
         pairs = {pid: self.pair_choices.get(self.pair_vars[pid].get()) for pid in selected}
         if any(v is None for v in pairs.values()):
             raise ValidationError("存在未配对的 PCB 安装孔，请在左侧逐孔选择对应的底板孔。")
-        config = {"area_id": area_id, "pairs": pairs, "origin_x": ox, "origin_y": oy,
-                "rotation_deg": rotation, "tolerance_mm": tol, "edge_tolerance_mm": edge,
+        config = {"area_id": area_id, "pairs": pairs, **placement,
+                "tolerance_mm": tol, "edge_tolerance_mm": edge,
                 "selected_hole_ids": selected,
                 "independent_holes_confirmed": self.independent_holes_confirmed.get()}
         if self.assembly_data is not None:
@@ -1489,13 +1522,13 @@ class App:
             options=self.stl_options
             self.evidence_var.set(self.evidence_var.get()+f' · STL {options["units"]} / {options["axis"].upper()}={options["level_mm"]:g} mm / 近似门限 {options["max_chord_error_mm"]:g} mm')
         edges, cn = result.get("board_overrun", {}), {"left": "左", "right": "右", "top": "上", "bottom": "下"}
-        self.edge_var.set("板框越界：" + "    ".join(f'{cn[k]} {float(edges.get(k, 0)):.2f} mm' for k in ("left", "right", "bottom", "top")))
+        self.edge_var.set("板框越界：" + "    ".join(f'{cn[k]} {self._number_text(edges.get(k, 0))} mm' for k in ("left", "right", "bottom", "top")))
         if result.get("outline_passed") is False and not any(float(value)>config.get("edge_tolerance_mm",.01) for value in edges.values()):
             self.edge_var.set("板框超出允许轮廓；外包范围内仍可能跨越凹口或缺口。")
         self.table.delete(*self.table.get_children())
         for idx, row in enumerate(result["rows"]):
             self.table.insert("", "end", iid=str(idx), values=(row["name"], self._panel_hole_name(row["panel_id"]),
-                f'{row["dx"]:+.4f}', f'{row["dy"]:+.4f}', f'{row["distance"]:.4f}', f'{config["tolerance_mm"]:.2f}',
+                f'{row["dx"]:+.4f}', f'{row["dy"]:+.4f}', f'{row["distance"]:.4f}', self._number_text(config["tolerance_mm"]),
                 {"pass":"通过","fail":"超差","incomplete":"无法判定"}.get(row_status(row),"无法判定")),
                 tags=() if row_status(row)=="pass" else (row_status(row),))
         self.selected_hole = None
@@ -1522,7 +1555,7 @@ class App:
         self.selected_outline_violation = None
         self.outline_violation_table.selection_remove(*self.outline_violation_table.selection())
         self.detail_var.set(f'{row["name"]}  ·  PCB ({row["pcb_x"]:.4f}, {row["pcb_y"]:.4f})  /  底板 ({row["panel_x"]:.4f}, {row["panel_y"]:.4f}) mm\n'
-            f'ΔX {row["dx"]:+.4f}   ΔY {row["dy"]:+.4f}   中心距 {row["distance"]:.4f} mm   /   容差 {self.config["tolerance_mm"]:.2f} mm')
+            f'ΔX {row["dx"]:+.4f}   ΔY {row["dy"]:+.4f}   中心距 {row["distance"]:.4f} mm   /   容差 {self._number_text(self.config["tolerance_mm"])} mm')
         if self.panel_source_mode == "stl":
             self.detail_var.set(self.detail_var.get().replace("底板 (","截面U/V (").replace("ΔX ","ΔU ").replace("ΔY ","ΔV "))
         if "distance_interval_mm" in row:
@@ -1597,9 +1630,8 @@ class App:
             self.export_button.state(["disabled"])
             self.status_var.set("当前叠图与结果属于上次参数；请重新读取并检查以更新。")
             if hasattr(self, "assembly_summary"):
-                self.assembly_summary.set("上次装配结果（待重检）；当前参数变化后尚未形成新结论。")
-                self._draw_assembly()
-            self._draw()
+                self._populate_assembly()
+        self._draw()
 
     def _clear_result(self):
         self.result = self.config = self.selected_hole = None
@@ -1629,7 +1661,7 @@ class App:
         self._clear_outline_violations("本次检查未完成，尚无可用的越界定位。")
         self.detail_var.set("本次操作未完成；修正输入后重新检查，旧定位不可用。")
         self._draw()
-        self._draw_assembly()
+        self._populate_assembly()
 
     def _invalidate_report_link(self):
         self._last_report_paths = None
@@ -1649,10 +1681,11 @@ class App:
             outline = self.result.get("outline", [])
         elif self.pcb:
             try:
-                cfg = self._make_config()
-                outline = [transform_point(p, cfg) for p in self.pcb.get("outline", [])]
-            except Exception:
-                outline = self.pcb.get("outline", [])
+                cfg = self._placement()
+            except ValidationError:
+                c.create_text(width / 2, height / 2, text="请填写有效的装配原点和角度后预览", fill=MUTED)
+                return
+            outline = [transform_point(p, cfg) for p in self.pcb.get("outline", [])]
         points = list((area or {}).get("points", [])) + list(outline)
         points.extend((h["x"], h["y"]) for h in (self.panel or {}).get("holes", []))
         if not points:
@@ -1727,7 +1760,7 @@ class App:
                     c.create_oval(x-r-self._px(5), y-r-self._px(5), x+r+self._px(5), y+r+self._px(5), outline=INK, width=1.5, dash=(4, 3), tags="selection-ring")
             bad = [k for k, value in self.result.get("board_overrun", {}).items() if value > (self.config or {}).get("edge_tolerance_mm", .01)]
             if bad:
-                label = "板框越界：" + " / ".join({"left": "左", "right": "右", "bottom": "下", "top": "上"}[k] + f' {self.result["board_overrun"][k]:.2f} mm' for k in bad)
+                label = "板框越界：" + " / ".join({"left": "左", "right": "右", "bottom": "下", "top": "上"}[k] + f' {self._number_text(self.result["board_overrun"][k])} mm' for k in bad)
                 c.create_text(width / 2, 18, text=label, fill=RED, font=("Microsoft YaHei UI", 11, "bold"), anchor="n")
             elif self.result.get("outline_passed") is False:
                 c.create_text(width/2,18,text="板框超出实际允许轮廓",fill=RED,font=("Microsoft YaHei UI",11,"bold"),anchor="n")
@@ -1750,10 +1783,7 @@ class App:
                     c.tag_bind(tag,"<Leave>",lambda _event:c.configure(cursor=""))
         elif self.pcb:
             for hole in self.pcb.get("holes", []):
-                try:
-                    x, y = xy(*transform_point((hole["x"], hole["y"]), self._make_config()))
-                except Exception:
-                    x, y = xy(hole["x"], hole["y"])
+                x, y = xy(*transform_point((hole["x"], hole["y"]), cfg))
                 r = max(3, hole["diameter"] * scale / 2)
                 selected = self.hole_selected_vars.get(hole["id"])
                 color = BLUE if selected and selected.get() else "#919da6"

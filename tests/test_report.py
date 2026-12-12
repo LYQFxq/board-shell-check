@@ -20,6 +20,8 @@ class ShareableReportTests(unittest.TestCase):
                 "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf",
                 "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf&lang=en",
                 "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf?download=1&source=https%3A%2F%2Fwww.jst-mfg.com"]
+        urls.extend(["https://example.org/home/abc.pdf", "https://host/users/a.pdf",
+                     "公开规格书见 https://example.org/home/abc.pdf 原始尺寸表"])
         for profile, url in zip(assembly["component_profiles"].values(), urls):
             profile["source"] = {**profile["source"], "url": url}
         assembly["ports"][0]["source"] = {**assembly["ports"][0]["source"], "url": urls[2],
@@ -58,6 +60,12 @@ class ShareableReportTests(unittest.TestCase):
                       notes=r"\\customer-server\privatepaths\规格书.pdf",
                       extra={r"D:\客户项目\privatepaths\key": "sensitive-key-value",
                              "nested": ["file:///D:/privatepaths/model.stl", "/private/privatepaths/data.json"],
+                             "draft": r"spec-D:\privatepaths\private.xlsx",
+                             "local_notes": "来源 /home/privatepaths/drawing.pdf",
+                             "server_ref": r"本机 \\customer-server\privatepaths\c.pdf",
+                             r"spec-D:\privatepaths\key": "sensitive-key-value",
+                             "来源 /tmp/privatepaths/key": "sensitive-key-value",
+                             "//customer-server/privatepaths/key": "sensitive-key-value",
                              "relative_sample": "samples/assembly/original.json", "sha256": "a"*64})
         pcb["components"][0]["extra"] = {r"\\server\privatepaths\key": "private-component-key"}
         panel["holes"][0]["extra"] = {"drawing": "D:/privatepaths/plate.dxf"}
