@@ -1,0 +1,3622 @@
+{
+  "schema": "board-shell-check/report-2",
+  "software": "钣金协同工作台 · 板壳校核 0.3.1",
+  "created_local": "2026-12-11T19:03:27+08:00",
+  "scope": "所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配",
+  "sources": {
+    "eda_project": {
+      "filename": "ControlInterface5V.eprj3",
+      "snapshot_sha256": "1e44395708d1ff986b9e7f8bb0667499bcc8aaedd7b9a151792e30b3e52c4192",
+      "files": {
+        "ControlInterface5V.eprj3": "b13b5ba5c0dab12f04be781ea066c6a072e1fb31d3a2276f7c85c3f4b5ca4694",
+        "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+        "pcb/PCB1.epcb2": "14b885f5f7a8c888be00a9703cfecbf7c215fd77557479bd5a6381d54fef8d53",
+        "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+        "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+      }
+    },
+    "mechanical_stl": {
+      "filename": "normal-binary.stl",
+      "sha256": "bd0d0253e171533811db17439a6caa473830b83eb012ab462e0848b8573c9d79"
+    },
+    "assembly_json": {
+      "filename": "assembly-normal.json",
+      "files": {
+        "assembly-normal.json": "976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546",
+        "side-front.dxf": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+      }
+    }
+  },
+  "pcb": {
+    "pcb_id": "8e37378d72ac93fc",
+    "holes": [
+      {
+        "id": "c5d77f9e35d4fc6e",
+        "name": "H1",
+        "x": 5.00126,
+        "y": 5.00126,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 5.00126,
+        "pad_center_y": 5.00126,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H1",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "c5d77f9e35d4fc6e",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "f55ad097255e340f",
+        "name": "H2",
+        "x": 75.00112,
+        "y": 5.00126,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 75.00112,
+        "pad_center_y": 5.00126,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H2",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "f55ad097255e340f",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "f4cd5cd55f50ca01",
+        "name": "H3",
+        "x": 75.00112,
+        "y": 55.00116,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 75.00112,
+        "pad_center_y": 55.00116,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H3",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "f4cd5cd55f50ca01",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "f04a0afc3bb07a68",
+        "name": "H4",
+        "x": 5.00126,
+        "y": 55.00116,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 5.00126,
+        "pad_center_y": 55.00116,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H4",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "f04a0afc3bb07a68",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "fp-pad:a22d6224bd977ac3:e13",
+        "name": "C4.2",
+        "x": 60.99784599999999,
+        "y": 39.999919999999996,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 60.9981,
+        "pad_center_y": 39.999919999999996,
+        "hole_offset_local_mm": [
+          -0.000254,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "a22d6224bd977ac3",
+        "component_ref": "C4",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "34f9384d374aebff",
+        "local_id": "e13",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:a22d6224bd977ac3:e14",
+        "name": "C4.1",
+        "x": 55.99912599999999,
+        "y": 39.999919999999996,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 55.999379999999995,
+        "pad_center_y": 39.999919999999996,
+        "hole_offset_local_mm": [
+          -0.000254,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "a22d6224bd977ac3",
+        "component_ref": "C4",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "VCC_5V",
+        "footprint_id": "34f9384d374aebff",
+        "local_id": "e14",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:d71ae66a22764b8b:e12",
+        "name": "D1.1",
+        "x": 49.9999,
+        "y": 18.000980000000002,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 49.9999,
+        "pad_center_y": 18.000980000000002,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "d71ae66a22764b8b",
+        "component_ref": "D1",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "LED_OUT",
+        "footprint_id": "e12204d80e506dfe",
+        "local_id": "e12",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:d71ae66a22764b8b:e13",
+        "name": "D1.2",
+        "x": 52.539899999999996,
+        "y": 18.000980000000002,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 52.539899999999996,
+        "pad_center_y": 18.000980000000002,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "d71ae66a22764b8b",
+        "component_ref": "D1",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "e12204d80e506dfe",
+        "local_id": "e13",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:bb9b2fb7ebc1cc1c:e12",
+        "name": "D2.1",
+        "x": 31.0007,
+        "y": 18.000980000000002,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 31.0007,
+        "pad_center_y": 18.000980000000002,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "bb9b2fb7ebc1cc1c",
+        "component_ref": "D2",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "LED_PWR",
+        "footprint_id": "e12204d80e506dfe",
+        "local_id": "e12",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:bb9b2fb7ebc1cc1c:e13",
+        "name": "D2.2",
+        "x": 33.5407,
+        "y": 18.000980000000002,
+        "diameter": 0.9999979999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 33.5407,
+        "pad_center_y": 18.000980000000002,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "bb9b2fb7ebc1cc1c",
+        "component_ref": "D2",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "e12204d80e506dfe",
+        "local_id": "e13",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:d3dafbf5f0926b4b:e22",
+        "name": "J1.1",
+        "x": 17.5006,
+        "y": 11.998959999999999,
+        "diameter": 1.3000228,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 17.5006,
+        "pad_center_y": 11.998959999999999,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "d3dafbf5f0926b4b",
+        "component_ref": "J1",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "VCC_5V",
+        "footprint_id": "614edbd515394866",
+        "local_id": "e22",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:d3dafbf5f0926b4b:e23",
+        "name": "J1.2",
+        "x": 22.5806,
+        "y": 11.998959999999999,
+        "diameter": 1.3000228,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 22.5806,
+        "pad_center_y": 11.998959999999999,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "d3dafbf5f0926b4b",
+        "component_ref": "J1",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "614edbd515394866",
+        "local_id": "e23",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:7fe887f471dc5e59:e20",
+        "name": "J2.3",
+        "x": 68.9991,
+        "y": 11.998959999999999,
+        "diameter": 1.1999975999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 68.9991,
+        "pad_center_y": 11.998959999999999,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 180,
+        "component_id": "7fe887f471dc5e59",
+        "component_ref": "J2",
+        "pad_number": "3",
+        "metallized": true,
+        "net": "OSC_OUT",
+        "footprint_id": "abc40bb39825f6e6",
+        "local_id": "e20",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:7fe887f471dc5e59:e21",
+        "name": "J2.2",
+        "x": 66.49973999999999,
+        "y": 11.998959999999999,
+        "diameter": 1.1999975999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 66.49973999999999,
+        "pad_center_y": 11.998959999999999,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 180,
+        "component_id": "7fe887f471dc5e59",
+        "component_ref": "J2",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "abc40bb39825f6e6",
+        "local_id": "e21",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:7fe887f471dc5e59:e22",
+        "name": "J2.1",
+        "x": 64.00037999999999,
+        "y": 11.998959999999999,
+        "diameter": 1.1999975999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 64.00037999999999,
+        "pad_center_y": 11.998959999999999,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 180,
+        "component_id": "7fe887f471dc5e59",
+        "component_ref": "J2",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "VCC_5V",
+        "footprint_id": "abc40bb39825f6e6",
+        "local_id": "e22",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-fill:7fe887f471dc5e59:e19:0",
+        "name": "J2.孔e19",
+        "x": 62.399418,
+        "y": 10.000002859999999,
+        "diameter": 1.1000231999999999,
+        "origin": "footprint",
+        "source_kind": "fill",
+        "component_id": "7fe887f471dc5e59",
+        "component_ref": "J2",
+        "pad_number": "",
+        "metallized": false,
+        "net": "",
+        "footprint_id": "abc40bb39825f6e6",
+        "local_id": "e19",
+        "source_method": "current-document-footprint-source",
+        "subpath_index": 0,
+        "source_line_width_mm": 0.00508,
+        "diameter_rule": "MULTI SOLID Slot Region circle: 2 * path radius; drawing stroke is not added"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e8",
+        "name": "U1.1",
+        "x": 34.00044,
+        "y": 25.001219999999996,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 34.00044,
+        "pad_center_y": 25.001219999999996,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 0,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "1",
+        "metallized": true,
+        "net": "GND",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e8",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e9",
+        "name": "U1.2",
+        "x": 36.54044,
+        "y": 25.001219999999996,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 36.54044,
+        "pad_center_y": 25.001219999999996,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "2",
+        "metallized": true,
+        "net": "TIMING",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e9",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e10",
+        "name": "U1.3",
+        "x": 39.080439999999996,
+        "y": 25.001219999999996,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 39.080439999999996,
+        "pad_center_y": 25.001219999999996,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "3",
+        "metallized": true,
+        "net": "OSC_OUT",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e10",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e11",
+        "name": "U1.4",
+        "x": 41.620439999999995,
+        "y": 25.001219999999996,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 41.620439999999995,
+        "pad_center_y": 25.001219999999996,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "4",
+        "metallized": true,
+        "net": "VCC_5V",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e11",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e12",
+        "name": "U1.8",
+        "x": 34.00044,
+        "y": 32.62122,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 34.00044,
+        "pad_center_y": 32.62122,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "8",
+        "metallized": true,
+        "net": "VCC_5V",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e12",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e13",
+        "name": "U1.7",
+        "x": 36.54044,
+        "y": 32.62122,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 36.54044,
+        "pad_center_y": 32.62122,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "7",
+        "metallized": true,
+        "net": "DISCH",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e13",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e14",
+        "name": "U1.6",
+        "x": 39.080439999999996,
+        "y": 32.62122,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 39.080439999999996,
+        "pad_center_y": 32.62122,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "6",
+        "metallized": true,
+        "net": "TIMING",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e14",
+        "source_method": "component-pins+local-footprint-source"
+      },
+      {
+        "id": "fp-pad:5afb9d8af326e216:e15",
+        "name": "U1.5",
+        "x": 41.620439999999995,
+        "y": 32.62122,
+        "diameter": 0.9000235999999999,
+        "origin": "footprint",
+        "source_kind": "pad",
+        "pad_center_x": 41.620439999999995,
+        "pad_center_y": 32.62122,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": 90,
+        "component_id": "5afb9d8af326e216",
+        "component_ref": "U1",
+        "pad_number": "5",
+        "metallized": true,
+        "net": "CONT",
+        "footprint_id": "39bb2a205086dfb4",
+        "local_id": "e15",
+        "source_method": "component-pins+local-footprint-source"
+      }
+    ],
+    "outline": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        59.99999937999999
+      ],
+      [
+        80.00000002,
+        59.99999937999999
+      ],
+      [
+        80.00000002,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "eda_version": "4.1.126.e878aa07",
+    "pcbs": [
+      {
+        "id": "8e37378d72ac93fc",
+        "name": "PCB1"
+      }
+    ],
+    "warnings": [
+      "已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。"
+    ],
+    "component_count": 13,
+    "components": [
+      {
+        "id": "424ee7ba649ae82e",
+        "ref": "C1",
+        "x": 28.701039879999996,
+        "y": 44.999998899999994,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "c882c8ea45f20085",
+        "footprint_name": "C0603",
+        "pins": [
+          {
+            "id": "424ee7ba649ae82ee14",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 29.400499999999997,
+            "y": 45.00118,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e14"
+          },
+          {
+            "id": "424ee7ba649ae82ee15",
+            "pad_number": "1",
+            "net": "TIMING",
+            "x": 28.000960000000003,
+            "y": 45.00118,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e15"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "90f189a3b0b78532",
+        "ref": "C2",
+        "x": 43.70104036,
+        "y": 35.00000112,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "c882c8ea45f20085",
+        "footprint_name": "C0603",
+        "pins": [
+          {
+            "id": "90f189a3b0b78532e14",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 44.40174,
+            "y": 35.0012,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e14"
+          },
+          {
+            "id": "90f189a3b0b78532e15",
+            "pad_number": "1",
+            "net": "CONT",
+            "x": 43.002199999999995,
+            "y": 35.0012,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e15"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "065a17e6e10a42aa",
+        "ref": "C3",
+        "x": 40.70103874,
+        "y": 22.999999719999998,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "c882c8ea45f20085",
+        "footprint_name": "C0603",
+        "pins": [
+          {
+            "id": "065a17e6e10a42aae14",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 41.402,
+            "y": 22.9997,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e14"
+          },
+          {
+            "id": "065a17e6e10a42aae15",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 39.999919999999996,
+            "y": 22.9997,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e15"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "a22d6224bd977ac3",
+        "ref": "C4",
+        "x": 58.499359760000004,
+        "y": 39.99999874,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "34f9384d374aebff",
+        "footprint_name": "CAP-TH_BD10.0-P5.00-D0.6-FD",
+        "pins": [
+          {
+            "id": "a22d6224bd977ac3e13",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 60.9981,
+            "y": 39.999919999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 60.99784599999999,
+            "hole_center_y": 39.999919999999996,
+            "local_id": "e13"
+          },
+          {
+            "id": "a22d6224bd977ac3e14",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 55.999379999999995,
+            "y": 39.999919999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 55.99912599999999,
+            "hole_center_y": 39.999919999999996,
+            "local_id": "e14"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "d71ae66a22764b8b",
+        "ref": "D1",
+        "x": 51.26999906,
+        "y": 17.99999956,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "e12204d80e506dfe",
+        "footprint_name": "LED-TH_BD5.0-P2.54-FD",
+        "pins": [
+          {
+            "id": "d71ae66a22764b8be12",
+            "pad_number": "1",
+            "net": "LED_OUT",
+            "x": 49.9999,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 49.9999,
+            "hole_center_y": 18.000980000000002,
+            "local_id": "e12"
+          },
+          {
+            "id": "d71ae66a22764b8be13",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 52.539899999999996,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 52.539899999999996,
+            "hole_center_y": 18.000980000000002,
+            "local_id": "e13"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "bb9b2fb7ebc1cc1c",
+        "ref": "D2",
+        "x": 32.26999896,
+        "y": 17.99999956,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "e12204d80e506dfe",
+        "footprint_name": "LED-TH_BD5.0-P2.54-FD",
+        "pins": [
+          {
+            "id": "bb9b2fb7ebc1cc1ce12",
+            "pad_number": "1",
+            "net": "LED_PWR",
+            "x": 31.0007,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 31.0007,
+            "hole_center_y": 18.000980000000002,
+            "local_id": "e12"
+          },
+          {
+            "id": "bb9b2fb7ebc1cc1ce13",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 33.5407,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9999979999999999,
+            "hole_center_x": 33.5407,
+            "hole_center_y": 18.000980000000002,
+            "local_id": "e13"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "d3dafbf5f0926b4b",
+        "ref": "J1",
+        "x": 20.04000056,
+        "y": 11.99999886,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "614edbd515394866",
+        "footprint_name": "CONN-TH_2P-P5.08_1715721",
+        "pins": [
+          {
+            "id": "d3dafbf5f0926b4be22",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 17.5006,
+            "y": 11.998959999999999,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 1.3000228,
+            "hole_center_x": 17.5006,
+            "hole_center_y": 11.998959999999999,
+            "local_id": "e22"
+          },
+          {
+            "id": "d3dafbf5f0926b4be23",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 22.5806,
+            "y": 11.998959999999999,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 1.3000228,
+            "hole_center_x": 22.5806,
+            "hole_center_y": 11.998959999999999,
+            "local_id": "e23"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "7fe887f471dc5e59",
+        "ref": "J2",
+        "x": 66.499359,
+        "y": 11.99999886,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "abc40bb39825f6e6",
+        "footprint_name": "CONN-TH_3P-P2.50_B3B-XH-AM-LF-SN",
+        "pins": [
+          {
+            "id": "7fe887f471dc5e59e20",
+            "pad_number": "3",
+            "net": "OSC_OUT",
+            "x": 68.9991,
+            "y": 11.998959999999999,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 1.1999975999999999,
+            "hole_center_x": 68.9991,
+            "hole_center_y": 11.998959999999999,
+            "local_id": "e20"
+          },
+          {
+            "id": "7fe887f471dc5e59e21",
+            "pad_number": "2",
+            "net": "GND",
+            "x": 66.49973999999999,
+            "y": 11.998959999999999,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 1.1999975999999999,
+            "hole_center_x": 66.49973999999999,
+            "hole_center_y": 11.998959999999999,
+            "local_id": "e21"
+          },
+          {
+            "id": "7fe887f471dc5e59e22",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 64.00037999999999,
+            "y": 11.998959999999999,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 1.1999975999999999,
+            "hole_center_x": 64.00037999999999,
+            "hole_center_y": 11.998959999999999,
+            "local_id": "e22"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 3,
+          "fill_hole_count": 1
+        }
+      },
+      {
+        "id": "64ebf0c0b659ede6",
+        "ref": "R1",
+        "x": 25.7543808,
+        "y": 38.0000002,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "4fea13b89d6a9b53",
+        "footprint_name": "R0603",
+        "pins": [
+          {
+            "id": "64ebf0c0b659ede6e7",
+            "pad_number": "2",
+            "net": "DISCH",
+            "x": 26.507439999999995,
+            "y": 38.00093999999999,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e7"
+          },
+          {
+            "id": "64ebf0c0b659ede6e8",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 25.001219999999996,
+            "y": 38.00093999999999,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e8"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "ffc1df940875f965",
+        "ref": "R2",
+        "x": 25.7543808,
+        "y": 31.999999499999998,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "4fea13b89d6a9b53",
+        "footprint_name": "R0603",
+        "pins": [
+          {
+            "id": "ffc1df940875f965e7",
+            "pad_number": "2",
+            "net": "TIMING",
+            "x": 26.507439999999995,
+            "y": 31.99892,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e7"
+          },
+          {
+            "id": "ffc1df940875f965e8",
+            "pad_number": "1",
+            "net": "DISCH",
+            "x": 25.001219999999996,
+            "y": 31.99892,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e8"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "cb81fe43f86838f2",
+        "ref": "R3",
+        "x": 44.7543809,
+        "y": 17.99999956,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "4fea13b89d6a9b53",
+        "footprint_name": "R0603",
+        "pins": [
+          {
+            "id": "cb81fe43f86838f2e7",
+            "pad_number": "2",
+            "net": "LED_OUT",
+            "x": 45.50664,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e7"
+          },
+          {
+            "id": "cb81fe43f86838f2e8",
+            "pad_number": "1",
+            "net": "OSC_OUT",
+            "x": 44.00042,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e8"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "6ac7f89ab87db4c9",
+        "ref": "R4",
+        "x": 25.7543808,
+        "y": 17.99999956,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "4fea13b89d6a9b53",
+        "footprint_name": "R0603",
+        "pins": [
+          {
+            "id": "6ac7f89ab87db4c9e7",
+            "pad_number": "2",
+            "net": "LED_PWR",
+            "x": 26.507439999999995,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e7"
+          },
+          {
+            "id": "6ac7f89ab87db4c9e8",
+            "pad_number": "1",
+            "net": "VCC_5V",
+            "x": 25.001219999999996,
+            "y": 18.000980000000002,
+            "metallized": true,
+            "hole_type": null,
+            "diameter": null,
+            "hole_center_x": null,
+            "hole_center_y": null,
+            "local_id": "e8"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 2,
+          "fill_hole_count": 0
+        }
+      },
+      {
+        "id": "5afb9d8af326e216",
+        "ref": "U1",
+        "x": 37.81000057999999,
+        "y": 28.810000799999997,
+        "rotation": 0.0,
+        "layer": 1,
+        "footprint_id": "39bb2a205086dfb4",
+        "footprint_name": "DIP-8_L9.8-W6.6-P2.54-LS7.6-BL",
+        "pins": [
+          {
+            "id": "5afb9d8af326e216e8",
+            "pad_number": "1",
+            "net": "GND",
+            "x": 34.00044,
+            "y": 25.001219999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 34.00044,
+            "hole_center_y": 25.001219999999996,
+            "local_id": "e8"
+          },
+          {
+            "id": "5afb9d8af326e216e9",
+            "pad_number": "2",
+            "net": "TIMING",
+            "x": 36.54044,
+            "y": 25.001219999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 36.54044,
+            "hole_center_y": 25.001219999999996,
+            "local_id": "e9"
+          },
+          {
+            "id": "5afb9d8af326e216e10",
+            "pad_number": "3",
+            "net": "OSC_OUT",
+            "x": 39.080439999999996,
+            "y": 25.001219999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 39.080439999999996,
+            "hole_center_y": 25.001219999999996,
+            "local_id": "e10"
+          },
+          {
+            "id": "5afb9d8af326e216e11",
+            "pad_number": "4",
+            "net": "VCC_5V",
+            "x": 41.620439999999995,
+            "y": 25.001219999999996,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 41.620439999999995,
+            "hole_center_y": 25.001219999999996,
+            "local_id": "e11"
+          },
+          {
+            "id": "5afb9d8af326e216e12",
+            "pad_number": "8",
+            "net": "VCC_5V",
+            "x": 34.00044,
+            "y": 32.62122,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 34.00044,
+            "hole_center_y": 32.62122,
+            "local_id": "e12"
+          },
+          {
+            "id": "5afb9d8af326e216e13",
+            "pad_number": "7",
+            "net": "DISCH",
+            "x": 36.54044,
+            "y": 32.62122,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 36.54044,
+            "hole_center_y": 32.62122,
+            "local_id": "e13"
+          },
+          {
+            "id": "5afb9d8af326e216e14",
+            "pad_number": "6",
+            "net": "TIMING",
+            "x": 39.080439999999996,
+            "y": 32.62122,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 39.080439999999996,
+            "hole_center_y": 32.62122,
+            "local_id": "e14"
+          },
+          {
+            "id": "5afb9d8af326e216e15",
+            "pad_number": "5",
+            "net": "CONT",
+            "x": 41.620439999999995,
+            "y": 32.62122,
+            "metallized": true,
+            "hole_type": "ROUND",
+            "diameter": 0.9000235999999999,
+            "hole_center_x": 41.620439999999995,
+            "hole_center_y": 32.62122,
+            "local_id": "e15"
+          }
+        ],
+        "coverage": {
+          "status": "complete",
+          "pad_count": 8,
+          "fill_hole_count": 0
+        }
+      }
+    ],
+    "coverage": {
+      "status": "complete",
+      "scope": "all-round-pad-holes-and-local-footprint-circle-fills",
+      "component_total": 13,
+      "component_scanned": 13,
+      "pcb_pad_api_count": 37,
+      "standalone_pad_count": 4,
+      "component_pad_count": 33,
+      "pad_without_hole_count": 14,
+      "footprint_circle_fill_count": 1,
+      "round_hole_candidate_count": 24,
+      "footprint_source_count": 7,
+      "missing": [],
+      "exclusions": [
+        "独立 MULTI 层 FILL、非圆孔、底面封装镜像不支持并明确拒绝。",
+        "过孔(VIA)不作为安装孔候选；未执行电气连通校验。"
+      ]
+    },
+    "default_selected_hole_ids": [
+      "c5d77f9e35d4fc6e",
+      "f55ad097255e340f",
+      "f4cd5cd55f50ca01",
+      "f04a0afc3bb07a68"
+    ],
+    "hole_scope": "explicit-round-hole-candidates",
+    "source_sha256": "1e44395708d1ff986b9e7f8bb0667499bcc8aaedd7b9a151792e30b3e52c4192",
+    "source_files": {
+      "ControlInterface5V.eprj3": "b13b5ba5c0dab12f04be781ea066c6a072e1fb31d3a2276f7c85c3f4b5ca4694",
+      "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+      "pcb/PCB1.epcb2": "14b885f5f7a8c888be00a9703cfecbf7c215fd77557479bd5a6381d54fef8d53",
+      "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+      "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+    }
+  },
+  "panel": {
+    "areas": [
+      {
+        "id": "STL:AREA:1",
+        "layer": "STL_AREA_1",
+        "points": [
+          [
+            18.0,
+            18.0
+          ],
+          [
+            102.0,
+            18.0
+          ],
+          [
+            102.0,
+            82.0
+          ],
+          [
+            18.0,
+            82.0
+          ]
+        ]
+      }
+    ],
+    "holes": [
+      {
+        "x": 25.0,
+        "y": 25.0,
+        "diameter": 3.1999993503384982,
+        "approximation_mm": 0.001928199290772621,
+        "quality": "fine",
+        "fit_residual_mm": 7.063004774376935e-07,
+        "max_chord_error_mm": 0.0019272929902951835,
+        "max_angular_gap_deg": 5.625034023212096,
+        "vertex_count": 64,
+        "numerical_margin_mm": 2e-07,
+        "points": [
+          [
+            25.0,
+            23.399999618530273
+          ],
+          [
+            24.843172073364258,
+            23.407705307006836
+          ],
+          [
+            24.687854766845703,
+            23.430744171142578
+          ],
+          [
+            24.535545349121094,
+            23.468894958496094
+          ],
+          [
+            24.387706756591797,
+            23.521793365478516
+          ],
+          [
+            24.245765686035156,
+            23.588926315307617
+          ],
+          [
+            24.111087799072266,
+            23.669649124145508
+          ],
+          [
+            23.984970092773438,
+            23.76318359375
+          ],
+          [
+            23.868629455566406,
+            23.868629455566406
+          ],
+          [
+            23.76318359375,
+            23.984970092773438
+          ],
+          [
+            23.669649124145508,
+            24.111087799072266
+          ],
+          [
+            23.588926315307617,
+            24.245765686035156
+          ],
+          [
+            23.521793365478516,
+            24.387706756591797
+          ],
+          [
+            23.468894958496094,
+            24.535545349121094
+          ],
+          [
+            23.430744171142578,
+            24.687854766845703
+          ],
+          [
+            23.407705307006836,
+            24.843172073364258
+          ],
+          [
+            23.399999618530273,
+            25.0
+          ],
+          [
+            23.407705307006836,
+            25.156827926635742
+          ],
+          [
+            23.430744171142578,
+            25.312145233154297
+          ],
+          [
+            23.468894958496094,
+            25.464454650878906
+          ],
+          [
+            23.521793365478516,
+            25.612293243408203
+          ],
+          [
+            23.588926315307617,
+            25.754234313964844
+          ],
+          [
+            23.669649124145508,
+            25.888912200927734
+          ],
+          [
+            23.76318359375,
+            26.015029907226562
+          ],
+          [
+            23.868629455566406,
+            26.131370544433594
+          ],
+          [
+            23.984970092773438,
+            26.23681640625
+          ],
+          [
+            24.111087799072266,
+            26.330350875854492
+          ],
+          [
+            24.245765686035156,
+            26.411073684692383
+          ],
+          [
+            24.387706756591797,
+            26.478206634521484
+          ],
+          [
+            24.535545349121094,
+            26.531105041503906
+          ],
+          [
+            24.687854766845703,
+            26.569255828857422
+          ],
+          [
+            24.843172073364258,
+            26.592294692993164
+          ],
+          [
+            25.0,
+            26.600000381469727
+          ],
+          [
+            25.156827926635742,
+            26.592294692993164
+          ],
+          [
+            25.312145233154297,
+            26.569255828857422
+          ],
+          [
+            25.464454650878906,
+            26.531105041503906
+          ],
+          [
+            25.612293243408203,
+            26.478206634521484
+          ],
+          [
+            25.754234313964844,
+            26.411073684692383
+          ],
+          [
+            25.888912200927734,
+            26.330350875854492
+          ],
+          [
+            26.015029907226562,
+            26.23681640625
+          ],
+          [
+            26.131370544433594,
+            26.131370544433594
+          ],
+          [
+            26.23681640625,
+            26.015029907226562
+          ],
+          [
+            26.330350875854492,
+            25.888912200927734
+          ],
+          [
+            26.411073684692383,
+            25.754234313964844
+          ],
+          [
+            26.478206634521484,
+            25.612293243408203
+          ],
+          [
+            26.531105041503906,
+            25.464454650878906
+          ],
+          [
+            26.569255828857422,
+            25.312145233154297
+          ],
+          [
+            26.592294692993164,
+            25.156827926635742
+          ],
+          [
+            26.600000381469727,
+            25.0
+          ],
+          [
+            26.592294692993164,
+            24.843172073364258
+          ],
+          [
+            26.569255828857422,
+            24.687854766845703
+          ],
+          [
+            26.531105041503906,
+            24.535545349121094
+          ],
+          [
+            26.478206634521484,
+            24.387706756591797
+          ],
+          [
+            26.411073684692383,
+            24.245765686035156
+          ],
+          [
+            26.330350875854492,
+            24.111087799072266
+          ],
+          [
+            26.23681640625,
+            23.984970092773438
+          ],
+          [
+            26.131370544433594,
+            23.868629455566406
+          ],
+          [
+            26.015029907226562,
+            23.76318359375
+          ],
+          [
+            25.888912200927734,
+            23.669649124145508
+          ],
+          [
+            25.754234313964844,
+            23.588926315307617
+          ],
+          [
+            25.612293243408203,
+            23.521793365478516
+          ],
+          [
+            25.464454650878906,
+            23.468894958496094
+          ],
+          [
+            25.312145233154297,
+            23.430744171142578
+          ],
+          [
+            25.156827926635742,
+            23.407705307006836
+          ]
+        ],
+        "scope": "section-loop-only",
+        "through_hole_verified": false,
+        "source_geometry_error_mm": null,
+        "id": "STL:HOLE:S1",
+        "layer": "S1"
+      },
+      {
+        "x": 95.0,
+        "y": 25.0,
+        "diameter": 3.2000005452260685,
+        "approximation_mm": 0.0019311451410143822,
+        "quality": "fine",
+        "fit_residual_mm": 3.5674967713283934e-06,
+        "max_chord_error_mm": 0.001927377644243054,
+        "max_angular_gap_deg": 5.625156532545982,
+        "vertex_count": 64,
+        "numerical_margin_mm": 2e-07,
+        "points": [
+          [
+            95.00167083740234,
+            23.400001525878906
+          ],
+          [
+            94.84484100341797,
+            23.407541275024414
+          ],
+          [
+            94.68949890136719,
+            23.430418014526367
+          ],
+          [
+            94.53714752197266,
+            23.46841049194336
+          ],
+          [
+            94.38925170898438,
+            23.52115249633789
+          ],
+          [
+            94.24723815917969,
+            23.588138580322266
+          ],
+          [
+            94.11248016357422,
+            23.668720245361328
+          ],
+          [
+            93.98626708984375,
+            23.762123107910156
+          ],
+          [
+            93.86981201171875,
+            23.867446899414062
+          ],
+          [
+            93.76424407958984,
+            23.98367691040039
+          ],
+          [
+            93.67057800292969,
+            24.109697341918945
+          ],
+          [
+            93.58971405029297,
+            24.24428939819336
+          ],
+          [
+            93.52243041992188,
+            24.386159896850586
+          ],
+          [
+            93.4693832397461,
+            24.53394317626953
+          ],
+          [
+            93.43106842041016,
+            24.686214447021484
+          ],
+          [
+            93.40786743164062,
+            24.841506958007812
+          ],
+          [
+            93.4000015258789,
+            24.998327255249023
+          ],
+          [
+            93.40753936767578,
+            25.155160903930664
+          ],
+          [
+            93.430419921875,
+            25.310503005981445
+          ],
+          [
+            93.4684066772461,
+            25.462854385375977
+          ],
+          [
+            93.52115631103516,
+            25.610746383666992
+          ],
+          [
+            93.588134765625,
+            25.752758026123047
+          ],
+          [
+            93.66871643066406,
+            25.88751983642578
+          ],
+          [
+            93.76212310791016,
+            26.013734817504883
+          ],
+          [
+            93.86744689941406,
+            26.130186080932617
+          ],
+          [
+            93.98368072509766,
+            26.235754013061523
+          ],
+          [
+            94.10969543457031,
+            26.32942008972168
+          ],
+          [
+            94.24429321289062,
+            26.4102840423584
+          ],
+          [
+            94.38616180419922,
+            26.47756576538086
+          ],
+          [
+            94.53394317626953,
+            26.53061866760254
+          ],
+          [
+            94.68621063232422,
+            26.56892967224121
+          ],
+          [
+            94.84150695800781,
+            26.592130661010742
+          ],
+          [
+            94.99832916259766,
+            26.599998474121094
+          ],
+          [
+            95.15515899658203,
+            26.592458724975586
+          ],
+          [
+            95.31050109863281,
+            26.569581985473633
+          ],
+          [
+            95.46285247802734,
+            26.53158950805664
+          ],
+          [
+            95.61074829101562,
+            26.47884750366211
+          ],
+          [
+            95.75276184082031,
+            26.411861419677734
+          ],
+          [
+            95.88751983642578,
+            26.331279754638672
+          ],
+          [
+            96.01373291015625,
+            26.237876892089844
+          ],
+          [
+            96.13018798828125,
+            26.132553100585938
+          ],
+          [
+            96.23575592041016,
+            26.01632308959961
+          ],
+          [
+            96.32942199707031,
+            25.890302658081055
+          ],
+          [
+            96.41028594970703,
+            25.75571060180664
+          ],
+          [
+            96.47756958007812,
+            25.613840103149414
+          ],
+          [
+            96.5306167602539,
+            25.46605682373047
+          ],
+          [
+            96.56893157958984,
+            25.313785552978516
+          ],
+          [
+            96.59213256835938,
+            25.158493041992188
+          ],
+          [
+            96.5999984741211,
+            25.001672744750977
+          ],
+          [
+            96.59246063232422,
+            24.844839096069336
+          ],
+          [
+            96.569580078125,
+            24.689496994018555
+          ],
+          [
+            96.5315933227539,
+            24.537145614624023
+          ],
+          [
+            96.47884368896484,
+            24.389253616333008
+          ],
+          [
+            96.411865234375,
+            24.247241973876953
+          ],
+          [
+            96.33128356933594,
+            24.11248016357422
+          ],
+          [
+            96.23787689208984,
+            23.986265182495117
+          ],
+          [
+            96.13255310058594,
+            23.869813919067383
+          ],
+          [
+            96.01631927490234,
+            23.764245986938477
+          ],
+          [
+            95.89030456542969,
+            23.67057991027832
+          ],
+          [
+            95.75570678710938,
+            23.5897159576416
+          ],
+          [
+            95.61383819580078,
+            23.52243423461914
+          ],
+          [
+            95.46605682373047,
+            23.46938133239746
+          ],
+          [
+            95.31378936767578,
+            23.43107032775879
+          ],
+          [
+            95.15849304199219,
+            23.407869338989258
+          ]
+        ],
+        "scope": "section-loop-only",
+        "through_hole_verified": false,
+        "source_geometry_error_mm": null,
+        "id": "STL:HOLE:S2",
+        "layer": "S2"
+      },
+      {
+        "x": 25.0,
+        "y": 75.0,
+        "diameter": 3.1999996678550837,
+        "approximation_mm": 0.0019303805671751428,
+        "quality": "fine",
+        "fit_residual_mm": 2.7429603206563513e-06,
+        "max_chord_error_mm": 0.0019274376068544865,
+        "max_angular_gap_deg": 5.625244822828291,
+        "vertex_count": 64,
+        "numerical_margin_mm": 2e-07,
+        "points": [
+          [
+            25.034421920776367,
+            73.4003677368164
+          ],
+          [
+            24.877466201782227,
+            73.40470123291016
+          ],
+          [
+            24.721689224243164,
+            73.42439270019531
+          ],
+          [
+            24.568592071533203,
+            73.45925903320312
+          ],
+          [
+            24.41965103149414,
+            73.50896453857422
+          ],
+          [
+            24.276296615600586,
+            73.57302856445312
+          ],
+          [
+            24.13991355895996,
+            73.65083312988281
+          ],
+          [
+            24.01181411743164,
+            73.74163055419922
+          ],
+          [
+            23.893230438232422,
+            73.84455108642578
+          ],
+          [
+            23.785306930541992,
+            73.9585952758789
+          ],
+          [
+            23.6890811920166,
+            74.08267211914062
+          ],
+          [
+            23.605478286743164,
+            74.21558380126953
+          ],
+          [
+            23.535306930541992,
+            74.35604858398438
+          ],
+          [
+            23.4792423248291,
+            74.5027084350586
+          ],
+          [
+            23.437822341918945,
+            74.65416717529297
+          ],
+          [
+            23.411447525024414,
+            74.80895233154297
+          ],
+          [
+            23.40036964416504,
+            74.965576171875
+          ],
+          [
+            23.404699325561523,
+            75.1225357055664
+          ],
+          [
+            23.42439079284668,
+            75.27831268310547
+          ],
+          [
+            23.459257125854492,
+            75.43140411376953
+          ],
+          [
+            23.508962631225586,
+            75.58035278320312
+          ],
+          [
+            23.573026657104492,
+            75.72370147705078
+          ],
+          [
+            23.650833129882812,
+            75.8600845336914
+          ],
+          [
+            23.74163246154785,
+            75.9881820678711
+          ],
+          [
+            23.84455108642578,
+            76.10676574707031
+          ],
+          [
+            23.95859718322754,
+            76.21469116210938
+          ],
+          [
+            24.082672119140625,
+            76.31092071533203
+          ],
+          [
+            24.2155818939209,
+            76.39452362060547
+          ],
+          [
+            24.356046676635742,
+            76.46469116210938
+          ],
+          [
+            24.50271224975586,
+            76.52075958251953
+          ],
+          [
+            24.65416717529297,
+            76.56217956542969
+          ],
+          [
+            24.80895233154297,
+            76.58855438232422
+          ],
+          [
+            24.965578079223633,
+            76.5996322631836
+          ],
+          [
+            25.122533798217773,
+            76.59529876708984
+          ],
+          [
+            25.278310775756836,
+            76.57560729980469
+          ],
+          [
+            25.431407928466797,
+            76.54074096679688
+          ],
+          [
+            25.58034896850586,
+            76.49103546142578
+          ],
+          [
+            25.723703384399414,
+            76.42697143554688
+          ],
+          [
+            25.86008644104004,
+            76.34916687011719
+          ],
+          [
+            25.98818588256836,
+            76.25836944580078
+          ],
+          [
+            26.106769561767578,
+            76.15544891357422
+          ],
+          [
+            26.214693069458008,
+            76.0414047241211
+          ],
+          [
+            26.3109188079834,
+            75.91732788085938
+          ],
+          [
+            26.394521713256836,
+            75.78441619873047
+          ],
+          [
+            26.464693069458008,
+            75.64395141601562
+          ],
+          [
+            26.5207576751709,
+            75.4972915649414
+          ],
+          [
+            26.562177658081055,
+            75.34583282470703
+          ],
+          [
+            26.588552474975586,
+            75.19104766845703
+          ],
+          [
+            26.59963035583496,
+            75.034423828125
+          ],
+          [
+            26.595300674438477,
+            74.8774642944336
+          ],
+          [
+            26.57560920715332,
+            74.72168731689453
+          ],
+          [
+            26.540742874145508,
+            74.56859588623047
+          ],
+          [
+            26.491037368774414,
+            74.41964721679688
+          ],
+          [
+            26.426973342895508,
+            74.27629852294922
+          ],
+          [
+            26.349166870117188,
+            74.1399154663086
+          ],
+          [
+            26.25836753845215,
+            74.0118179321289
+          ],
+          [
+            26.15544891357422,
+            73.89323425292969
+          ],
+          [
+            26.04140281677246,
+            73.78530883789062
+          ],
+          [
+            25.917327880859375,
+            73.68907928466797
+          ],
+          [
+            25.7844181060791,
+            73.60547637939453
+          ],
+          [
+            25.643953323364258,
+            73.53530883789062
+          ],
+          [
+            25.49728775024414,
+            73.47924041748047
+          ],
+          [
+            25.34583282470703,
+            73.43782043457031
+          ],
+          [
+            25.19104766845703,
+            73.41144561767578
+          ]
+        ],
+        "scope": "section-loop-only",
+        "through_hole_verified": false,
+        "source_geometry_error_mm": null,
+        "id": "STL:HOLE:S3",
+        "layer": "S3"
+      },
+      {
+        "x": 95.0,
+        "y": 75.0,
+        "diameter": 3.199999337010633,
+        "approximation_mm": 0.0019311334259389929,
+        "quality": "fine",
+        "fit_residual_mm": 3.538792668900115e-06,
+        "max_chord_error_mm": 0.0019273946332700929,
+        "max_angular_gap_deg": 5.6251823913264545,
+        "vertex_count": 64,
+        "numerical_margin_mm": 2e-07,
+        "points": [
+          [
+            95.04991149902344,
+            73.4007797241211
+          ],
+          [
+            94.8929214477539,
+            73.4035873413086
+          ],
+          [
+            94.7369613647461,
+            73.42176818847656
+          ],
+          [
+            94.58353424072266,
+            73.45515441894531
+          ],
+          [
+            94.43412017822266,
+            73.50341033935547
+          ],
+          [
+            94.29015350341797,
+            73.56608581542969
+          ],
+          [
+            94.15302276611328,
+            73.64256286621094
+          ],
+          [
+            94.0240478515625,
+            73.73212432861328
+          ],
+          [
+            93.90447235107422,
+            73.8338851928711
+          ],
+          [
+            93.79544830322266,
+            73.94688415527344
+          ],
+          [
+            93.69802856445312,
+            74.07002258300781
+          ],
+          [
+            93.61314392089844,
+            74.20211029052734
+          ],
+          [
+            93.54161071777344,
+            74.34188842773438
+          ],
+          [
+            93.484130859375,
+            74.48800659179688
+          ],
+          [
+            93.44124603271484,
+            74.63905334472656
+          ],
+          [
+            93.41336822509766,
+            74.7935791015625
+          ],
+          [
+            93.4007797241211,
+            74.95008850097656
+          ],
+          [
+            93.4035873413086,
+            75.1070785522461
+          ],
+          [
+            93.42176818847656,
+            75.2630386352539
+          ],
+          [
+            93.45515441894531,
+            75.41646575927734
+          ],
+          [
+            93.50341033935547,
+            75.56587982177734
+          ],
+          [
+            93.56608581542969,
+            75.70984649658203
+          ],
+          [
+            93.64256286621094,
+            75.84697723388672
+          ],
+          [
+            93.73212432861328,
+            75.9759521484375
+          ],
+          [
+            93.8338851928711,
+            76.09552764892578
+          ],
+          [
+            93.94688415527344,
+            76.20455169677734
+          ],
+          [
+            94.07002258300781,
+            76.30197143554688
+          ],
+          [
+            94.20211029052734,
+            76.38685607910156
+          ],
+          [
+            94.34188842773438,
+            76.45838928222656
+          ],
+          [
+            94.48800659179688,
+            76.515869140625
+          ],
+          [
+            94.63905334472656,
+            76.55875396728516
+          ],
+          [
+            94.7935791015625,
+            76.58663177490234
+          ],
+          [
+            94.95008850097656,
+            76.5992202758789
+          ],
+          [
+            95.1070785522461,
+            76.5964126586914
+          ],
+          [
+            95.2630386352539,
+            76.57823181152344
+          ],
+          [
+            95.41646575927734,
+            76.54484558105469
+          ],
+          [
+            95.56587982177734,
+            76.49658966064453
+          ],
+          [
+            95.70984649658203,
+            76.43391418457031
+          ],
+          [
+            95.84697723388672,
+            76.35743713378906
+          ],
+          [
+            95.9759521484375,
+            76.26787567138672
+          ],
+          [
+            96.09552764892578,
+            76.1661148071289
+          ],
+          [
+            96.20455169677734,
+            76.05311584472656
+          ],
+          [
+            96.30197143554688,
+            75.92997741699219
+          ],
+          [
+            96.38685607910156,
+            75.79788970947266
+          ],
+          [
+            96.45838928222656,
+            75.65811157226562
+          ],
+          [
+            96.515869140625,
+            75.51199340820312
+          ],
+          [
+            96.55875396728516,
+            75.36094665527344
+          ],
+          [
+            96.58663177490234,
+            75.2064208984375
+          ],
+          [
+            96.5992202758789,
+            75.04991149902344
+          ],
+          [
+            96.5964126586914,
+            74.8929214477539
+          ],
+          [
+            96.57823181152344,
+            74.7369613647461
+          ],
+          [
+            96.54484558105469,
+            74.58353424072266
+          ],
+          [
+            96.49658966064453,
+            74.43412017822266
+          ],
+          [
+            96.43391418457031,
+            74.29015350341797
+          ],
+          [
+            96.35743713378906,
+            74.15302276611328
+          ],
+          [
+            96.26787567138672,
+            74.0240478515625
+          ],
+          [
+            96.1661148071289,
+            73.90447235107422
+          ],
+          [
+            96.05311584472656,
+            73.79544830322266
+          ],
+          [
+            95.92997741699219,
+            73.69802856445312
+          ],
+          [
+            95.79788970947266,
+            73.61314392089844
+          ],
+          [
+            95.65811157226562,
+            73.54161071777344
+          ],
+          [
+            95.51199340820312,
+            73.484130859375
+          ],
+          [
+            95.36094665527344,
+            73.44124603271484
+          ],
+          [
+            95.2064208984375,
+            73.41336822509766
+          ]
+        ],
+        "scope": "section-loop-only",
+        "through_hole_verified": false,
+        "source_geometry_error_mm": null,
+        "id": "STL:HOLE:S4",
+        "layer": "S4"
+      }
+    ],
+    "units": "mm",
+    "format": "stl-section/1",
+    "source_sha256": "bd0d0253e171533811db17439a6caa473830b83eb012ab462e0848b8573c9d79",
+    "warnings": [
+      "仅读取三角网格；未检查完整三维自交、实体有效性或制造可行性。",
+      "仅针对所选 STL 网格截面；未验证贯穿孔、原 CAD 尺寸、实物精度或整体三维干涉。",
+      "圆孔是截面闭环候选，安装孔身份、配对和装配原点仍须明确确认。"
+    ],
+    "source_name": "normal-binary.stl",
+    "mesh_metadata": {
+      "source_format": "binary-stl",
+      "declared_units": "mm",
+      "scale_to_mm": 1.0,
+      "bounds_mm": {
+        "min": [
+          18.0,
+          18.0,
+          -3.0
+        ],
+        "max": [
+          102.0,
+          82.0,
+          0.0
+        ]
+      },
+      "counts": {
+        "triangles": 1792,
+        "vertices": 890,
+        "nonzero_attribute_records": 0
+      },
+      "quality": {
+        "status": "topology-clean",
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "nonmanifold_vertices": 0,
+        "inconsistent_winding_edges": 0,
+        "degenerate_triangles": 0,
+        "duplicate_triangles": 0,
+        "stored_normal_mismatches": 0,
+        "connected_surface_shells": 1,
+        "vertex_count": 890,
+        "edge_count": 2688,
+        "welding": "none",
+        "self_intersection_check": "not-performed",
+        "solid_validity": "not-claimed",
+        "area_epsilon_mm2": 7.056e-11
+      },
+      "axis": "z",
+      "level_mm": -1.5,
+      "basis": {
+        "normal": "Z",
+        "u": "X",
+        "v": "Y"
+      },
+      "max_chord_error_mm": 0.02,
+      "observed_max_chord_error_mm": 0.0019274376068544865,
+      "numerical_tolerance_mm": 1e-07,
+      "section_loop_count": 5,
+      "section_segment_count": 768,
+      "scope": "selected-section-only",
+      "source_geometry_error_mm": null,
+      "through_holes_verified": false
+    },
+    "unsupported_features": []
+  },
+  "config": {
+    "area_id": "STL:AREA:1",
+    "pairs": {
+      "c5d77f9e35d4fc6e": "STL:HOLE:S1",
+      "f55ad097255e340f": "STL:HOLE:S2",
+      "f4cd5cd55f50ca01": "STL:HOLE:S4",
+      "f04a0afc3bb07a68": "STL:HOLE:S3"
+    },
+    "origin_x": 20.0,
+    "origin_y": 20.0,
+    "rotation_deg": 0,
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01,
+    "selected_hole_ids": [
+      "c5d77f9e35d4fc6e",
+      "f55ad097255e340f",
+      "f4cd5cd55f50ca01",
+      "f04a0afc3bb07a68"
+    ],
+    "independent_holes_confirmed": false,
+    "assembly": {
+      "schema": "board-shell-assembly/1",
+      "units": "mm",
+      "stack": {
+        "base_z_mm": 0,
+        "standoff_mm": 8,
+        "pcb_thickness_mm": 1.6,
+        "lid_inner_z_mm": 32,
+        "required_top_clearance_mm": 1,
+        "required_bottom_clearance_mm": 1
+      },
+      "component_profiles": {
+        "C1": {
+          "max_height_mm": 1.2,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C1 CL10A106KP8NNNC/C19702：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "footprint_id": "c882c8ea45f20085"
+        },
+        "C2": {
+          "max_height_mm": 1.2,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C2 0603B103K500NT/C57112：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "footprint_id": "c882c8ea45f20085"
+        },
+        "C3": {
+          "max_height_mm": 1.2,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C3 CC0603KRX7R9BB104/C14663：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "footprint_id": "c882c8ea45f20085"
+        },
+        "C4": {
+          "max_height_mm": 18.2,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Panasonic EEU-FR1C102B：16＋1.5＋0.7＝18.2 mm",
+            "notes": "EEUFR1C102系列名义Ø10×16、pitch5；FR图L≤16允许+1.5。离板间距0.5±0.2为助手样件设定，采用上限0.7。不是电气功能或实体安装验证。",
+            "url": "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf"
+          },
+          "footprint_id": "34f9384d374aebff"
+        },
+        "D1": {
+          "max_height_mm": 10.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "D1 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+            "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+          },
+          "footprint_id": "e12204d80e506dfe"
+        },
+        "D2": {
+          "max_height_mm": 10.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "D2 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+            "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+          },
+          "footprint_id": "e12204d80e506dfe"
+        },
+        "J1": {
+          "max_height_mm": 14.3,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "MKDS1,5/2-5,08 1715721：13.8名义安装高＋0.5样件建模余量",
+            "notes": "13.8来自原厂第4/6页；未确认其制造高度公差。0.5为助手样件设定，不声称物理最大高度保证。原生器件C5183929，footprint原点是两脚中点。",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf"
+          },
+          "footprint_id": "614edbd515394866"
+        },
+        "J2": {
+          "max_height_mm": 10.3,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "JST XH：9.8名义组合高度＋0.5样件建模余量",
+            "notes": "原厂XH资料的9.8为配合连接后的组合高度，不等同裸针座高度；0.5是样件设定。只作本次数值包络，未验证配合件或插拔操作。",
+            "url": "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf"
+          },
+          "footprint_id": "abc40bb39825f6e6"
+        },
+        "R1": {
+          "max_height_mm": 1.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R1 10k 0603（C25804）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "footprint_id": "4fea13b89d6a9b53"
+        },
+        "R2": {
+          "max_height_mm": 1.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R2 100k 0603（C25803）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "footprint_id": "4fea13b89d6a9b53"
+        },
+        "R3": {
+          "max_height_mm": 1.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R3 1k 0603（C21190）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "footprint_id": "4fea13b89d6a9b53"
+        },
+        "R4": {
+          "max_height_mm": 1.0,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R4 1k 0603（C21190）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "footprint_id": "4fea13b89d6a9b53"
+        },
+        "U1": {
+          "max_height_mm": 5.5,
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "NE555P：本次数字样件安装包络5.5 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；包含本样件声明的安装间距。"
+          },
+          "footprint_id": "39bb2a205086dfb4"
+        }
+      },
+      "walls": [
+        {
+          "id": "front",
+          "anchor_xy_mm": [
+            0,
+            18
+          ],
+          "outward_xy": [
+            0,
+            -1
+          ],
+          "u_axis_xy": [
+            1,
+            0
+          ],
+          "openings_dxf": "side-front.dxf",
+          "openings": [
+            {
+              "id": "LWPOLYLINE:100",
+              "layer": "WALL_OUTLINE",
+              "points": [
+                [
+                  18.0,
+                  0.0
+                ],
+                [
+                  102.0,
+                  0.0
+                ],
+                [
+                  102.0,
+                  32.0
+                ],
+                [
+                  18.0,
+                  32.0
+                ]
+              ]
+            },
+            {
+              "id": "LWPOLYLINE:101",
+              "layer": "PORT_J1",
+              "points": [
+                [
+                  32.96,
+                  7.6
+                ],
+                [
+                  47.12,
+                  7.6
+                ],
+                [
+                  47.12,
+                  25.4
+                ],
+                [
+                  32.96,
+                  25.4
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "ports": [
+        {
+          "id": "J1",
+          "component_ref": "J1",
+          "wall_id": "front",
+          "datum_local_xy_mm": [
+            0,
+            -4.6
+          ],
+          "outward_local_xy": [
+            0,
+            -1
+          ],
+          "u_axis_local_xy": [
+            1,
+            0
+          ],
+          "u_limits_mm": [
+            -5.08,
+            5.08
+          ],
+          "z_limits_mm": [
+            0,
+            13.8
+          ],
+          "opening_layer": "PORT_J1",
+          "required_clearance_mm": 0.5,
+          "recess_limits_mm": [
+            0,
+            12
+          ],
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+            "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+          }
+        }
+      ],
+      "source_name": "assembly-normal.json",
+      "source_files": {
+        "assembly-normal.json": "976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546",
+        "side-front.dxf": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+      }
+    },
+    "mechanical_input": {
+      "mode": "stl",
+      "units": "mm",
+      "axis": "z",
+      "level_mm": -1.5,
+      "max_chord_error_mm": 0.02,
+      "source_sha256": "bd0d0253e171533811db17439a6caa473830b83eb012ab462e0848b8573c9d79",
+      "scope": "selected-hole-section-not-full-3d"
+    }
+  },
+  "result": {
+    "passed": true,
+    "rows": [
+      {
+        "name": "H1",
+        "pcb_id": "c5d77f9e35d4fc6e",
+        "panel_id": "STL:HOLE:S1",
+        "pcb_x": 25.001260000000002,
+        "pcb_y": 25.001260000000002,
+        "panel_x": 25.0,
+        "panel_y": 25.0,
+        "dx": 0.0012600000000020373,
+        "dy": 0.0012600000000020373,
+        "distance": 0.001781909088592981,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.1999993503384982,
+        "passed": true,
+        "status": "pass",
+        "quality": "fine",
+        "error_budget_mm": 0.001928199290772621,
+        "distance_interval_mm": [
+          0.0,
+          0.003710108379365602
+        ],
+        "message": "在所列网格近似裕量下，选定截面孔位通过。"
+      },
+      {
+        "name": "H2",
+        "pcb_id": "f55ad097255e340f",
+        "panel_id": "STL:HOLE:S2",
+        "pcb_x": 95.00112,
+        "pcb_y": 25.001260000000002,
+        "panel_x": 95.0,
+        "panel_y": 25.0,
+        "dx": 0.001120000000000232,
+        "dy": 0.0012600000000020373,
+        "distance": 0.001685823241032598,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.2000005452260685,
+        "passed": true,
+        "status": "pass",
+        "quality": "fine",
+        "error_budget_mm": 0.0019311451410143822,
+        "distance_interval_mm": [
+          0.0,
+          0.0036169683820469803
+        ],
+        "message": "在所列网格近似裕量下，选定截面孔位通过。"
+      },
+      {
+        "name": "H3",
+        "pcb_id": "f4cd5cd55f50ca01",
+        "panel_id": "STL:HOLE:S4",
+        "pcb_x": 95.00112,
+        "pcb_y": 75.00116,
+        "panel_x": 95.0,
+        "panel_y": 75.0,
+        "dx": 0.001120000000000232,
+        "dy": 0.0011599999999987176,
+        "distance": 0.0016124515496589486,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.199999337010633,
+        "passed": true,
+        "status": "pass",
+        "quality": "fine",
+        "error_budget_mm": 0.0019311334259389929,
+        "distance_interval_mm": [
+          0.0,
+          0.0035435849755979416
+        ],
+        "message": "在所列网格近似裕量下，选定截面孔位通过。"
+      },
+      {
+        "name": "H4",
+        "pcb_id": "f04a0afc3bb07a68",
+        "panel_id": "STL:HOLE:S3",
+        "pcb_x": 25.001260000000002,
+        "pcb_y": 75.00116,
+        "panel_x": 25.0,
+        "panel_y": 75.0,
+        "dx": 0.0012600000000020373,
+        "dy": 0.0011599999999987176,
+        "distance": 0.0017126587517664338,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.1999996678550837,
+        "passed": true,
+        "status": "pass",
+        "quality": "fine",
+        "error_budget_mm": 0.0019303805671751428,
+        "distance_interval_mm": [
+          0.0,
+          0.0036430393189415765
+        ],
+        "message": "在所列网格近似裕量下，选定截面孔位通过。"
+      }
+    ],
+    "board_overrun": {
+      "left": 0.0,
+      "right": 0.0,
+      "bottom": 0.0,
+      "top": 0.0
+    },
+    "outline_passed": true,
+    "outline": [
+      [
+        20.0,
+        20.0
+      ],
+      [
+        20.0,
+        79.99999937999999
+      ],
+      [
+        100.00000002,
+        79.99999937999999
+      ],
+      [
+        100.00000002,
+        20.0
+      ],
+      [
+        20.0,
+        20.0
+      ]
+    ],
+    "area": {
+      "id": "STL:AREA:1",
+      "layer": "STL_AREA_1",
+      "points": [
+        [
+          18.0,
+          18.0
+        ],
+        [
+          102.0,
+          18.0
+        ],
+        [
+          102.0,
+          82.0
+        ],
+        [
+          18.0,
+          82.0
+        ]
+      ]
+    },
+    "config": {
+      "area_id": "STL:AREA:1",
+      "pairs": {
+        "c5d77f9e35d4fc6e": "STL:HOLE:S1",
+        "f55ad097255e340f": "STL:HOLE:S2",
+        "f4cd5cd55f50ca01": "STL:HOLE:S4",
+        "f04a0afc3bb07a68": "STL:HOLE:S3"
+      },
+      "origin_x": 20.0,
+      "origin_y": 20.0,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "edge_tolerance_mm": 0.01,
+      "selected_hole_ids": [
+        "c5d77f9e35d4fc6e",
+        "f55ad097255e340f",
+        "f4cd5cd55f50ca01",
+        "f04a0afc3bb07a68"
+      ],
+      "independent_holes_confirmed": false,
+      "assembly": {
+        "schema": "board-shell-assembly/1",
+        "units": "mm",
+        "stack": {
+          "base_z_mm": 0,
+          "standoff_mm": 8,
+          "pcb_thickness_mm": 1.6,
+          "lid_inner_z_mm": 32,
+          "required_top_clearance_mm": 1,
+          "required_bottom_clearance_mm": 1
+        },
+        "component_profiles": {
+          "C1": {
+            "max_height_mm": 1.2,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "C1 CL10A106KP8NNNC/C19702：数字样件包络1.2 mm",
+              "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+            },
+            "footprint_id": "c882c8ea45f20085"
+          },
+          "C2": {
+            "max_height_mm": 1.2,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "C2 0603B103K500NT/C57112：数字样件包络1.2 mm",
+              "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+            },
+            "footprint_id": "c882c8ea45f20085"
+          },
+          "C3": {
+            "max_height_mm": 1.2,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "C3 CC0603KRX7R9BB104/C14663：数字样件包络1.2 mm",
+              "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+            },
+            "footprint_id": "c882c8ea45f20085"
+          },
+          "C4": {
+            "max_height_mm": 18.2,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "Panasonic EEU-FR1C102B：16＋1.5＋0.7＝18.2 mm",
+              "notes": "EEUFR1C102系列名义Ø10×16、pitch5；FR图L≤16允许+1.5。离板间距0.5±0.2为助手样件设定，采用上限0.7。不是电气功能或实体安装验证。",
+              "url": "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf"
+            },
+            "footprint_id": "34f9384d374aebff"
+          },
+          "D1": {
+            "max_height_mm": 10.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "D1 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+              "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+            },
+            "footprint_id": "e12204d80e506dfe"
+          },
+          "D2": {
+            "max_height_mm": 10.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "D2 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+              "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+            },
+            "footprint_id": "e12204d80e506dfe"
+          },
+          "J1": {
+            "max_height_mm": 14.3,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "MKDS1,5/2-5,08 1715721：13.8名义安装高＋0.5样件建模余量",
+              "notes": "13.8来自原厂第4/6页；未确认其制造高度公差。0.5为助手样件设定，不声称物理最大高度保证。原生器件C5183929，footprint原点是两脚中点。",
+              "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf"
+            },
+            "footprint_id": "614edbd515394866"
+          },
+          "J2": {
+            "max_height_mm": 10.3,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "JST XH：9.8名义组合高度＋0.5样件建模余量",
+              "notes": "原厂XH资料的9.8为配合连接后的组合高度，不等同裸针座高度；0.5是样件设定。只作本次数值包络，未验证配合件或插拔操作。",
+              "url": "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf"
+            },
+            "footprint_id": "abc40bb39825f6e6"
+          },
+          "R1": {
+            "max_height_mm": 1.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "R1 10k 0603（C25804）：数字样件包络1.0 mm",
+              "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+            },
+            "footprint_id": "4fea13b89d6a9b53"
+          },
+          "R2": {
+            "max_height_mm": 1.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "R2 100k 0603（C25803）：数字样件包络1.0 mm",
+              "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+            },
+            "footprint_id": "4fea13b89d6a9b53"
+          },
+          "R3": {
+            "max_height_mm": 1.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "R3 1k 0603（C21190）：数字样件包络1.0 mm",
+              "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+            },
+            "footprint_id": "4fea13b89d6a9b53"
+          },
+          "R4": {
+            "max_height_mm": 1.0,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "R4 1k 0603（C21190）：数字样件包络1.0 mm",
+              "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+            },
+            "footprint_id": "4fea13b89d6a9b53"
+          },
+          "U1": {
+            "max_height_mm": 5.5,
+            "side": "top",
+            "source": {
+              "kind": "assembly_spec",
+              "title": "NE555P：本次数字样件安装包络5.5 mm",
+              "notes": "助手样件设定，非原厂最大公差或实测高度；包含本样件声明的安装间距。"
+            },
+            "footprint_id": "39bb2a205086dfb4"
+          }
+        },
+        "walls": [
+          {
+            "id": "front",
+            "anchor_xy_mm": [
+              0,
+              18
+            ],
+            "outward_xy": [
+              0,
+              -1
+            ],
+            "u_axis_xy": [
+              1,
+              0
+            ],
+            "openings_dxf": "side-front.dxf",
+            "openings": [
+              {
+                "id": "LWPOLYLINE:100",
+                "layer": "WALL_OUTLINE",
+                "points": [
+                  [
+                    18.0,
+                    0.0
+                  ],
+                  [
+                    102.0,
+                    0.0
+                  ],
+                  [
+                    102.0,
+                    32.0
+                  ],
+                  [
+                    18.0,
+                    32.0
+                  ]
+                ]
+              },
+              {
+                "id": "LWPOLYLINE:101",
+                "layer": "PORT_J1",
+                "points": [
+                  [
+                    32.96,
+                    7.6
+                  ],
+                  [
+                    47.12,
+                    7.6
+                  ],
+                  [
+                    47.12,
+                    25.4
+                  ],
+                  [
+                    32.96,
+                    25.4
+                  ]
+                ]
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "id": "J1",
+            "component_ref": "J1",
+            "wall_id": "front",
+            "datum_local_xy_mm": [
+              0,
+              -4.6
+            ],
+            "outward_local_xy": [
+              0,
+              -1
+            ],
+            "u_axis_local_xy": [
+              1,
+              0
+            ],
+            "u_limits_mm": [
+              -5.08,
+              5.08
+            ],
+            "z_limits_mm": [
+              0,
+              13.8
+            ],
+            "opening_layer": "PORT_J1",
+            "required_clearance_mm": 0.5,
+            "recess_limits_mm": [
+              0,
+              12
+            ],
+            "source": {
+              "kind": "assembly_spec",
+              "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+              "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+              "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+            }
+          }
+        ],
+        "source_name": "assembly-normal.json",
+        "source_files": {
+          "assembly-normal.json": "976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546",
+          "side-front.dxf": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+        }
+      },
+      "mechanical_input": {
+        "mode": "stl",
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02,
+        "source_sha256": "bd0d0253e171533811db17439a6caa473830b83eb012ab462e0848b8573c9d79",
+        "scope": "selected-hole-section-not-full-3d"
+      }
+    },
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01,
+    "max_deviation_mm": 0.001781909088592981,
+    "hole_scope": "selected-circular",
+    "component_count": 13,
+    "selected_hole_ids": [
+      "c5d77f9e35d4fc6e",
+      "f55ad097255e340f",
+      "f4cd5cd55f50ca01",
+      "f04a0afc3bb07a68"
+    ],
+    "excluded_hole_ids": [
+      "fp-pad:a22d6224bd977ac3:e13",
+      "fp-pad:a22d6224bd977ac3:e14",
+      "fp-pad:d71ae66a22764b8b:e12",
+      "fp-pad:d71ae66a22764b8b:e13",
+      "fp-pad:bb9b2fb7ebc1cc1c:e12",
+      "fp-pad:bb9b2fb7ebc1cc1c:e13",
+      "fp-pad:d3dafbf5f0926b4b:e22",
+      "fp-pad:d3dafbf5f0926b4b:e23",
+      "fp-pad:7fe887f471dc5e59:e20",
+      "fp-pad:7fe887f471dc5e59:e21",
+      "fp-pad:7fe887f471dc5e59:e22",
+      "fp-fill:7fe887f471dc5e59:e19:0",
+      "fp-pad:5afb9d8af326e216:e8",
+      "fp-pad:5afb9d8af326e216:e9",
+      "fp-pad:5afb9d8af326e216:e10",
+      "fp-pad:5afb9d8af326e216:e11",
+      "fp-pad:5afb9d8af326e216:e12",
+      "fp-pad:5afb9d8af326e216:e13",
+      "fp-pad:5afb9d8af326e216:e14",
+      "fp-pad:5afb9d8af326e216:e15"
+    ],
+    "notes": [
+      "机械输入来自显式单位和轴向下的STL网格截面；未自动拟合安装孔或推断安装面Z。",
+      "孔位区间包含本次截面圆拟合与弦高的近似裕量；不代表原CAD或实体制造误差界。",
+      "板框仅与明确选择的截面外轮廓作投影比较，不验证材料支承、整体三维干涉或未支持孔型。"
+    ],
+    "status": "pass",
+    "outline_violations": [],
+    "mechanical_issues": [],
+    "mechanical_scope": "selected-stl-section-and-fitted-round-hole-candidates",
+    "assembly": {
+      "status": "pass",
+      "passed": true,
+      "height_rows": [
+        {
+          "ref": "C1",
+          "component_id": "424ee7ba649ae82e",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C1 CL10A106KP8NNNC/C19702：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "missing": [],
+          "max_height_mm": 1.2,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.799999999999999,
+          "clearance_mm": 21.200000000000003,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "C2",
+          "component_id": "90f189a3b0b78532",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C2 0603B103K500NT/C57112：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "missing": [],
+          "max_height_mm": 1.2,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.799999999999999,
+          "clearance_mm": 21.200000000000003,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "C3",
+          "component_id": "065a17e6e10a42aa",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "C3 CC0603KRX7R9BB104/C14663：数字样件包络1.2 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。"
+          },
+          "missing": [],
+          "max_height_mm": 1.2,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.799999999999999,
+          "clearance_mm": 21.200000000000003,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "C4",
+          "component_id": "a22d6224bd977ac3",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Panasonic EEU-FR1C102B：16＋1.5＋0.7＝18.2 mm",
+            "notes": "EEUFR1C102系列名义Ø10×16、pitch5；FR图L≤16允许+1.5。离板间距0.5±0.2为助手样件设定，采用上限0.7。不是电气功能或实体安装验证。",
+            "url": "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf"
+          },
+          "missing": [],
+          "max_height_mm": 18.2,
+          "z_min_mm": 9.6,
+          "z_max_mm": 27.799999999999997,
+          "clearance_mm": 4.200000000000003,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "D1",
+          "component_id": "d71ae66a22764b8b",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "D1 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+            "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+          },
+          "missing": [],
+          "max_height_mm": 10.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 19.6,
+          "clearance_mm": 12.399999999999999,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "D2",
+          "component_id": "bb9b2fb7ebc1cc1c",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "D2 WP7113ID/C6926004：数字样件安装包络10.0 mm",
+            "notes": "助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。"
+          },
+          "missing": [],
+          "max_height_mm": 10.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 19.6,
+          "clearance_mm": 12.399999999999999,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "J1",
+          "component_id": "d3dafbf5f0926b4b",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "MKDS1,5/2-5,08 1715721：13.8名义安装高＋0.5样件建模余量",
+            "notes": "13.8来自原厂第4/6页；未确认其制造高度公差。0.5为助手样件设定，不声称物理最大高度保证。原生器件C5183929，footprint原点是两脚中点。",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf"
+          },
+          "missing": [],
+          "max_height_mm": 14.3,
+          "z_min_mm": 9.6,
+          "z_max_mm": 23.9,
+          "clearance_mm": 8.100000000000001,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "J2",
+          "component_id": "7fe887f471dc5e59",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "JST XH：9.8名义组合高度＋0.5样件建模余量",
+            "notes": "原厂XH资料的9.8为配合连接后的组合高度，不等同裸针座高度；0.5是样件设定。只作本次数值包络，未验证配合件或插拔操作。",
+            "url": "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf"
+          },
+          "missing": [],
+          "max_height_mm": 10.3,
+          "z_min_mm": 9.6,
+          "z_max_mm": 19.9,
+          "clearance_mm": 12.100000000000001,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "R1",
+          "component_id": "64ebf0c0b659ede6",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R1 10k 0603（C25804）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "missing": [],
+          "max_height_mm": 1.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.6,
+          "clearance_mm": 21.4,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "R2",
+          "component_id": "ffc1df940875f965",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R2 100k 0603（C25803）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "missing": [],
+          "max_height_mm": 1.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.6,
+          "clearance_mm": 21.4,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "R3",
+          "component_id": "cb81fe43f86838f2",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R3 1k 0603（C21190）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "missing": [],
+          "max_height_mm": 1.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.6,
+          "clearance_mm": 21.4,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "R4",
+          "component_id": "6ac7f89ab87db4c9",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "R4 1k 0603（C21190）：数字样件包络1.0 mm",
+            "notes": "助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。"
+          },
+          "missing": [],
+          "max_height_mm": 1.0,
+          "z_min_mm": 9.6,
+          "z_max_mm": 10.6,
+          "clearance_mm": 21.4,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        },
+        {
+          "ref": "U1",
+          "component_id": "5afb9d8af326e216",
+          "side": "top",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "NE555P：本次数字样件安装包络5.5 mm",
+            "notes": "助手样件设定，非原厂最大公差或实测高度；包含本样件声明的安装间距。"
+          },
+          "missing": [],
+          "max_height_mm": 5.5,
+          "z_min_mm": 9.6,
+          "z_max_mm": 15.1,
+          "clearance_mm": 16.9,
+          "required_clearance_mm": 1.0,
+          "shortfall_mm": 0.0,
+          "actual_collision_mm": 0.0,
+          "status": "pass",
+          "passed": true,
+          "message": "高度间隙通过"
+        }
+      ],
+      "port_rows": [
+        {
+          "id": "J1",
+          "ref": "J1",
+          "wall_id": "front",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+            "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+          },
+          "status": "pass",
+          "passed": true,
+          "envelope_uz_mm": [
+            34.96000056,
+            9.6,
+            45.120000559999994,
+            23.4
+          ],
+          "opening_uz_mm": [
+            32.96,
+            7.6,
+            47.12,
+            25.4
+          ],
+          "opening_id": "LWPOLYLINE:101",
+          "margins_mm": {
+            "left": 2.0000005599999966,
+            "right": 1.9999994400000034,
+            "bottom": 2.0,
+            "top": 2.0
+          },
+          "required_clearance_mm": 0.5,
+          "recess_mm": 9.39999886,
+          "recess_limits_mm": [
+            0.0,
+            12.0
+          ],
+          "orientation_passed": true,
+          "recess_passed": true,
+          "fit_passed": true,
+          "front_xy_mm": [
+            40.040000559999996,
+            27.39999886
+          ],
+          "message": "接口包络投影通过"
+        }
+      ],
+      "stack": {
+        "base_z_mm": 0.0,
+        "standoff_mm": 8.0,
+        "pcb_thickness_mm": 1.6,
+        "lid_inner_z_mm": 32.0,
+        "required_top_clearance_mm": 1.0,
+        "required_bottom_clearance_mm": 1.0,
+        "pcb_bottom_z_mm": 8.0,
+        "pcb_top_z_mm": 9.6
+      },
+      "stack_passed": true,
+      "notes": [
+        "器件高度是明确的安装包络输入，位置和姿态来自本次原生 PCB；缺值不按零处理。",
+        "侧板检查为正交矩形包络的U-Z投影与凹入深度，不验证插拔路径、线缆弯曲、工具可达或一般三维干涉。"
+      ]
+    }
+  }
+}

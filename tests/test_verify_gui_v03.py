@@ -9,8 +9,10 @@ ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("gui_verifier_under_test",ROOT/"scripts/verify_gui_v03.py")
 verify=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
-GUI=ROOT/"evidence/v0.3-gui-reports/01-normal/检查结果.json"
-NATIVE=ROOT/"evidence/v0.3-stl-native-regression/01-normal-binary/检查结果.json"
+# Exact historical exports are test fixtures, not current GUI acceptance.
+# Keep them with the tests so a clean source package does not silently skip.
+GUI=ROOT/"tests/fixtures/v031-normal/gui-normal.json"
+NATIVE=ROOT/"tests/fixtures/v031-normal/native-normal.json"
 
 
 @unittest.skipUnless(GUI.is_file() and NATIVE.is_file(),"Actual normal GUI export/native baseline not present")
