@@ -1,4 +1,5 @@
 import copy
+import html
 import json
 import sys
 import tempfile
@@ -12,6 +13,38 @@ from board_shell.report import export_report
 
 
 class ShareableReportTests(unittest.TestCase):
+    def test_public_datasheet_urls_survive_export_and_result_remains_exact(self):
+        from test_assembly import fixture
+        pcb_components, _, assembly = fixture()
+        urls = ["http://example.com/datasheet.pdf",
+                "https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf",
+                "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf&lang=en",
+                "https://www.jst-mfg.com/product/pdf/eng/eXH.pdf?download=1&source=https%3A%2F%2Fwww.jst-mfg.com"]
+        for profile, url in zip(assembly["component_profiles"].values(), urls):
+            profile["source"] = {**profile["source"], "url": url}
+        assembly["ports"][0]["source"] = {**assembly["ports"][0]["source"], "url": urls[2],
+                                               "additional_public_documents": urls[3:]}
+        panel = read_dxf(ROOT / "samples" / "panels" / "normal.dxf")
+        pcb = {"pcb_id": "analytical-public-datasheets", "outline": [[0,0],[60,0],[60,40],[0,40],[0,0]],
+               "components": pcb_components["components"],
+               "holes": [{"id": h["layer"], "name": h["layer"], "x": h["x"], "y": h["y"],
+                          "diameter": h["diameter"]} for h in panel["holes"]]}
+        config = {"area_id": panel["areas"][0]["id"], "pairs": {h["layer"]: h["id"] for h in panel["holes"]},
+                  "origin_x": 0, "origin_y": 0, "rotation_deg": 0, "tolerance_mm": .3, "assembly": assembly}
+        result = check_geometry(pcb, panel, config)
+        original = copy.deepcopy((pcb, panel, config, result))
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = export_report(tmp, pcb, panel, config, result)
+            content = Path(paths["json"]).read_text("utf-8")
+            document = Path(paths["html"]).read_text("utf-8")
+        payload = json.loads(content)
+        self.assertEqual(payload["result"], result)
+        self.assertEqual(check_geometry(payload["pcb"], payload["panel"], payload["config"]), result)
+        self.assertEqual((pcb, panel, config, result), original)
+        for url in urls:
+            self.assertIn(url, content)
+            self.assertIn(html.escape(url), document)
+
     def test_custom_assembly_private_paths_are_sanitized_without_mutating_geometry(self):
         from test_assembly import fixture
         pcb_components, _, assembly = fixture()

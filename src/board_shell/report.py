@@ -27,7 +27,7 @@ def _is_stl(panel):
 
 
 _ABSOLUTE_PATH = re.compile(
-    r"(?:[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|(?<!:)//[^/\s]+/|file:/{1,3}|/(?:Users|home|tmp|mnt|private)/|^/(?!/))",
+    r"(?:(?<![A-Za-z0-9+.-])[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|(?<!:)//[^/\s]+/|file:/{1,3}|/(?:Users|home|tmp|mnt|private)/|^/(?!/))",
     re.I)
 
 

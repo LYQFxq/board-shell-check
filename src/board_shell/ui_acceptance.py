@@ -488,6 +488,8 @@ class AcceptanceDriver:
         app.tabs.select(app.hole_tab)
         self.root.update_idletasks()
         before_config, before_result = copy.deepcopy(app.config), copy.deepcopy(app.result)
+        require(app.detail_label.winfo_height() >= app._px(90) and app.detail_label.winfo_width() >= app._px(180),
+                "实际定位详情区域过小，不能以仅一行高度作为布局通过。")
         index = next(i for i, row in enumerate(app.result["rows"]) if row["name"] == "H3")
         app._select_index(index)
         self.root.update_idletasks()

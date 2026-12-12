@@ -78,6 +78,7 @@ class App:
         self._viewport_source = None
         self._pan_start = None
         self._plot_split_fraction = .60
+        self._result_split_fraction = .66
         self._last_report_paths = None
         self.input_mode, self.loaded_sample_id = "empty", None
         self._programmatic_input_depth, self._pending_sample = 0, None
@@ -221,7 +222,7 @@ class App:
         figure.rowconfigure(0, weight=1)
         result_area = ttk.Frame(self.plot_panes, style="Sheet.TFrame", padding=(0, 8, 0, 0))
         result_area.columnconfigure(0, weight=1)
-        result_area.rowconfigure(4, weight=1)
+        result_area.rowconfigure(1, weight=1)
         self.plot_panes.add(figure, weight=3)
         self.plot_panes.add(result_area, weight=2)
         self.plot_panes.bind("<Configure>", self._resize_plot_split)
@@ -244,40 +245,53 @@ class App:
         self._button(canvas_foot, "−", lambda: self._zoom_view(1/1.25)).pack(side="right", padx=(0, 5))
         self._button(canvas_foot, "+", lambda: self._zoom_view(1.25)).pack(side="right", padx=(0, 5))
         ttk.Label(result_area, textvariable=self.edge_var, style="Sheet.TLabel", wraplength=self._px(850)).grid(row=0, column=0, sticky="ew", pady=(0, 6))
-        table_box = ttk.Frame(result_area, style="Sheet.TFrame")
-        table_box.grid(row=1, column=0, sticky="ew")
+        result_panes = ttk.Panedwindow(result_area, orient="horizontal")
+        result_panes.grid(row=1, column=0, sticky="nsew")
+        result_tables = ttk.Frame(result_panes, style="Sheet.TFrame")
+        result_tables.columnconfigure(0, weight=1)
+        result_tables.rowconfigure(0, weight=1)
+        detail_side = ttk.Frame(result_panes, style="Sheet.TFrame", padding=(10, 0, 0, 0))
+        detail_side.columnconfigure(0, weight=1)
+        detail_side.rowconfigure(1, weight=1)
+        result_panes.add(result_tables, weight=7)
+        result_panes.add(detail_side, weight=4)
+        self.result_panes = result_panes
+        result_panes.bind("<Configure>", self._resize_result_split)
+        result_panes.bind("<ButtonRelease-1>", self._remember_result_split)
+        table_box = ttk.Frame(result_tables, style="Sheet.TFrame")
+        table_box.grid(row=0, column=0, sticky="nsew")
         table_box.columnconfigure(0, weight=1)
+        table_box.rowconfigure(0, weight=1)
         self.table = ttk.Treeview(table_box, columns=("hole", "pair", "dx", "dy", "distance", "tolerance", "result"), show="headings", height=3, selectmode="browse")
         columns = [("hole", "PCB 孔", 85, "w"), ("pair", "底板孔", 110, "w"), ("dx", "ΔX / mm", 95, "e"), ("dy", "ΔY / mm", 95, "e"), ("distance", "中心距 / mm", 110, "e"), ("tolerance", "容差 / mm", 95, "e"), ("result", "判定", 70, "center")]
         for key, title, width, anchor in columns:
             self.table.heading(key, text=title, anchor=anchor)
             self.table.column(key, width=self._px(width), minwidth=self._px(60), anchor=anchor, stretch=True)
-        self.table.grid(row=0, column=0, sticky="ew")
+        self.table.grid(row=0, column=0, sticky="nsew")
         table_scroll = ttk.Scrollbar(table_box, orient="vertical", command=self.table.yview)
         table_scroll.grid(row=0, column=1, sticky="ns")
         self.table.configure(yscrollcommand=table_scroll.set)
         self.table.tag_configure("fail", foreground=RED)
         self.table.tag_configure("incomplete", foreground=AMBER)
         self.table.bind("<<TreeviewSelect>>", self._table_selected)
-        self.outline_violation_table = ttk.Treeview(result_area, columns=("item", "kind", "edge", "point"), show="headings", height=1, selectmode="browse")
+        self.outline_violation_table = ttk.Treeview(result_tables, columns=("item", "kind", "edge", "point"), show="headings", height=1, selectmode="browse")
         for key, title, width in (("item", "越界项", 65), ("kind", "类型", 135), ("edge", "板框位置", 120), ("point", "定位坐标 / mm", 230)):
             self.outline_violation_table.heading(key, text=title, anchor="w")
             self.outline_violation_table.column(key, width=self._px(width), minwidth=self._px(55), anchor="w", stretch=True)
-        self.outline_violation_table.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+        self.outline_violation_table.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         self.outline_violation_table.grid_remove()
         self.outline_violation_table.bind("<<TreeviewSelect>>", self._outline_table_selected)
         self.outline_violation_table.bind("<Return>", self._outline_table_selected)
         self.outline_violation_table.bind("<space>", self._outline_table_selected)
-        detail_head = ttk.Frame(result_area, style="Sheet.TFrame")
-        detail_head.grid(row=3, column=0, sticky="ew", pady=(5, 4))
+        detail_head = ttk.Frame(detail_side, style="Sheet.TFrame")
+        detail_head.grid(row=0, column=0, sticky="ew", pady=(0, 5))
         ttk.Label(detail_head, text="定位与计算依据", style="Caption.TLabel").pack(side="left")
-        ttk.Label(detail_head, text="蓝：选检 / PCB    灰：底板    红：失败    墨色环：已选", style="Caption.TLabel").pack(side="left", padx=(12, 0))
         ttk.Button(detail_head, text="复制详情", command=self._copy_detail).pack(side="right")
-        detail_box = ttk.Frame(result_area, style="Sheet.TFrame")
-        detail_box.grid(row=4, column=0, sticky="nsew")
+        detail_box = ttk.Frame(detail_side, style="Sheet.TFrame")
+        detail_box.grid(row=1, column=0, sticky="nsew")
         detail_box.columnconfigure(0, weight=1)
         detail_box.rowconfigure(0, weight=1)
-        self.detail_label = tk.Text(detail_box, height=4, wrap="word", background="#f4f6f7", foreground=INK,
+        self.detail_label = tk.Text(detail_box, width=28, height=4, wrap="word", background="#f4f6f7", foreground=INK,
                                     relief="flat", borderwidth=0, highlightthickness=0,
                                     font=("Microsoft YaHei UI", 10), padx=self._px(9), pady=self._px(6), state="disabled")
         self.detail_label.grid(row=0, column=0, sticky="nsew")
@@ -287,6 +301,7 @@ class App:
         self.detail_var.trace_add("write", self._sync_detail_text)
         self._sync_detail_text()
         self.outline_detail_label = self.detail_label
+        ttk.Label(result_area, text="蓝：选检 / PCB    灰：底板 / 未选候选    红：失败    墨色环：已选", style="Caption.TLabel").grid(row=2, column=0, sticky="w", pady=(5, 0))
         sheet.bind("<Configure>", lambda e: [w.configure(wraplength=max(self._px(300), e.width-self._px(42))) for w in (self.evidence_label, self.scope_label)])
         self._build_assembly_tab()
         self._build_model_tab()
@@ -335,6 +350,16 @@ class App:
         else:
             scope = "装配净空 未配置 / 未判断"
         self.scope_var.set(f"孔位 {hole_pass}/{len(rows)} 通过    ·    板框 {outline}    ·    {scope}")
+
+    def _resize_result_split(self, event):
+        if event.width > self._px(400):
+            self.result_panes.sashpos(0, round(event.width*self._result_split_fraction))
+
+    def _remember_result_split(self, _event=None):
+        width = self.result_panes.winfo_width()
+        if width > 1:
+            self._result_split_fraction = max(.50, min(.78, self.result_panes.sashpos(0)/width))
+            self.result_panes.sashpos(0, round(width*self._result_split_fraction))
 
     def _fit_view(self):
         self.viewport.auto_fit = True
@@ -1804,7 +1829,7 @@ class App:
             return None
         self._last_report_paths = paths
         self.open_report_button.state(["!disabled"])
-        self.status_var.set(f"已导出 HTML 和 JSON 检查报告至：{Path(paths['html']).parent}。点击“打开报告”查看。")
+        self.status_var.set(f"已导出 HTML 和 JSON 检查报告至文件夹“{Path(paths['html']).parent.name}”。点击“打开报告”查看。")
         return paths
 
     def close(self):
