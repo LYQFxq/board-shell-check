@@ -194,15 +194,22 @@ def _trial(data,directory):
     origin = "，".join(number(x) for x in part["origin_mm"])
     window = part["measured_window_mm"]
     holes = part["datum_holes_mm"]
+    info = data["trial"]
+    sides = {"left":"左","right":"右","top":"上","bottom":"下"}
+    critical = "　·　".join(f'{k} 版靠{ sides[v["side"]] }边 {number(v["margin_mm"],5)} mm'
+                          for k,v in info["critical"].items())
     return f"""<section class="card"><h2>05　局部试件　·　未实物试装</h2>
     <div class="two"><div>{mesh_view(directory)}</div><div>
     <p class="note">同一前窗，保留两个定位孔</p><div class="metric">{width} <span>mm</span></div>
+    <p><b>最小余量　{critical}</b></p>
     <p>试件原点在壳体坐标 ({origin})，轴向不变。</p>
     <p>前壁厚 {number(part["wall_mm"])} mm　底厚 {number(part["floor_mm"])} mm</p>
     <p>两孔中心距 {number(holes[1][0]-holes[0][0])} mm　孔径约 {number(part["diameters_mm"][0])} mm</p>
     <p>回读窗宽 {number(window[2]-window[0])} mm　窗高 {number(window[3]-window[1])} mm</p>
     <p class="note">最大数字回读偏差 {part["max_deviation_mm"]:.8f} mm，未包含打印或装配误差。</p>
-    <div class="panel">两版板分别定位。按装配参数垫高，并在后方另加等高支撑，禁止悬臂压紧。
+    <p>几何体积 {info["coupon_mm3"]/1000:.2f} / {info["tray_mm3"]/1000:.2f} cm³，约占下壳 {info["fraction"]:.1%}。</p>
+    <p class="note">仅比较模型实体体积，实际耗材和工时需由切片和试打核实。</p>
+    <div class="panel">两版板分别定位。支柱高 {number(info["standoff_mm"])} mm，后方另加等高支撑，避免悬臂压紧。
     试件仅覆盖前排孔与前壁，不能代替整壳、上盖、工具及线缆试装。</div></div></div>
     <nav class="links"><a href="front-coupon.stl" download>局部试件 STL</a><a href="revised-tray.stl" download>改版下壳 STL</a>
     <a href="layout-reference.dxf" download>板坐标参考 DXF</a><a href="revised-front.dxf" download>前窗 DXF</a>

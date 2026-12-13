@@ -62,6 +62,20 @@ class FlowTests(unittest.TestCase):
             new,_=read_tray(folder/"revised-tray.stl")
             self.assertEqual(new.window,(34.26,7.6,48.82,25.4))
             self.assertEqual(inspect_coupon(folder/"front-coupon.stl",new),meta["print"])
+            trial=meta["trial"]
+            self.assertEqual(trial["standoff_mm"],8)
+            self.assertEqual(trial["critical"]["A"]["side"],"left")
+            self.assertEqual(trial["critical"]["B"]["side"],"right")
+            for b in "AB":
+                self.assertAlmostEqual(trial["critical"][b]["margin_mm"],.70,places=5)
+            import math
+            hole=32*1.6**2*math.sin(math.pi/32)
+            win=14.56*17.8
+            coupon=(80*14.5-2*hole)*1.5+(80*32-win)*1.5
+            tray=(120*100-4*hole)*1.5+(87*67-84*64)*32-win*1.5
+            self.assertAlmostEqual(trial["coupon_mm3"],coupon,places=2)
+            self.assertAlmostEqual(trial["tray_mm3"],tray,places=2)
+            self.assertAlmostEqual(trial["fraction"],coupon/tray,places=5)
             self.assertEqual(load_assembly_file(folder/"revised-assembly.json")["ports"][0]["required_clearance_mm"],.7)
             guide=read_dxf(folder/"layout-reference.dxf",require_holes=False)
             self.assertIn("A_AFTER_ANCHOR",[a["layer"] for a in guide["areas"]])

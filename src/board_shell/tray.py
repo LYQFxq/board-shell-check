@@ -281,6 +281,17 @@ def coupon_bytes(tray):
     return _binary(_surface(tray,bounds),offset),offset
 
 
+def volume_mm3(path):
+    """Signed tetrahedron sum for a re-opened member of the verified family."""
+    def six_times(face):
+        (ax,ay,az),(bx,by,bz),(cx,cy,cz) = face
+        return ax*(by*cz-bz*cy)+ay*(bz*cx-bx*cz)+az*(bx*cy-by*cx)
+    value = math.fsum(map(six_times,_clean(path)["triangles_mm"]))/6
+    if not math.isfinite(value) or value <= 0:
+        raise ValidationError("网格体积异常，请检查面朝向。")
+    return value
+
+
 def inspect_coupon(path, tray):
     """Measure the local file back in the common frame, independent of triangle order."""
     mesh = _clean(path)
@@ -301,7 +312,7 @@ def inspect_coupon(path, tray):
     foot = _rectangle(tail["areas"][0]["points"])[1]
     base = foot[2]-foot[0]
     front = _front(mesh,(edge[1]+edge[3])/2)
-    measured = [v+origin[j%2*2] for j,v in enumerate(front)]
+    measured = [v+shift for v,shift in zip(front,(origin[0],origin[2])*2)]
     holes = [[h["x"]+origin[0],h["y"]+origin[1]] for h in floor["holes"]]
     deviations = [abs(u-v) for u,v in zip(measured,tray.window)]
     deviations.extend([abs(base-tray.floor),abs(thickness-tray.wall)])

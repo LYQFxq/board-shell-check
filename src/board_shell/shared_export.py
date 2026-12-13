@@ -16,7 +16,7 @@ from .core import ValidationError, _rectangle
 from .input_guard import check_destination
 from .report import export_report, _safe_metadata
 from .shared import solve_windows
-from .tray import read_tray, stl_bytes, coupon_bytes, inspect_coupon
+from .tray import read_tray, stl_bytes, coupon_bytes, inspect_coupon, volume_mm3
 
 
 def _json(path,value):
@@ -101,7 +101,18 @@ def _proof(directory,pair,result):
     local.write_bytes(data)
     checked = inspect_coupon(local,reread)
     guide = _layout_reference(directory,result,reverse["boards"])
-    return after, panel, {"print":checked,"post_constraints":reverse["boards"],
+    part,full = volume_mm3(local),volume_mm3(target)
+    if part >= full:
+        raise ValidationError("局部件体积与壳体不符。")
+    critical = {}
+    for key,item in reverse["boards"].items():
+        margins = item["port"]["margins_mm"]
+        side = min(margins,key=margins.get)
+        critical[key] = {"side":side,"margin_mm":margins[side]}
+    trial = {"coupon_mm3":part,"tray_mm3":full,"fraction":part/full,"critical":critical,
+             "standoff_mm":assembly["stack"]["standoff_mm"],
+             "scope":"仅为本次两个已复核 STL 的几何体积比，未切片或实打。"}
+    return after, panel, {"print":checked,"trial":trial,"post_constraints":reverse["boards"],
                           "guide_layers":guide,"revised_shell":asdict(reread),
                           "revised_sha256":panel["source_sha256"]}
 
