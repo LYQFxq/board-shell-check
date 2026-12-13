@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from .ui_outline import segment_part
 from .ui_theme import BLUE, RED, AMBER, MUTED, INK, WHITE, BORDER, FACE
 
 
@@ -110,13 +111,3 @@ def draw_section(app,c,w,h):
                   anchor="ne",fill=AMBER if issues else MUTED,font=(FACE,9))
     c.create_text(w/2,h-px(20),text="点选圆孔可定位已有配对。橙色为粗网格孔或未支持特征，孔号仅在本截面有效。",
                   fill=MUTED,font=(FACE,9),width=w-px(32),justify="center")
-
-
-def segment_part(item):
-    """Interpolate the actual outside portion of a measured edge, if present."""
-    line=item.get("segment")
-    bounds=item.get("outside_t")
-    if line and bounds:
-        a,b=line
-        return [[u+(v-u)*t for u,v in zip(a,b)] for t in bounds]
-    return line

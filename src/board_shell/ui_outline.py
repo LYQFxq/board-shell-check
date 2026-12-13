@@ -60,3 +60,13 @@ def outline_detail(index, item, basis):
     text += "\n" + "；".join(details) + "。"
     text += "\n依据：" + basis + "。请核对凹口/允许轮廓、原点与轴向，修改后重新检查。"
     return text
+
+
+def segment_part(item):
+    """Interpolate the actual outside portion of a measured edge, if present."""
+    line=item.get("segment")
+    bounds=item.get("outside_t")
+    if line and bounds:
+        a,b=line
+        return [[u+(v-u)*t for u,v in zip(a,b)] for t in bounds]
+    return line

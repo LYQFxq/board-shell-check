@@ -120,6 +120,27 @@ def _fmt(value):
     return "—" if value is None else f"{value:.4f}"
 
 
+def scope_summary(result):
+    """One consistent checks-in-scope summary for the desktop and exported report."""
+    rows = result.get("rows", [])
+    hole_pass = sum(_state(row)=="pass" for row in rows)
+    outline = "通过" if result.get("outline_passed") is True else "不通过" if result.get("outline_passed") is False else "未判定"
+    assembly = result.get("assembly")
+    if assembly:
+        def group(rows):
+            statuses = {r.get("status") for r in rows}
+            return "不通过" if "fail" in statuses else "通过" if statuses=={"pass"} else "资料不足"
+        height = group(assembly.get("height_rows", [])) if assembly.get("stack_passed", True) else "不通过"
+        ports = group(assembly.get("port_rows", []))
+        local = assembly.get("obstacle_check")
+        declared=bool(((result.get("config") or {}).get("assembly") or {}).get("obstacles"))
+        obs=group(local["rows"]) if local else "资料不足" if declared else "未判断"
+        scope = f"高度 {height}    ·    接口 {ports}    ·    局部 {obs}"
+    else:
+        scope = "装配净空 未配置 / 未判断"
+    return f"孔位 {hole_pass}/{len(rows)} 通过    ·    板框 {outline}    ·    {scope}"
+
+
 def stack_metric(assembly):
     stack = assembly.get("stack", {})
     if assembly.get("missing") or "pcb_top_z_mm" not in stack:

@@ -32,7 +32,7 @@ from .ui_review import ReviewTab
 from .ui_variant import edit_variant
 from .ui_diagrams import draw_magnifier, draw_section, segment_part
 from .ui_mesh import draw_mesh
-from .review import candidate_scope, issues, stack_metric
+from .review import candidate_scope, issues, scope_summary, stack_metric
 from .viewport import Viewport
 try:
     from .stl import read_stl, slice_stl
@@ -427,23 +427,7 @@ class App:
             label = "待检查" if self.assembly_data else "文件未就绪" if self.assembly_path else "未配置 / 未判断"
             self.scope_var.set("孔位 待检查    ·    板框 待检查    ·    装配净空 " + label)
             return
-        rows = result.get("rows", [])
-        hole_pass = sum(row_status(row)=="pass" for row in rows)
-        outline = "通过" if result.get("outline_passed") is True else "不通过" if result.get("outline_passed") is False else "未判定"
-        assembly = result.get("assembly")
-        if assembly:
-            def group(rows):
-                statuses = {r.get("status") for r in rows}
-                return "不通过" if "fail" in statuses else "通过" if statuses=={"pass"} else "资料不足"
-            height = group(assembly.get("height_rows", [])) if assembly.get("stack_passed", True) else "不通过"
-            ports = group(assembly.get("port_rows", []))
-            local = assembly.get("obstacle_check")
-            declared=bool(((result.get("config") or {}).get("assembly") or {}).get("obstacles"))
-            obs=group(local["rows"]) if local else "资料不足" if declared else "未判断"
-            scope = f"高度 {height}    ·    接口 {ports}    ·    局部 {obs}"
-        else:
-            scope = "装配净空 未配置 / 未判断"
-        self.scope_var.set(f"孔位 {hole_pass}/{len(rows)} 通过    ·    板框 {outline}    ·    {scope}")
+        self.scope_var.set(scope_summary(result))
 
     def _resize_result_split(self, event):
         if event.width > self._px(400):

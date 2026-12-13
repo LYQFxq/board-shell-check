@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 from . import __version__
+from .review import scope_summary
+from .report_view import report_header, scroll_table, stylesheet, outline_overlay, local_ranges
 
 
 def _state(status):
@@ -16,10 +18,15 @@ def _number(value, digits=3):
     return "—" if value is None else f"{float(value):.{digits}f}"
 
 
-def _table(headers, rows):
+def _table(headers, rows, states=None):
     esc = lambda value: html.escape(str(value))
-    return '<table><thead><tr>' + ''.join('<th>'+esc(v)+'</th>' for v in headers) + '</tr></thead><tbody>' + ''.join(
-        '<tr>' + ''.join('<td>'+esc(v)+'</td>' for v in row) + '</tr>' for row in rows) + '</tbody></table>'
+    titles = "".join("<th>"+esc(v)+"</th>" for v in headers)
+    content = []
+    for i, row in enumerate(rows):
+        style = {"fail": ' class="problem"', "incomplete": ' class="missing"'}.get(
+            states[i] if states is not None else None, "")
+        content.append(f"<tr{style}>"+ "".join(f"<td>{esc(v)}</td>" for v in row)+"</tr>")
+    return scroll_table("<table><thead><tr>"+titles+"</tr></thead><tbody>"+ "".join(content)+"</tbody></table>")
 
 
 def _is_stl(panel):
@@ -129,7 +136,7 @@ def _obstacle_sections(assembly):
     table = _table(["障碍", "对象", "平面净距", "竖向净距", "高度方向重叠", "最小净距", "要求", "判定"], [
         [r["obstacle_id"], r["ref"],
          *[_number(r.get(k)) for k in ("xy_gap_mm", "z_gap_mm", "z_overlap_mm", "clearance_mm",
-                                        "required_clearance_mm")], r["message"]] for r in check["rows"]])
+                                        "required_clearance_mm")], r["message"]] for r in check["rows"]], [r['status'] for r in check['rows']])
     description = []
     for ob in check["obstacles"]:
         low, high = ob["z_range_mm"]
@@ -141,7 +148,7 @@ def _obstacle_sections(assembly):
 <p>{html.escape(" ｜ ".join(description))}</p>
 <p>最小净距由平面和竖向净距合成。只有平面内部相交且高度方向重叠，才标为包络干涉或侵入禁区。
 表中高度方向重叠只表示 Z 区间交集长度，不代表最小移出距离。净距不足与实际重叠分列。</p>
-{table}</section>'''
+{local_ranges(check)}{table}</section>'''
 
 
 def _assembly_sections(result):
@@ -154,12 +161,12 @@ def _assembly_sections(result):
     height_table = _table(["位号", "面", "安装包络高", "Z最低", "Z最高", "实际净距", "所需净距", "碰撞量", "判定 / 缺项"], [
         [r.get("ref", "—"), r.get("side", "—"), *[_number(r.get(key)) for key in
          ("max_height_mm", "z_min_mm", "z_max_mm", "clearance_mm", "required_clearance_mm", "actual_collision_mm")],
-         _state(r["status"]) + (" · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in heights])
+         _state(r["status"]) + (" · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in heights], [r['status'] for r in heights])
     port_table = _table(["接口", "侧板", "左余量", "右余量", "下余量", "上余量", "凹入深度", "朝向", "判定 / 缺项"], [
         [r.get("ref", r.get("id", "—")), r.get("wall_id", "—"),
          *[_number(r.get("margins_mm", {}).get(key)) for key in ("left", "right", "bottom", "top")],
          _number(r.get("recess_mm")), "通过" if r.get("orientation_passed") else "—" if r.get("status")=="incomplete" else "不符",
-         _state(r["status"]) + (" · " + r.get("message", "") + " · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in ports])
+         _state(r["status"]) + (" · " + r.get("message", "") + " · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in ports], [r['status'] for r in ports])
     sources = _table(["对象", "尺寸依据", "说明"], [[r.get("ref", r.get("id", "—")),
         r.get("source", {}).get("title", "未提供") if isinstance(r.get("source"), dict) else "未提供",
         r.get("source", {}).get("notes", "") if isinstance(r.get("source"), dict) else ""] for r in heights + ports])
@@ -168,8 +175,8 @@ def _assembly_sections(result):
                   f'盖板内面 Z={_number(stack["lid_inner_z_mm"])} mm。' +
                   ("板厚层通过。" if assembly.get("stack_passed") else "板厚层不通过。")) if stack else "堆叠尺寸缺失。"
     return f'''{_obstacle_sections(assembly)}
-<h2>元件高度与盖板间隙 · mm</h2><p>{esc(stack_info)}安装包络高是有来源的显式输入，XY与姿态来自原生PCB。未提供的高度不会按零计算。</p>
-{_height_svg(assembly)}{height_table}<h2>侧板接口开孔 · U-Z投影 / mm</h2>
+<h2 id="heights">元件高度与盖板间隙 · mm</h2><p>{esc(stack_info)}安装包络高是有来源的显式输入，XY与姿态来自原生PCB。未提供的高度不会按零计算。</p>
+{_height_svg(assembly)}{height_table}<h2 id="ports">侧板接口开孔 · U-Z投影 / mm</h2>
 <p>正余量表示开孔向包络之外的余量；负值表示越出开孔。还须同时满足所需余量、朝向和凹入深度设置。</p>
 {''.join(_port_svg(r) for r in ports)}{port_table}<h2>机械输入依据</h2>{sources}
 <p>{esc('；'.join(assembly.get('notes', [])))}</p>'''
@@ -257,11 +264,11 @@ def _write_report_files(target_dir, pcb, panel, config, result, source_info=None
     jp.write_text(json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), "utf-8")
     esc = lambda s: html.escape(str(s))
     rows = result.get("rows", [])
-    table = "".join("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in [
+    table = _table(["孔","PCB X","PCB Y","底板 X","底板 Y","ΔX","ΔY","距离","PCB Ø","底板 Ø","判定"], [[
         r.get("name", r.get("pcb_id", "")), f'{r["pcb_x"]:.4f}', f'{r["pcb_y"]:.4f}',
         f'{r["panel_x"]:.4f}', f'{r["panel_y"]:.4f}', f'{r["dx"]:+.4f}', f'{r["dy"]:+.4f}',
         f'{r["distance"]:.4f}', f'{r["pcb_diameter"]:.3f}', f'{r["panel_diameter"]:.3f}',
-        _hole_label(r)]) + "</tr>" for r in rows)
+        _hole_label(r)] for r in rows], [_hole_status(r) for r in rows])
     svg = _svg(pcb, panel, config, result)
     passed = result["passed"]
     status = result.get("status", "pass" if passed else "fail")
@@ -277,26 +284,26 @@ def _write_report_files(target_dir, pcb, panel, config, result, source_info=None
             f'<li>B{i} · 顶点 ({p["point"][0]:.5f}, {p["point"][1]:.5f}) 至允许范围最近距离 {p["distance_mm"]:.6f} mm</li>'
             for i, p in enumerate(result["outline_violations"], 1)) + '</ul>'
     outline_status = "通过" if result.get("outline_passed") else "不通过"
-    obstacle = (result.get("assembly") or {}).get("obstacle_check")
-    local_result = _state(obstacle["status"]) if obstacle else "未判断"
-    scope_line = (f'孔位通过 {sum(row["passed"] for row in rows)}/{len(rows)}  ·  板框{outline_status}'
-                  f'  ·  局部障碍{local_result}')
+    scope_line = scope_summary(result)
     legend = ("蓝色：变换后的PCB；灰色：所选STL截面与拟合圆孔；红色：确定超差；琥珀色：孔位/网格精度信息不足。" if is_stl else
               "蓝色：变换后的 PCB；灰色：DXF 安装范围与底板孔；红色：超差孔中心及连线。")
+    if result.get("outline_passed") is False:
+        legend += " 红色菱形标记越界定位点，粗红线标记越界边段。"
     criterion = ("STL判定需结合下列中心距区间和网格质量；仅针对该输入网格及所选截面。" if is_stl else "")
     hp = target / "检查报告.html"
-    hp.write_text(f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>板壳校核检查报告</title>
-<style>body{{font:15px "Microsoft YaHei",sans-serif;color:#20262b;background:#f5f6f7;margin:32px auto;max-width:1120px;padding:0 24px}}header{{border-bottom:2px solid #252b30;padding-bottom:20px}}h1{{font-size:26px}}h2{{font-size:18px;margin-top:30px}}p{{line-height:1.7}}.status{{font-size:24px;color:{status_color}}}svg{{background:white;max-height:440px;width:100%;border:1px solid #dce0e3}}table{{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums}}th,td{{padding:12px 8px;text-align:right;border-bottom:1px solid #e1e4e7;font-size:13px}}th:first-child,td:first-child{{text-align:left}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:18px;font-size:12px}}footer{{color:#5f666d;margin:28px 0}}@media print{{body{{background:white;margin:0;max-width:none}}}}</style>
-<header>钣金协同工作台 · 板壳校核 <small>{esc(__version__)} 本地预览版</small><h1>PCB 与机壳装配校核报告</h1>
-<p class="status">{esc(_state(status))}</p><p>{esc(scope_line)}</p><p>{esc(payload['created_local'])} · {esc(pcb.get('pcb_id',''))}</p></header>
-<h2>叠图 · 毫米坐标</h2>{svg}<p>{esc(legend)}</p>
+    header = report_header(__version__, payload, scope_line, _state(status))
+    hp.write_text(f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>板壳校核检查报告</title><style>{stylesheet(status_color)}</style></head><body>
+{header}
+<main><h2 id="overlay">叠图 · 毫米坐标</h2>{svg}<p>{esc(legend)}</p>
 <p>{esc(payload['scope'])}</p><p>{esc(warnings)}</p>
-{stl_provenance}<h2>安装孔中心偏差</h2><p>判定：欧氏中心距离 ≤ {esc(config.get('tolerance_mm', 0.3))} mm。{esc(criterion)}原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
-<table><thead><tr>{''.join('<th>'+x+'</th>' for x in ['孔','PCB X','PCB Y','底板 X','底板 Y','ΔX','ΔY','距离','PCB Ø','底板 Ø','判定'])}</tr></thead><tbody>{table}</tbody></table>
-{stl_precision}<h2>板框与允许安装范围 · {outline_status}</h2><p>{esc(edges)}</p><p>上列四向数值为外包越界参考。以板框外侧点到允许范围的最近欧氏距离判定，边界容差为 {esc(config.get('edge_tolerance_mm', 0.01))} mm。</p>{stl_outline}
+{stl_provenance}<h2 id="holes">安装孔中心偏差</h2><p>孔位要求为欧氏中心距离 ≤ {esc(config.get('tolerance_mm', 0.3))} mm。{esc(criterion)}原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
+{table}
+{stl_precision}<h2 id="outline">板框与允许安装范围 · {outline_status}</h2><p>{esc(edges)}</p><p>上列四向数值为外包越界参考。以板框外侧点到允许范围的最近欧氏距离判定，边界容差为 {esc(config.get('edge_tolerance_mm', 0.01))} mm。</p>{stl_outline}
 {_assembly_sections(result)}
-<h2>复算参数</h2><pre>{esc(settings)}</pre><h2>输入文件指纹</h2><pre>{esc(evidence)}</pre>
-<footer>{esc(payload['scope'])}。报告只代表所列文件和参数的计算结果；物理打样与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。</footer></html>''', "utf-8")
+<h2 id="settings">复算参数</h2><pre>{esc(settings)}</pre><h2 id="source-files">输入文件指纹</h2><pre>{esc(evidence)}</pre>
+</main><footer>{esc(payload['scope'])}。报告只代表所列文件和参数的计算结果。实物试装与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。<a href="#top">回到检查结论 ↑</a></footer></body></html>''', "utf-8")
     return {"html": str(hp), "json": str(jp)}
 
 
@@ -318,5 +325,6 @@ def _svg(pcb, panel, config, result):
         items.append(f'<circle cx="{row["pcb_x"]}" cy="{-row["pcb_y"]}" r="{row["pcb_diameter"]/2}" fill="none" stroke="{color}" stroke-width=".22"/>')
         items.append(f'<line x1="{row["panel_x"]}" y1="{-row["panel_y"]}" x2="{row["pcb_x"]}" y2="{-row["pcb_y"]}" stroke="{color}" stroke-width=".3"/>')
         items.append(f'<text x="{row["pcb_x"]+2.2}" y="{-row["pcb_y"]-1.2}" fill="{color}" font-family="sans-serif" font-size="1.7">{html.escape(row["name"])}</text>')
+    items.append(outline_overlay(result))
     items.append("</svg>")
     return "".join(items)
