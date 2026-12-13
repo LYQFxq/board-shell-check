@@ -90,3 +90,23 @@ class ConstraintTests(unittest.TestCase):
             diff=design_changes(self.a,bad,"J1")
             self.assertFalse(diff["supported"])
             self.assertTrue(diff["issues"])
+
+
+    def test_two_copies_or_pins_moving_without_the_footprint_do_not_count_as_revisions(self):
+        import copy
+        from board_shell.shared import design_changes
+        self.assertFalse(design_changes(self.a,self.a,"J1")["supported"])
+        for collection in ("pins","holes"):
+            altered=copy.deepcopy(self.b)
+            if collection=="pins":
+                point=next(x for x in altered["components"] if x["ref"]=="J1")["pins"][0]
+            else:
+                point=next(x for x in altered["holes"] if x.get("component_ref")=="J1")
+            point["x"]+=.12
+            change=design_changes(self.a,altered,"J1")
+            self.assertFalse(change["supported"])
+            self.assertIn("随动"," ".join(change["issues"]))
+        stuck=copy.deepcopy(self.b)
+        stuck["holes"]=copy.deepcopy(self.a["holes"])
+        self.assertFalse(design_changes(self.a,stuck,"J1")["supported"])
+        self.assertTrue(design_changes(self.a,self.rot,"J1")["supported"])

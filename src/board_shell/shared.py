@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR
-from math import isfinite
+from math import cos, hypot, isfinite, radians, sin
 
 from .assembly import check_assembly, _is_wall_outline
 from .core import ValidationError, _number, _rectangle
@@ -47,7 +47,6 @@ def _measure(pcb, registration, model, ref, required):
 
 def _proposals(old, low, high):
     left, _, right, _ = old
-    center = (left+right)/2
     growth = _snap(max(0, high-right, left-low), up=True)
     # Shift by the smallest magnitude on a 0.01 mm grid, retaining the original width.
     min_shift, max_shift = _snap(high-right, up=True), _snap(low-left, up=False)
@@ -149,6 +148,18 @@ def _pin_delta(a, b):
     return preserved, sorted(moved)
 
 
+def _follows(first,second,old,new):
+    """Detect inconsistent pin/hole motion despite stable names in a reused footprint.
+
+    The native fixture's pin coordinates are coarser than its placement coordinates.
+    This 5 µm comparison applies to identity checks only, never to clearances.
+    """
+    angle = radians(new["rotation"]-old["rotation"])
+    x,y = first["x"]-old["x"], first["y"]-old["y"]
+    return hypot(new["x"]+cos(angle)*x-sin(angle)*y-second["x"],
+                 new["y"]+sin(angle)*x+cos(angle)*y-second["y"]) <= .005
+
+
 def design_changes(a, b, ref):
     """Conservatively restrict automatic manufacture of a coupon to a single placement ECO."""
     left, right = (_index(p["components"], "ref", "位号") for p in (a,b))
@@ -173,6 +184,10 @@ def design_changes(a, b, ref):
         pins_ok &= keep
         if not keep:
             issues.append(tag+" 的引脚、孔型或网络发生变化。")
+        elif tag == ref:
+            targets = _index(new["pins"],"id","引脚")
+            if any(not _follows(p,targets[p["id"]],old,new) for p in old["pins"]):
+                issues.append(tag+" 的引脚未随动，请检查封装的局部坐标。")
         if any(old.get(k) != new.get(k) for k in ("id", "footprint_id", "layer", "side")):
             issues.append(tag+" 的原生标识、封装或板面发生变化。")
         delta = [(new[k]-old[k]) for k in ("x","y")]
@@ -186,6 +201,8 @@ def design_changes(a, b, ref):
             unchanged += 1
     if ref not in left or ref not in right:
         issues.append("缺少目标端口位号。")
+    elif not any(c["ref"] == ref and any((c["dx_mm"],c["dy_mm"],c["angle_deg"])) for c in changes):
+        issues.append(ref+" 未检测到放置变化，请核对两份工程和改版。")
     ids = set(a.get("default_selected_hole_ids", []))
     if not ids or ids != set(b.get("default_selected_hole_ids", [])):
         issues.append("默认安装孔集合变化。")
@@ -196,11 +213,13 @@ def design_changes(a, b, ref):
         issues.append("候选孔身份变化。")
     for key in holes[0].keys() & holes[1].keys():
         first, second = holes[0][key], holes[1][key]
-        if first == second:
+        if first == second and first.get("component_ref") != ref:
             continue
         if (first.get("component_ref") != ref or second.get("component_ref") != ref or
                 any(first.get(k) != second.get(k) for k in ("component_id","pad_number","net","diameter","metallized"))):
             issues.append(f"候选孔 {first.get('name',key)} 不能仅归因于端口放置。")
+        elif ref in left and ref in right and not _follows(first,second,left[ref],right[ref]):
+            issues.append(f"候选孔 {first.get('name',key)} 未随动，请核对关联孔。")
     return {"supported": not issues, "issues": issues, "changed": changes,
             "outline_kept": outline_kept, "mounts_kept": mounts_kept, "pins_preserved": pins_ok,
             "unchanged_parts": unchanged, "part_count": len(left),
