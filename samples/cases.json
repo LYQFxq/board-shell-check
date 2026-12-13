@@ -340,6 +340,121 @@
         "H3": "S4",
         "H4": "S3"
       }
+    },
+    {
+      "id": "local-pillar",
+      "name": "局部 · 壳内圆柱穿板",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-pillar.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "local-rib",
+      "name": "局部 · 加强筋碰到 C4",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-rib.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "local-rib-tight",
+      "name": "局部 · 加强筋净距不足",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-rib-tight.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "local-rib-clear",
+      "name": "局部 · 加强筋避让后",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-rib-clear.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
+    },
+    {
+      "id": "local-rib-unknown",
+      "name": "局部 · U1 占位未知",
+      "project": "samples/control-board-family/normal/ControlInterface5V.eprj3",
+      "stl": "samples/stl-original/normal-binary.stl",
+      "stl_options": {
+        "units": "mm",
+        "axis": "z",
+        "level_mm": -1.5,
+        "max_chord_error_mm": 0.02
+      },
+      "assembly": "samples/control-enclosure/assembly-rib-unknown.json",
+      "origin_x": 20,
+      "origin_y": 20,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "pair_hints": {
+        "H1": "S1",
+        "H2": "S2",
+        "H3": "S4",
+        "H4": "S3"
+      }
     }
   ]
 }

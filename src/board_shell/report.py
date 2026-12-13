@@ -49,7 +49,7 @@ def _safe_metadata(value):
 
 
 def _clean_panel(panel):
-    keys = ("areas", "holes", "units")
+    keys = ("areas", "holes", "units", "source_sha256")
     clean = {key: panel[key] for key in keys if key in panel}
     if _is_stl(panel):
         clean.update(format=panel["format"])
@@ -120,10 +120,33 @@ def _stl_sections(panel, result):
     return provenance, precision, outline
 
 
+def _obstacle_sections(assembly):
+    check = assembly.get("obstacle_check")
+    if not check:
+        return '<p>局部障碍未判断。仅有支柱高度不能确定每根支柱的实体位置。</p>'
+    labels = {"solid": "实体", "keepout": "禁区"}
+    table = _table(["障碍", "对象", "平面净距", "竖向净距", "高度方向重叠", "最小净距", "要求", "判定"], [
+        [r["obstacle_id"], r["ref"],
+         *[_number(r.get(k)) for k in ("xy_gap_mm", "z_gap_mm", "z_overlap_mm", "clearance_mm",
+                                        "required_clearance_mm")], r["message"]] for r in check["rows"]])
+    description = []
+    for ob in check["obstacles"]:
+        low, high = ob["z_range_mm"]
+        basis = ob.get("source") or {}
+        title = basis.get("title", "缺尺寸依据") if isinstance(basis, dict) else "缺尺寸依据"
+        description.append(f'{ob["id"]} · {labels[ob["kind"]]} · Z={low:g} 至 {high:g} mm · {title}')
+    return f'''<section id="local-obstacles"><h2>局部障碍与包络 · mm</h2>
+<p>已知不通过 {check["failed_count"]} 项，资料不足 {check["incomplete_count"]} 项。{html.escape(check["scope"])}</p>
+<p>{html.escape(" ｜ ".join(description))}</p>
+<p>最小净距由平面和竖向净距合成。只有平面内部相交且高度方向重叠，才标为包络干涉或侵入禁区。
+表中高度方向重叠只表示 Z 区间交集长度，不代表最小移出距离。净距不足与实际重叠分列。</p>
+{table}</section>'''
+
+
 def _assembly_sections(result):
     assembly = result.get("assembly")
     if not assembly:
-        return ""
+        return "<p>本次只检查二维孔位与板框。高度、接口和局部障碍均未判断。</p>"
     esc = lambda value: html.escape(str(value))
     heights = assembly.get("height_rows", [])
     ports = assembly.get("port_rows", [])
@@ -139,7 +162,12 @@ def _assembly_sections(result):
     sources = _table(["对象", "尺寸依据", "说明"], [[r.get("ref", r.get("id", "—")),
         r.get("source", {}).get("title", "未提供") if isinstance(r.get("source"), dict) else "未提供",
         r.get("source", {}).get("notes", "") if isinstance(r.get("source"), dict) else ""] for r in heights + ports])
-    return f'''<h2>元件高度与盖板间隙 · mm</h2><p>{esc(_state(assembly['status']))}。安装包络高是有来源的显式输入，XY与姿态来自原生PCB；未提供的高度不会按零计算。</p>
+    stack = assembly.get("stack", {})
+    stack_info = (f'板底 Z={_number(stack["pcb_bottom_z_mm"])}，板顶 Z={_number(stack["pcb_top_z_mm"])}，'
+                  f'盖板内面 Z={_number(stack["lid_inner_z_mm"])} mm。' +
+                  ("板厚层通过。" if assembly.get("stack_passed") else "板厚层不通过。")) if stack else "堆叠尺寸缺失。"
+    return f'''{_obstacle_sections(assembly)}
+<h2>元件高度与盖板间隙 · mm</h2><p>{esc(stack_info)}安装包络高是有来源的显式输入，XY与姿态来自原生PCB。未提供的高度不会按零计算。</p>
 {_height_svg(assembly)}{height_table}<h2>侧板接口开孔 · U-Z投影 / mm</h2>
 <p>正余量表示开孔向包络之外的余量；负值表示越出开孔。还须同时满足所需余量、朝向和凹入深度设置。</p>
 {''.join(_port_svg(r) for r in ports)}{port_table}<h2>机械输入依据</h2>{sources}
@@ -218,6 +246,8 @@ def _write_report_files(target_dir, pcb, panel, config, result, source_info=None
     is_stl = _is_stl(clean_panel)
     scope = ("所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配" if is_stl else
              "直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配")
+    if result.get("assembly", {}).get("obstacle_check"):
+        scope += "。包含已声明的局部静态包络，未扣除板孔与内槽，不检查安装路径或任意三维实体。"
     payload = {"schema": "board-shell-check/report-2", "software": "钣金协同工作台 · 板壳校核 " + __version__,
                "created_local": datetime.now().astimezone().isoformat(timespec="seconds"),
                "scope": scope,
@@ -241,6 +271,15 @@ def _write_report_files(target_dir, pcb, panel, config, result, source_info=None
     overrun = result.get("board_overrun", {})
     edges = " / ".join(f"{k}: {float(v):.4f} mm" for k, v in overrun.items())
     stl_provenance, stl_precision, stl_outline = _stl_sections(clean_panel, result)
+    if not is_stl and result.get("outline_violations"):
+        stl_outline = '<ul>' + ''.join(
+            f'<li>B{i} · 顶点 ({p["point"][0]:.5f}, {p["point"][1]:.5f}) 至允许范围最近距离 {p["distance_mm"]:.6f} mm</li>'
+            for i, p in enumerate(result["outline_violations"], 1)) + '</ul>'
+    outline_status = "通过" if result.get("outline_passed") else "不通过"
+    obstacle = (result.get("assembly") or {}).get("obstacle_check")
+    local_result = _state(obstacle["status"]) if obstacle else "未判断"
+    scope_line = (f'孔位通过 {sum(row["passed"] for row in rows)}/{len(rows)}  ·  板框{outline_status}'
+                  f'  ·  局部障碍{local_result}')
     legend = ("蓝色：变换后的PCB；灰色：所选STL截面与拟合圆孔；红色：确定超差；琥珀色：孔位/网格精度信息不足。" if is_stl else
               "蓝色：变换后的 PCB；灰色：DXF 安装范围与底板孔；红色：超差孔中心及连线。")
     criterion = ("STL判定需结合下列中心距区间和网格质量；仅针对该输入网格及所选截面。" if is_stl else "")
@@ -248,12 +287,12 @@ def _write_report_files(target_dir, pcb, panel, config, result, source_info=None
     hp.write_text(f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>板壳校核检查报告</title>
 <style>body{{font:15px "Microsoft YaHei",sans-serif;color:#20262b;background:#f5f6f7;margin:32px auto;max-width:1120px;padding:0 24px}}header{{border-bottom:2px solid #252b30;padding-bottom:20px}}h1{{font-size:26px}}h2{{font-size:18px;margin-top:30px}}p{{line-height:1.7}}.status{{font-size:24px;color:{status_color}}}svg{{background:white;max-height:440px;width:100%;border:1px solid #dce0e3}}table{{width:100%;border-collapse:collapse;background:white;font-variant-numeric:tabular-nums}}th,td{{padding:12px 8px;text-align:right;border-bottom:1px solid #e1e4e7;font-size:13px}}th:first-child,td:first-child{{text-align:left}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:18px;font-size:12px}}footer{{color:#5f666d;margin:28px 0}}@media print{{body{{background:white;margin:0;max-width:none}}}}</style>
 <header>钣金协同工作台 · 板壳校核 <small>{esc(__version__)} 本地预览版</small><h1>PCB 与机壳装配校核报告</h1>
-<p class="status">{esc(_state(status))}</p><p>{esc(payload['created_local'])} · {esc(pcb.get('pcb_id',''))}</p></header>
+<p class="status">{esc(_state(status))}</p><p>{esc(scope_line)}</p><p>{esc(payload['created_local'])} · {esc(pcb.get('pcb_id',''))}</p></header>
 <h2>叠图 · 毫米坐标</h2>{svg}<p>{esc(legend)}</p>
 <p>{esc(payload['scope'])}</p><p>{esc(warnings)}</p>
 {stl_provenance}<h2>安装孔中心偏差</h2><p>判定：欧氏中心距离 ≤ {esc(config.get('tolerance_mm', 0.3))} mm。{esc(criterion)}原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
 <table><thead><tr>{''.join('<th>'+x+'</th>' for x in ['孔','PCB X','PCB Y','底板 X','底板 Y','ΔX','ΔY','距离','PCB Ø','底板 Ø','判定'])}</tr></thead><tbody>{table}</tbody></table>
-{stl_precision}<h2>板框与允许安装范围</h2><p>{esc(edges)}</p><p>边界容差：{esc(config.get('edge_tolerance_mm', 0.01))} mm。单位均为 mm。</p>{stl_outline}
+{stl_precision}<h2>板框与允许安装范围 · {outline_status}</h2><p>{esc(edges)}</p><p>上列四向数值为外包越界参考。以板框外侧点到允许范围的最近欧氏距离判定，边界容差为 {esc(config.get('edge_tolerance_mm', 0.01))} mm。</p>{stl_outline}
 {_assembly_sections(result)}
 <h2>复算参数</h2><pre>{esc(settings)}</pre><h2>输入文件指纹</h2><pre>{esc(evidence)}</pre>
 <footer>{esc(payload['scope'])}。报告只代表所列文件和参数的计算结果；物理打样与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。</footer></html>''', "utf-8")

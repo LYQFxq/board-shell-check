@@ -204,11 +204,18 @@ def check_assembly(pcb, config, assembly):
             raise ValidationError("接口编号不能为空或重复。同一器件的多个开口须分别指定 id。")
         port_rows = [_check_port(port, components, profiles, walls, top, config) for port in ports]
     statuses = [r["status"] for r in height_rows + port_rows]
+    extra = {}
+    if "obstacles" in assembly:
+        from .obstacles import check_obstacles
+        obstacles = check_obstacles(pcb, config, assembly["obstacles"],
+                                    components, profiles, height_rows, stack)
+        extra["obstacle_check"] = obstacles
+        statuses.append(obstacles["status"])
     if not stack_passed:
         statuses.append("fail")
     # Unknown information always prevents a complete pass, even alongside a known collision.
     status = "incomplete" if "incomplete" in statuses else "fail" if "fail" in statuses else "pass"
-    return {"status": status, "passed": status == "pass", "height_rows": height_rows,
+    return {**extra, "status": status, "passed": status == "pass", "height_rows": height_rows,
             "port_rows": port_rows, "stack": stack, "stack_passed": stack_passed,
             "notes": ["器件高度是明确的安装包络输入，位置和姿态来自本次原生 PCB；缺值不按零处理。",
                       "侧板检查为正交矩形包络的U-Z投影与凹入深度，不验证插拔路径、线缆弯曲、工具可达或一般三维干涉。"]}
