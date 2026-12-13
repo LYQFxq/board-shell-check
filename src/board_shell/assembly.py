@@ -7,11 +7,11 @@ does not claim general 3D collision, screw fit, cable paths or electrical tests.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 from pathlib import Path
 
 from .core import ValidationError, _number, _xy, transform_point
+from .input_guard import read_object
 
 
 def _positive(value, label, zero=False):
@@ -46,7 +46,7 @@ def _rotate(point, degrees):
 
 
 def _source_valid(source):
-    return (isinstance(source, dict) and source.get("kind") in {"datasheet", "assembly_spec", "measurement"}
+    return (isinstance(source, dict) and source.get("kind") in ("datasheet", "assembly_spec", "measurement")
             and isinstance(source.get("title"), str) and bool(source["title"].strip()))
 
 
@@ -56,13 +56,11 @@ def load_assembly_file(path):
     source = Path(path).resolve()
     if source.suffix.lower() != ".json" or not source.is_file():
         raise ValidationError("请选择存在的装配参数 JSON 文件。")
-    raw = source.read_bytes()
+    with source.open("rb") as stream:
+        raw = stream.read(4 * 1024 * 1024 + 1)
     if len(raw) > 4 * 1024 * 1024:
         raise ValidationError("装配参数文件过大，请使用独立样件配置。")
-    try:
-        data = json.loads(raw.decode("utf-8-sig"))
-    except (ValueError, UnicodeDecodeError):
-        raise ValidationError("装配参数不是有效的 UTF-8 JSON。") from None
+    data = read_object(raw, "装配参数")
     if not isinstance(data, dict) or data.get("schema") != "board-shell-assembly/1" or data.get("units") != "mm":
         raise ValidationError("装配参数需要 schema=board-shell-assembly/1，units=mm。")
     files = {source.name: hashlib.sha256(raw).hexdigest()}
@@ -186,7 +184,7 @@ def check_assembly(pcb, config, assembly):
         if not isinstance(wall, dict):
             raise ValidationError("每个侧板基准必须是参数对象。")
         ident = wall.get("id")
-        if not ident or ident in walls:
+        if not isinstance(ident, str) or not ident.strip() or ident in walls:
             raise ValidationError("侧板基准 id 缺失或重复。")
         origin = _xy(wall.get("anchor_xy_mm"), "侧板原点")
         normal = _axis(wall.get("outward_xy"), "侧板外法向")
@@ -201,6 +199,9 @@ def check_assembly(pcb, config, assembly):
     else:
         if any(not isinstance(port, dict) for port in ports):
             raise ValidationError("每个接口必须是包含原生位号与投影包络的参数对象。")
+        ids = [port.get("id") or port.get("component_ref") for port in ports]
+        if any(not isinstance(k, str) or not k.strip() for k in ids) or len(set(ids)) != len(ids):
+            raise ValidationError("接口编号不能为空或重复。同一器件的多个开口须分别指定 id。")
         port_rows = [_check_port(port, components, profiles, walls, top, config) for port in ports]
     statuses = [r["status"] for r in height_rows + port_rows]
     if not stack_passed:
@@ -217,10 +218,17 @@ def _check_port(port, components, profiles, walls, board_top, config):
     ident = port.get("id") or port.get("component_ref") or "未命名接口"
     ref, wall_id = port.get("component_ref"), port.get("wall_id")
     row = {"id": ident, "ref": ref, "wall_id": wall_id, "source": port.get("source")}
-    component, wall = components.get(ref), walls.get(wall_id)
+    component = components.get(ref) if isinstance(ref, str) else None
+    wall = walls.get(wall_id) if isinstance(wall_id, str) else None
     missing = []
     if not component:
         missing.append("native_component")
+    else:
+        profile = profiles.get(ref)
+        for spec in (port, profile if isinstance(profile, dict) else {}):
+            if spec.get("footprint_id") and spec["footprint_id"] != component.get("footprint_id"):
+                missing.append("footprint_profile_mismatch")
+                break
     if not wall:
         missing.append("wall")
     if not _source_valid(port.get("source")):

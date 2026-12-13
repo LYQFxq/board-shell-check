@@ -27,7 +27,10 @@ def _is_stl(panel):
 
 
 _ABSOLUTE_PATH = re.compile(
-    r"(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]|\\\\[^\\\s]+[\\/]|(?<!:)//[^/\s]+/|file:/{1,3}|(?<![A-Za-z0-9/])/(?:Users|home|tmp|mnt|private)/|^/(?!/))",
+    # A code and a drive can be adjacent (refD:\...). Don't read the s:// in https:// as a drive.
+    r"[A-Za-z]:(?:\\|/(?!/))|(?<![A-Za-z0-9])[A-Za-z]://|\\\\[^\\\s]+[\\/]|"
+    r"(?<!:)//[^/\s]+/|file:/{1,3}|(?<![A-Za-z0-9/])/(?:Users|home|tmp|mnt|private|opt|var|srv|Volumes)/|"
+    r"(?:^|[\s=「（(])/(?![/\s])[^/\\\s]+/",
     re.I)
 
 
@@ -174,7 +177,9 @@ def _port_svg(row):
 
 
 def export_report(target_dir, pcb, panel, config, result, source_info=None):
-    from .report_delivery import publish_report_pair
+    from .input_guard import check_destination
+    from .report_delivery import publish_report_pair, REPORT_NAMES
+    check_destination(target_dir, (source_info or {}).values(), REPORT_NAMES.values())
     return publish_report_pair(target_dir, lambda stage: _write_report_files(
         stage, pcb, panel, config, result, source_info))
 

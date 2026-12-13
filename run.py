@@ -1,5 +1,6 @@
 """Desktop entry point. Python 3.12+, no application runtime dependencies."""
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -27,11 +28,12 @@ def main():
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
-    if args.ui_acceptance_output and (args.project or args.dxf or args.stl or args.version):
+    if args.ui_acceptance_output and any((args.project, args.dxf, args.stl, args.version, args.pcb,
+                                          args.config, args.assembly, args.output)):
         parser.error("--ui-acceptance-output 须独立运行 GUI，不能与命令行检查或版本查询混用。")
     # Frozen Windows applications may ignore PYTHONIOENCODING and inherit GBK.
     # The CLI contract is UTF-8 JSON, including sourced part symbols such as Ø.
-    if args.project or args.version or args.stl:
+    if not args.ui_acceptance_output:
         for stream in (sys.stdout, sys.stderr):
             if stream is not None and hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="strict")
@@ -39,6 +41,38 @@ def main():
     if args.version:
         print(__version__)
         return
+    try:
+        execute(args, parser)
+    except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
+        if not (args.project or args.stl or args.dxf):
+            raise
+        parser.error(str(exc))
+
+
+def execute(args, parser):
+    from board_shell import __version__
+    from board_shell.input_guard import check_destination, read_object
+    from board_shell.report_delivery import REPORT_NAMES
+    if not args.project and (args.dxf or args.pcb or args.config or args.assembly or (args.output and not args.stl)):
+        parser.error("二维或装配检查需要 --project 原生工程。仅检查网格时只使用 --stl 与截面参数。")
+    if not args.stl and (args.stl_units or args.section_axis or args.section_mm is not None):
+        parser.error("提供截面参数时需同时指定 --stl 。")
+    checking = bool(args.project and (args.dxf or args.stl))
+    if args.project and not checking and (args.config or args.assembly or args.output):
+        parser.error("执行检查须指定 --dxf 或 --stl 机械输入。")
+    if checking:
+        if not args.pcb or not args.config or not args.output:
+            parser.error("执行检查须同时指定 --pcb、--dxf 或 --stl、--config、--output 。")
+        check_destination(args.output, (args.project, args.dxf, args.stl, args.config, args.assembly),
+                          REPORT_NAMES.values())
+        raw = args.config.read_bytes()
+        config = read_object(raw, "配对参数")
+        if not isinstance(config.get("mechanical_input", {}), dict):
+            parser.error("mechanical_input 必须是机械输入参数对象。")
+        if config.get("assembly") is not None and not args.assembly:
+            parser.error("请用 --assembly 明确指定本次装配文件。不能把上次报告内的装配快照当作新读取的尺寸。")
+        if args.dxf and config.get("mechanical_input", {}).get("mode", "dxf") != "dxf":
+            parser.error("当前机械输入为 DXF，配置却引用了其他模式。请重新确认截面或配对。")
     stl_panel = None
     stl_options = None
     if args.stl:
@@ -66,14 +100,15 @@ def main():
         if not args.dxf and stl_panel is None:
             print(json.dumps(pcb, ensure_ascii=False, indent=2))
             return
-        if not args.pcb or not args.config or not args.output:
-            parser.error("执行检查须同时指定 --pcb、--dxf或--stl、--config、--output")
         from board_shell.core import read_dxf, check_geometry
         from board_shell.report import export_report
         panel = stl_panel if stl_panel is not None else read_dxf(args.dxf)
-        config = json.loads(args.config.read_text("utf-8-sig"))
         sources = {"project": str(args.project)}
         if stl_panel is not None:
+            saved = config.get("mechanical_input", {})
+            for key, value in {**stl_options, "source_sha256": panel["source_sha256"]}.items():
+                if key in saved and saved[key] != value:
+                    parser.error(f"STL 输入与配对配置的 {key} 不一致，请核对单位、截面和孔位配对。")
             config["mechanical_input"] = stl_options
             sources["mechanical_stl"] = str(args.stl)
         else:
@@ -83,6 +118,12 @@ def main():
             config["assembly"] = load_assembly_file(args.assembly)
             sources["assembly"] = str(args.assembly)
         result = check_geometry(pcb, panel, config)
+        from board_shell.eda import project_matches_snapshot
+        from board_shell.assembly import assembly_matches_snapshot
+        if (args.config.read_bytes() != raw or not project_matches_snapshot(args.project, pcb)
+                or hashlib.sha256((args.stl or args.dxf).read_bytes()).hexdigest() != panel["source_sha256"]
+                or (args.assembly and not assembly_matches_snapshot(args.assembly, config["assembly"]))):
+            parser.error("读取期间工程或机械输入、配对及其关联文件发生变化，请确认保存后重新检查。")
         report = export_report(args.output, pcb, panel, config, result, sources)
         print(json.dumps({"result": result, "report": report}, ensure_ascii=False, indent=2))
         return

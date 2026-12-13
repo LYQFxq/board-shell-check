@@ -32,6 +32,28 @@ def fixture():
 
 
 class AssemblyTests(unittest.TestCase):
+    def test_port_projection_refuses_a_changed_package_and_duplicate_port_names(self):
+        pcb, config, model = fixture()
+        model["component_profiles"]["J1"]["footprint_id"] = "wrong-footprint"
+        row = check_assembly(pcb, config, model)["port_rows"][0]
+        self.assertEqual(row["status"], "incomplete")
+        self.assertIn("footprint_profile_mismatch", row["missing"])
+        model["ports"].append(copy.deepcopy(model["ports"][0]))
+        with self.assertRaises(ValidationError):
+            check_assembly(pcb, config, model)
+
+    def test_duplicate_stack_fields_and_nonfinite_json_do_not_silently_change_a_check(self):
+        *_, model = fixture()
+        model["walls"][0]["openings_dxf"] = "panel.dxf"
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "assy.json"
+            (source.parent / "panel.dxf").write_bytes((ROOT / "samples/panels/normal.dxf").read_bytes())
+            for field in ('"lid_inner_z_mm":22,"lid_inner_z_mm":32', '"lid_inner_z_mm":NaN',
+                          '"lid_inner_z_mm":1e999'):
+                source.write_text(json.dumps(model).replace('"lid_inner_z_mm": 32', field), "utf-8")
+                with self.subTest(field=field), self.assertRaises(ValidationError):
+                    load_assembly_file(source)
+
     def test_assembly_snapshot_embeds_opening_and_detects_change(self):
         pcb, config, model = fixture()
         panel_path = ROOT / "samples" / "panels" / "normal.dxf"

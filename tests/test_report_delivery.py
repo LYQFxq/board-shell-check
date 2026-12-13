@@ -88,6 +88,23 @@ class PreferencesTests(unittest.TestCase):
 
 
 class ReportDeliveryTests(unittest.TestCase):
+    def test_fixed_names_cannot_replace_an_input_or_write_into_project_dependencies(self):
+        pcb, panel, config, result = fixture()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "检查结果.json"
+            source.write_text("original", encoding="utf-8")
+            project = root / "demo.eprj3"
+            project.write_text("original pcb", encoding="utf-8")
+            sources = {"assembly_json": source, "eda_project": project}
+            for target in (root, root / "pcb" / "history", root / "library"):
+                with self.subTest(target=target), self.assertRaisesRegex(ValueError, "输入|关联"):
+                    export_report(target, pcb, panel, config, result, sources)
+            self.assertEqual(source.read_text("utf-8"), "original")
+            self.assertFalse((root / "pcb").exists())
+            self.assertFalse((root / "library").exists())
+            self.assertTrue(Path(export_report(root / "reports", pcb, panel, config, result, sources)["json"]).is_file())
+
     def test_render_failure_preserves_old_pair_and_does_not_publish_new_directory(self):
         def fail_after_first_file(stage):
             (stage / REPORT_NAMES["json"]).write_text("new JSON", "utf-8")
