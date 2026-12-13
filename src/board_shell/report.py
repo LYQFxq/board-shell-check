@@ -34,12 +34,13 @@ _ABSOLUTE_PATH = re.compile(
     re.I)
 
 
-def _safe_metadata(value):
+def _safe_metadata(value, *, identifier_map=False):
     """Keep bounded summary data, never mesh triangle arrays or local paths."""
     if isinstance(value, dict):
-        return {key: _safe_metadata(item) for key, item in value.items()
+        return {key: _safe_metadata(item, identifier_map=key in {"pairs", "component_profiles"} and not identifier_map)
+                for key, item in value.items()
                 if not (isinstance(key, str) and _ABSOLUTE_PATH.search(key))
-                and (key not in {"triangles", "vertices", "faces", "raw_data", "raw_bytes", "source_path", "file_path", "path", "work_path"}
+                and (identifier_map or key not in {"triangles", "vertices", "faces", "raw_data", "raw_bytes", "source_path", "file_path", "path", "work_path"}
                      or key in {"triangles", "vertices", "faces"} and isinstance(item, int))}
     if isinstance(value, (tuple, list)):
         return [_safe_metadata(item) for item in value]
@@ -158,7 +159,7 @@ def _assembly_sections(result):
         [r.get("ref", r.get("id", "—")), r.get("wall_id", "—"),
          *[_number(r.get("margins_mm", {}).get(key)) for key in ("left", "right", "bottom", "top")],
          _number(r.get("recess_mm")), "通过" if r.get("orientation_passed") else "—" if r.get("status")=="incomplete" else "不符",
-         _state(r["status"]) + (" · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in ports])
+         _state(r["status"]) + (" · " + r.get("message", "") + " · " + ", ".join(r["missing"]) if r.get("missing") else "")] for r in ports])
     sources = _table(["对象", "尺寸依据", "说明"], [[r.get("ref", r.get("id", "—")),
         r.get("source", {}).get("title", "未提供") if isinstance(r.get("source"), dict) else "未提供",
         r.get("source", {}).get("notes", "") if isinstance(r.get("source"), dict) else ""] for r in heights + ports])

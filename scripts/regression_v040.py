@@ -124,6 +124,11 @@ def source_case(cli, work, folder, label, project, plate, assembly):
 def frozen_case(cli, work, folder, label, project, plate, assembly, exe, source):
     reference = read(source/label/"检查结果.json")
     params = source/label/"config.json"
+    packaged = exe.parent/"复现参数"
+    if packaged.is_dir():
+        standalone = packaged/(label+".json")
+        require(sha(standalone) == sha(params), label+" distributed config disagrees with source fixture")
+        params = standalone
     command = [exe, "--project", project, "--pcb", reference["pcb"]["pcb_id"], "--cli", cli,
                "--workspace", work, "--config", params, "--output", folder]
     if assembly:
@@ -172,6 +177,8 @@ def main():
                "executable_sha256":sha(exe) if exe else None, "input_sha256_before":before,
                "cases":[], "native_cases_requested":len(selected),
                "scope":"Actual fresh native reads on one host + digital fixtures. No window/media/physical acceptance."}
+    if frozen:
+        summary["input_configs_from_package"] = (frozen/"复现参数").is_dir()
     # Only code used by this non-window regression is fingerprinted here.
     files = [p for p in (ROOT/"src/board_shell").rglob("*") if p.suffix in (".py",".js")
              and not p.stem.startswith(("ui", "viewport", "display", "window", "review"))]

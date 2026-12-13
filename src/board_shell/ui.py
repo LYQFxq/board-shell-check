@@ -31,7 +31,7 @@ from .ui_outline import outline_items, outline_row, outline_detail
 from .ui_obstacles import ObstacleView
 from .ui_review import ReviewTab
 from .ui_variant import edit_variant
-from .review import issues
+from .review import candidate_scope, issues, stack_metric
 from .viewport import Viewport
 try:
     from .stl import read_stl, slice_stl
@@ -393,6 +393,16 @@ class App:
         elif kind in ("height", "port", "stack"):
             self.tabs.select(self.assembly_tab)
             if kind == "stack":
+                layer = self.result["assembly"]
+                self.assembly_view = ("stack", layer) if layer.get("stack") else None
+                for current in (self.height_table, self.port_table):
+                    current.selection_remove(*current.selection())
+                self.assembly_canvas_title.set("板厚层与盖板 · mm")
+                if layer.get("stack"):
+                    self.assembly_detail.set(stack_metric(layer)[2])
+                else:
+                    self._populate_assembly()
+                self._draw_assembly()
                 return
             table = self.height_table if kind=="height" else self.port_table
             key = str(index)
@@ -902,7 +912,8 @@ class App:
             self._port_rows = assembly.get("port_rows", [])
             missing = sum(row.get("status") == "incomplete" for row in self._height_rows + self._port_rows) + len(assembly.get("missing", []))
             failures = sum(row.get("status") == "fail" for row in self._height_rows + self._port_rows)
-            self.assembly_summary.set(f"高度 {len(self._height_rows)} 项 / 接口 {len(self._port_rows)} 项 · 不通过 {failures} · 缺失 {missing}")
+            plate_status = self._status_text(stack_metric(assembly)[0])
+            self.assembly_summary.set(f"板厚层{plate_status}    高度 {len(self._height_rows)} 项 / 接口 {len(self._port_rows)} 项 · 不通过 {failures} · 缺失 {missing}")
         else:
             self._height_rows = [{"ref": component["ref"], "status": "pending", "message": "已读取原生元件；装配检查尚未执行。"}
                                  for component in (self.pcb or {}).get("components", [])]
@@ -939,7 +950,8 @@ class App:
         source = row.get("source") or {}
         if row.get("status") in ("pending", "incomplete"):
             names = {"max_height_mm": "最大安装高度", "component_profile": "元件高度配置", "source": "尺寸依据",
-                     "native_component": "原生元件", "footprint_profile_mismatch": "封装与尺寸依据一致性"}
+                     "native_component": "原生元件", "footprint_profile_mismatch": "封装与尺寸依据一致性",
+                     "port_height_mismatch": "接口包络与元件最大高度不一致"}
             missing = "、".join(names.get(item, item) for item in row.get("missing", []))
             self.assembly_detail.set(f'{ref} · {row.get("message", "信息不全，不能判定通过。")}' + (f"\n缺少或不匹配：{missing}" if missing else ""))
         else:
@@ -959,6 +971,8 @@ class App:
         if row.get("status") == "incomplete":
             labels = {"native_component": "原生元件", "wall": "侧板基准", "envelope_source": "包络依据",
                       "footprint_profile_mismatch": "封装与机械参数不匹配",
+                      "opening_is_outline": "实际开口图层", "opening_outside_wall": "完整的板内开口",
+                      "port_height_mismatch": "与元件高度一致的接口范围",
                       "datum_local_xy_mm": "接口局部基准", "outward_local_xy": "接口朝向", "u_axis_local_xy": "接口宽度轴",
                       "u_limits_mm": "接口宽度范围", "z_limits_mm": "接口高度范围", "opening_layer": "开口图层",
                       "required_clearance_mm": "要求净余量", "recess_limits_mm": "允许凹入范围",
@@ -970,6 +984,30 @@ class App:
             self.assembly_detail.set(f'{row.get("id", "接口")} · 开口净余量 {margins} mm / 要求 {self._number_text(row.get("required_clearance_mm"))} mm\n'
                 f'凹入 {self._number_text(row.get("recess_mm"))} mm · 朝向 {"通过" if row.get("orientation_passed") else "不符"} · {row.get("message", "")}')
         self._draw_assembly()
+
+    def _draw_stack(self, assembly, width, height):
+        c, px = self.assembly_canvas, self._px
+        s = assembly["stack"]
+        base, lid, top, bottom = (s[key] for key in
+            ("base_z_mm","lid_inner_z_mm","pcb_top_z_mm","pcb_bottom_z_mm"))
+        state, gap, _ = stack_metric(assembly)
+        color = GREEN if state=="pass" else RED
+        y0, y1 = px(53), max(px(65), height-px(44))
+        def y(z):
+            return y1 - (z-base)/(max(top,lid)-base)*(y1-y0)
+        left, right = px(16), width-px(16)
+        c.create_text(width/2, px(17), text=f"板顶余量   {gap:+.3f} mm", fill=color,
+                      font=("Microsoft YaHei UI",10,"bold"),width=width-px(12))
+        c.create_rectangle(left+px(10),y(top),right-px(10),y(bottom),fill="#dcecf5",outline=BLUE,tags="stack-board")
+        if top>lid:
+            c.create_rectangle(left+px(10),y(top),right-px(10),y(max(bottom,lid)),
+                               fill="#f7ccd0",outline=RED,tags="stack-violation")
+        c.create_line(left,y(lid),right,y(lid),fill=color,width=px(2),dash=(px(7),px(3)),tags="stack-lid")
+        c.create_line(left,y(base),right,y(base),fill=MUTED,width=px(2))
+        c.create_text(left, y(lid)-px(4), text=f"盖内 {lid:g}", anchor="sw", fill=color)
+        c.create_text(right,y(top)-px(4),text=f"板顶 {top:g}",anchor="se",fill=BLUE)
+        c.create_text(left,y(base)+px(3),text=f"底板 {base:g}",anchor="nw",fill=MUTED)
+        c.create_text(right,y(base)+px(3),text=f"板底 {bottom:g}",anchor="ne",fill=BLUE)
 
     def _draw_assembly(self):
         if not hasattr(self, "assembly_canvas"):
@@ -987,6 +1025,9 @@ class App:
                 font=("Microsoft YaHei UI", 11), fill=MUTED, justify="center")
             return
         kind, row = self.assembly_view
+        if kind == "stack":
+            self._draw_stack(row, width, height)
+            return
         if kind == "port":
             self.assembly_canvas_title.set(f'{row.get("id", "接口")} · U-Z 包络与开口投影 / mm')
             envelope, opening = row.get("envelope_uz_mm"), row.get("opening_uz_mm")
@@ -1015,7 +1056,7 @@ class App:
             self.assembly_canvas_title.set(f'{row.get("ref", "元件")} · X-Z 高度包络（元件以高度线表示）')
             assembly = (self.result or {}).get("assembly") or {}
             stack = assembly.get("stack") or {}
-            if row.get("z_min_mm") is None or not stack:
+            if row.get("status") == "incomplete" or row.get("z_min_mm") is None or not stack:
                 canvas.create_text(width/2,height/2,text="安装高度或依据缺失\n不按零高度绘制",width=width-40,fill=MUTED,justify="center")
                 return
             outline = (self.result or {}).get("outline") or []
@@ -1696,11 +1737,7 @@ class App:
     @staticmethod
     def _hole_candidate_scope(pcb):
         """Identity and selection rules, excluding geometry that must be rechecked."""
-        holes = pcb.get("holes", [])
-        candidates = {hole["id"]: (hole.get("name"), hole.get("origin"), hole.get("source_kind"), hole.get("metallized"))
-                      for hole in holes}
-        defaults = set(pcb.get("default_selected_hole_ids", [hole["id"] for hole in holes]))
-        return candidates, defaults, (pcb.get("coverage") or {}).get("status")
+        return candidate_scope(pcb)
 
     def _on_geometry(self, pcb, config):
         if "pcb_id" in pcb:

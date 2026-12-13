@@ -150,7 +150,8 @@ class ReviewTab:
         row = self.items.get(picked[0]) if picked else None
         self.locate_button.state(["!disabled" if row and row["locate"] else "disabled"])
         if row:
-            self.note.set("基准  " + (row["before"] or {}).get("note","未检查") +
+            prefix = "对象或开口身份改变，不据此认定已修复。\n" if row["change"] == "对象变化" else ""
+            self.note.set(prefix + "基准  " + (row["before"] or {}).get("note","未检查") +
                           "\n本次  " + (row["after"] or {}).get("note","未检查"))
 
     def _double(self, event):

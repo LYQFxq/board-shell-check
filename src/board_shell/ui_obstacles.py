@@ -38,7 +38,8 @@ class ObstacleView:
         tab.rowconfigure(1, weight=1)
         bar = ttk.Frame(tab, style="Sheet.TFrame")
         bar.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        self.load = app._button(bar, "调整尺寸", lambda: edit_variant(app))
+        self.load = app._button(bar, "调整尺寸", lambda: edit_variant(
+            app, obstacle_id=self.active[0]["id"] if self.active else None))
         self.load.pack(side="right")
         ttk.Checkbutton(bar, text="只看问题", style="Sheet.TCheckbutton", variable=self.only_risks,
                         command=self.fill).pack(side="right", padx=(0, 10))

@@ -10,7 +10,7 @@ import hashlib
 import math
 from pathlib import Path
 
-from .core import ValidationError, _number, _xy, transform_point
+from .core import ValidationError, _number, _xy, _rectangle, transform_point
 from .input_guard import read_object
 
 
@@ -81,7 +81,7 @@ def load_assembly_file(path):
             candidate.relative_to(source.parent)
         except ValueError:
             raise ValidationError("侧板 DXF 不能指向装配目录之外。") from None
-        if candidate.is_symlink() or not candidate.is_file():
+        if candidate.suffix.casefold() != ".dxf" or candidate.is_symlink() or not candidate.is_file():
             raise ValidationError("侧板 DXF 缺失或为符号链接，请保存普通独立文件。")
         panel = read_dxf(candidate, require_holes=False)
         wall["openings"] = panel["areas"]
@@ -203,6 +203,12 @@ def check_assembly(pcb, config, assembly):
         if any(not isinstance(k, str) or not k.strip() for k in ids) or len(set(ids)) != len(ids):
             raise ValidationError("接口编号不能为空或重复。同一器件的多个开口须分别指定 id。")
         port_rows = [_check_port(port, components, profiles, walls, top, config) for port in ports]
+    inconsistent = {p["ref"] for p in port_rows if "port_height_mismatch" in p.get("missing", ())}
+    for row in height_rows:
+        if row["ref"] in inconsistent and row["status"] == "pass":
+            # Do not propagate an understated component height to local obstacle checks.
+            row.update(status="incomplete", passed=False, missing=["port_height_mismatch"],
+                       message="接口超出顶面元件的高度包络，请核对安装高度和接口 Z 范围。")
     statuses = [r["status"] for r in height_rows + port_rows]
     extra = {}
     if "obstacles" in assembly:
@@ -219,6 +225,37 @@ def check_assembly(pcb, config, assembly):
             "port_rows": port_rows, "stack": stack, "stack_passed": stack_passed,
             "notes": ["器件高度是明确的安装包络输入，位置和姿态来自本次原生 PCB；缺值不按零处理。",
                       "侧板检查为正交矩形包络的U-Z投影与凹入深度，不验证插拔路径、线缆弯曲、工具可达或一般三维干涉。"]}
+
+
+def _is_wall_outline(layer):
+    return isinstance(layer, str) and layer.strip().casefold() in {
+        "wall_outline", "plate_outline", "outline", "外框", "侧板外框", "侧板外轮廓"}
+
+
+def _opening_bounds(wall, layer):
+    """A closed cutout is distinct from the side-wall perimeter."""
+    openings = wall.get("openings", [])
+    if _is_wall_outline(layer):
+        return None, "opening_is_outline", "侧板外框不能充当开口。请选择端子对应的独立开口层。"
+    if not isinstance(layer, str) or not layer.strip():
+        return None, "opening_layer", "请输入明确的侧板开口图层名。"
+    matches = [a for a in openings if str(a.get("layer","")).strip().casefold() == layer.strip().casefold()]
+    if len(matches) != 1:
+        return None, "unique_opening_layer", "侧板 DXF 需有且只有一个指定图层的矩形开口。"
+    chosen = matches[0]
+    _, bounds = _rectangle(chosen["points"])
+    for other in openings:
+        if other is chosen:
+            continue
+        _, outer = _rectangle(other["points"])
+        if (bounds[0] <= outer[0] and bounds[1] <= outer[1] and
+                bounds[2] >= outer[2] and bounds[3] >= outer[3]):
+            return None, "opening_is_outline", "所选矩形包住了其他轮廓，可能是外框。请核对实际开口层。"
+        if _is_wall_outline(other.get("layer")) and not (
+                outer[0] < bounds[0] and outer[1] < bounds[1] and
+                outer[2] > bounds[2] and outer[3] > bounds[3]):
+            return None, "opening_outside_wall", "开口未完整落在侧板内。触边豁口需另行复核。"
+    return (chosen["id"], bounds), None, None
 
 
 def _check_port(port, components, profiles, walls, board_top, config):
@@ -267,15 +304,17 @@ def _check_port(port, components, profiles, walls, board_top, config):
     z_min, z_max = _interval(port["z_limits_mm"], "接口相对PCB顶面的Z范围")
     if u_min == u_max or z_min == z_max:
         raise ValidationError("接口投影包络须有非零宽度和高度。")
+    height = profile.get("max_height_mm") if isinstance(profile, dict) else None
+    if z_min < -1e-8 or (height is not None and z_max > _number(height, "元件高度") + 1e-8):
+        return {**row, "status": "incomplete", "passed": False, "missing": ["port_height_mismatch"],
+                "message": f"{ref} 接口 Z 范围 {z_min:g} 至 {z_max:g} mm 超出顶面元件包络。请核对接口基准与最大安装高度。"}
     u_values = [_dot([front[0] + span_axis[0] * u - wall["anchor_xy_mm"][0],
                       front[1] + span_axis[1] * u - wall["anchor_xy_mm"][1]], wall["u_axis_xy"]) for u in (u_min, u_max)]
     envelope = [min(u_values), board_top + z_min, max(u_values), board_top + z_max]
-    matches = [a for a in wall.get("openings", []) if a.get("layer") == port["opening_layer"]]
-    if len(matches) != 1:
-        return {**row, "status": "incomplete", "passed": False, "missing": ["unique_opening_layer"],
-                "message": "侧板DXF需有且只有一个指定图层的矩形开口。"}
-    points = matches[0]["points"]
-    opening = [min(p[0] for p in points), min(p[1] for p in points), max(p[0] for p in points), max(p[1] for p in points)]
+    selected, missing_key, message = _opening_bounds(wall, port["opening_layer"])
+    if not selected:
+        return {**row, "status": "incomplete", "passed": False, "missing": [missing_key], "message": message}
+    opening_id, opening = selected
     margins = {"left": envelope[0] - opening[0], "right": opening[2] - envelope[2],
                "bottom": envelope[1] - opening[1], "top": opening[3] - envelope[3]}
     required = _positive(port["required_clearance_mm"], "开口净余量", zero=True)
@@ -286,7 +325,7 @@ def _check_port(port, components, profiles, walls, board_top, config):
     fit_passed = min(margins.values()) + 1e-8 >= required
     passed = orientation_passed and recess_passed and fit_passed
     return {**row, "status": "pass" if passed else "fail", "passed": passed, "envelope_uz_mm": envelope,
-            "opening_uz_mm": opening, "opening_id": matches[0]["id"], "margins_mm": margins,
+            "opening_uz_mm": opening, "opening_id": opening_id, "margins_mm": margins,
             "required_clearance_mm": required, "recess_mm": recess, "recess_limits_mm": [recess_min, recess_max],
             "orientation_passed": orientation_passed, "recess_passed": recess_passed, "fit_passed": fit_passed,
             "front_xy_mm": front, "message": "接口包络投影通过" if passed else "开口包络、接口朝向或凹入深度不符合设置"}

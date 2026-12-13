@@ -16,6 +16,70 @@ class ReviewWorkflow(unittest.TestCase):
     install = hidden.HiddenStateTests.install
     compute = hidden.HiddenStateTests.compute
 
+    def test_variant_leaves_missing_provenance_missing_and_tracks_selected_obstacle(self):
+        from board_shell.ui_variant import VariantForm
+        from tkinter import ttk
+        app = self.app
+        app._set_assembly(ROOT/"samples/control-enclosure/assembly-rib-clear.json")
+        first = app.assembly_data["obstacles"][0]
+        first.pop("source")
+        app.assembly_data["obstacles"].append(dict(first, id="RIB2", center_xy_mm=[0,1]))
+        form = VariantForm(app, ttk.Frame(self.root), lambda:None)
+        self.assertEqual(form.selector.current(), 0)
+        form.values["lid_inner_z_mm"].set("35")
+        self.assertEqual(form._spec(),(None,None))
+        form.select_object(2)
+        self.assertEqual(form._spec(),(None,None))
+        self.assertFalse(form.values["basis"].get())
+        form.values["z0"].set("29.1")
+        with self.assertRaisesRegex(ValueError,"依据"):
+            form._spec()
+        form.select_object(3)
+        self.assertEqual(form.selector.current(),2)
+        self.assertEqual(form.values["z0"].get(),"29.1")
+        form.reset_object()
+        form.select_object(3)
+        self.assertEqual(form.values["id"].get(),"RIB2")
+        other = VariantForm(app, ttk.Frame(self.root), lambda:None, obstacle_id="RIB2")
+        self.assertEqual(other.selector.current(),3)
+        self.assertEqual(other.values["id"].get(),"RIB2")
+        self.assertEqual(other._spec(),(None,None))
+
+    def test_side_file_changed_during_save_invalidates_previous_comparison_and_export(self):
+        from board_shell.ui_variant import VariantForm
+        from board_shell.assembly import load_assembly_file
+        from tkinter import ttk
+        app = self.local_fixture()
+        source = ROOT/"samples/control-enclosure/assembly-rib-clear.json"
+        for name in load_assembly_file(source)["source_files"]:
+            (self.project/name).write_bytes((source.parent/name).read_bytes())
+        app._set_assembly(self.project/source.name)
+        app._on_geometry(app.pcb,app._make_config())
+        self.assertIsNotNone(app.result)
+        editor = VariantForm(app,ttk.Frame(self.root),lambda:None)
+        file = self.project/app.assembly_data["walls"][0]["openings_dxf"]
+        file.write_bytes(file.read_bytes()+b"\n")
+        with patch("board_shell.ui_variant.filedialog.askdirectory",return_value=str(self.project)):
+            editor.save()
+        self.assertTrue(app.dirty)
+        self.assertIsNone(app.result)
+        self.assertIn("装配",app.summary_var.get())
+        self.assertTrue(app.export_button.instate(["disabled"]))
+
+    def test_changed_package_for_same_hole_id_blocks_reread_but_coordinate_edit_is_measured(self):
+        app = self.local_fixture()
+        new = deepcopy(app.pcb)
+        new["holes"][2]["x"] += 2
+        app._on_geometry(new,deepcopy(app.config))
+        self.assertFalse(app.dirty)
+        self.assertAlmostEqual(app.result["rows"][2]["dx"],2)
+        changed = deepcopy(new)
+        changed["holes"][2]["footprint_id"]="new-footprint"
+        app._on_geometry(changed,deepcopy(app.config))
+        self.assertTrue(app.dirty)
+        self.assertIsNone(app.result)
+        self.assertIn("孔位候选",app.summary_var.get())
+
     def test_editor_creates_a_new_rib_revision_and_requires_rechecking(self):
         from board_shell.ui_variant import VariantForm
         from tkinter import ttk
@@ -124,6 +188,47 @@ class ReviewWorkflow(unittest.TestCase):
         self.root.update_idletasks()
         self.assertEqual(self.app.selected_hole, 0)
         self.assertIn("H1", self.app.detail_var.get())
+
+    def test_stack_navigation_shows_board_and_lid_not_the_previously_selected_part(self):
+        app = self.local_fixture()
+        app.assembly_data["stack"]["lid_inner_z_mm"]=7.5
+        app._on_geometry(app.pcb,app._make_config())
+        app.height_table.selection_set("0")
+        app._height_selected()
+        self.assertEqual(app.assembly_view[0], "height")
+        app.next_issue_button.invoke()
+        self.root.update_idletasks()
+        self.assertEqual(app.tabs.select(),str(app.assembly_tab))
+        self.assertIn("-2.100",app.assembly_detail.get())
+        self.assertFalse(app.height_table.selection())
+        self.assertEqual(app.assembly_view[0],"stack")
+        self.assertTrue(app.assembly_canvas.find_withtag("stack-board"))
+        self.assertTrue(app.assembly_canvas.find_withtag("stack-lid"))
+        app.origin_x.set("8")
+        self.assertFalse(app.assembly_canvas.find_withtag("stack-board"))
+
+    def test_local_editor_button_passes_the_selected_obstacle_not_the_first_one(self):
+        app = self.local_fixture()
+        first = app.assembly_data["obstacles"][0]
+        app.assembly_data["obstacles"].append(dict(first,id="P2"))
+        app._on_geometry(app.pcb,app._make_config())
+        app.obstacle_view.select(len(app.obstacle_view.check["targets"]))
+        with patch("board_shell.ui_obstacles.edit_variant") as edit:
+            app.obstacle_view.load.invoke()
+        edit.assert_called_once_with(app, obstacle_id="P2")
+
+    def test_damaged_reference_does_not_break_later_parameter_changes(self):
+        app = self.local_fixture()
+        files = export_report(self.project/"damaged",app.pcb,app.panel,app.config,app.result)
+        filename = Path(files["json"])
+        doc = json.loads(filename.read_text("utf-8"))
+        doc["pcb"]["default_selected_hole_ids"]=[{}]
+        filename.write_text(json.dumps(doc),"utf-8")
+        self.assertFalse(app.review_tab.load(filename))
+        self.assertIsNone(app.review_tab.reference)
+        app.rotation.set("90")
+        self.assertTrue(app.dirty)
+        self.assertFalse(app.review_tab.table.get_children())
 
     def test_reference_is_data_only_and_reuse_invalidates_any_previous_check(self):
         app = self.local_fixture()
