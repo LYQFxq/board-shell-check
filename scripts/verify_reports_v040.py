@@ -9,14 +9,19 @@ from __future__ import annotations
 import argparse
 from copy import deepcopy
 from datetime import datetime
+from html import escape
+from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from board_shell.core import check_geometry
+from board_shell.review import issues, scope_summary
+from board_shell.ui_outline import outline_items
 
 COMMON = runpy.run_path(str(ROOT / "scripts" / "verify_reports_v02.py"), run_name="report_verifier_shared")
 Parsed, require, near = (COMMON[key] for key in ("Parsed", "require", "near"))
@@ -126,6 +131,117 @@ def verify_stl_html(content, report):
             "no_raw_mesh_arrays": True, "no_external_resources": True, "no_private_absolute_paths": True}
 
 
+class Navigation(HTMLParser):
+    """Inspect the saved document independently of the HTML writer."""
+    def __init__(self):
+        super().__init__()
+        self.ids, self.links, self.findings, self.marks = [], [], [], []
+        self.pairs, self.ranges, self.overlaps, self.positions = [], [], [], []
+        self.mark = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.append(a["id"])
+        if tag == "a":
+            self.links.append(a.get("href", ""))
+            if "data-finding" in a:
+                self.findings.append((a["data-finding"], a["href"], a.get("class")))
+        if "data-mark" in a:
+            self.mark = []
+            self.marks.append((a["data-mark"], self.mark))
+        if tag == "path" and self.mark is not None:
+            self.mark.append(a.get("d"))
+        if "data-local-pair" in a:
+            self.pairs.append(a["data-local-pair"])
+        if "data-layer" in a:
+            self.ranges.append((a["data-layer"], a.get("data-z")))
+        if "data-z-overlap" in a:
+            self.overlaps.append(a["data-z-overlap"])
+        if tag == "i" and "style" in a:
+            self.positions.append(a["style"])
+
+    def handle_endtag(self, tag):
+        if tag == "g":
+            self.mark = None
+
+
+def verify_navigation(content, report):
+    doc = Navigation()
+    doc.feed(content)
+    doc.close()
+    require('<meta name="viewport" content="width=device-width, initial-scale=1">' in content,
+            "报告缺少窄屏适配")
+    require(len(set(doc.ids)) == len(doc.ids) and all(link.startswith("#") and link[1:] in doc.ids
+            for link in doc.links), "报告锚点重复、失效或指向外部")
+    result = report["result"]
+    require(re.findall(r'<p class="summary">(.*?)</p>',content) == [escape(scope_summary(result))],
+            "报告检查范围与界面不一致")
+    findings = issues(result)
+    anchors = {"hole":"holes", "outline":"outline", "model":"outline", "height":"heights",
+               "port":"ports", "obstacle":"local-obstacles", "stack":"heights"}
+    expected = []
+    for item in findings:
+        kind, index = item["locate"]
+        color = "bad" if item["status"] == "fail" else "pending"
+        expected.append((f"{kind}-{index}", "#" + anchors[kind], "reading " + color))
+    require(doc.findings == expected, "报告问题顺序、状态或跳转与 F8 不一致")
+    failed = sum(item["status"] == "fail" for item in findings)
+    require(f'>已知问题 {failed}</b>' in content and f'>待补充 {len(findings)-failed}</b>' in content,
+            "报告首屏问题统计不一致")
+    required = {"#top","#overlay","#holes","#outline","#settings","#source-files"}
+    assembly = result.get("assembly") or {}
+    if assembly:
+        required.update({"#heights","#ports"})
+    if report["panel"].get("format") == "stl-section/1":
+        required.add("#stl-hole-precision")
+    local = assembly.get("obstacle_check") or {}
+    if local:
+        required.add("#local-obstacles")
+    require(required.issubset(doc.links), "报告导航缺少已检查的章节")
+
+    marks = []
+    for index, item in enumerate(outline_items(result), 1):
+        point = item.get("point") or item.get("sample_point")
+        if not point:
+            continue
+        paths = []
+        if item.get("segment"):
+            (x0,y0), (x1,y1) = item["segment"]
+            lo, hi = item.get("outside_t", (0,1))
+            paths.append(f"M {x0+(x1-x0)*lo:.5f} {-(y0+(y1-y0)*lo):.5f} "
+                         f"L {x0+(x1-x0)*hi:.5f} {-(y0+(y1-y0)*hi):.5f}")
+        paths.append(f"M {point[0]:.5f} {-point[1]-1:.5f} l 1 1 -1 1 -1 -1 z")
+        marks.append((f"B{index}", paths))
+    require(marks == doc.marks, "图示越界点或越界边段与 JSON 不符")
+
+    pairs, ranges, overlaps, positions = [], [], [], []
+    valid = [r for r in local.get("rows", []) if r["status"] != "incomplete"
+             and r.get("clearance_mm") is not None and r.get("required_clearance_mm") is not None]
+    if valid:
+        conflicts = [r for r in valid if r["status"] == "fail"]
+        row = conflicts[0] if conflicts else min(valid, key=lambda r: r["clearance_mm"]-r["required_clearance_mm"])
+        # Targets and obstacles occupy distinct namespaces, even if labels coincide.
+        target = {item["id"]:item for item in local["targets"]}[row["target_id"]]
+        obstacle = {item["id"]:item for item in local["obstacles"]}[row["obstacle_id"]]
+        a,b = target["z_range_mm"]
+        c,d = obstacle["z_range_mm"]
+        origin, span = min(a,c), max(b,d)-min(a,c)
+        pairs.append(row["obstacle_id"]+" × "+row["ref"])
+        for layer,low,high in (("target",a,b),("obstacle",c,d)):
+            ranges.append((layer, f"{low:.6f},{high:.6f}"))
+            positions.append(f"left:{(low-origin)/span*100:.6f}%;width:{(high-low)/span*100:.6f}%")
+        low,high = max(a,c), min(b,d)
+        if row.get("xy_overlap") and row.get("z_overlap_mm", 0)>0:
+            overlaps.append(f"{high-low:.6f}")
+            positions.append(f"left:{(low-origin)/span*100:.6f}%;width:{(high-low)/span*100:.6f}%")
+    require((doc.pairs,doc.ranges,doc.overlaps,doc.positions) == (pairs,ranges,overlaps,positions),
+            "局部包络配对、Z 高度、重叠或图示比例与 JSON 不符")
+    return {"anchors": len(doc.links), "findings": len(findings), "outline_marks": len(marks),
+            "height_intervals": len(ranges), "overlap_bands": len(overlaps),
+            "scope_and_f8_order_equal": True, "all_local_links_resolve": True}
+
+
 def verify_one(file, analytical=False):
     file = Path(file)
     html_file = file.with_name("检查报告.html")
@@ -135,19 +251,23 @@ def verify_one(file, analytical=False):
     report = json.loads(raw)
     require(str(report.get("software", "")).endswith("0.4.0"), "只验证本轮0.4.0真实导出；拒绝旧版报告")
     require(report.get("schema") == "board-shell-check/report-2", "不支持的报告schema")
+    content = html_file.read_text("utf-8-sig")
     if report["panel"].get("format") != "stl-section/1":
-        content = html_file.read_text("utf-8")
         require("本次只检查二维孔位与板框" in content or report["result"].get("assembly"), "缺二维范围说明")
         for i, point in enumerate(report["result"].get("outline_violations", []), 1):
             require(f'B{i} · 顶点 ({point["point"][0]:.5f}, {point["point"][1]:.5f}) 至允许范围最近距离 {point["distance_mm"]:.6f} mm' in content, "DXF 顶点证据不符")
 
-        return COMMON["verify_one"](file, analytical=analytical)
+        verdict = COMMON["verify_one"](file, analytical=analytical)
+        verdict["html"]["navigation"] = verify_navigation(content, report)
+        require(before == {"json": digest(file), "html": digest(html_file)}, "DXF 报告验证期间发生变化")
+        return verdict
     if not analytical:
         require(not str(report["pcb"].get("eda_version", "")).startswith("ANALYTICAL"), "分析fixture不可记为原生报告验收")
     no_mesh_arrays(report)
     recomputed = check_geometry(report["pcb"], report["panel"], report["config"])
     require(recomputed == report["result"], "STL JSON全对象复算不一致")
-    summary = verify_stl_html(html_file.read_text("utf-8-sig"), report)
+    summary = verify_stl_html(content, report)
+    summary["navigation"] = verify_navigation(content, report)
     require(before == {"json": digest(file), "html": digest(html_file)}, "报告只读验证期间发生变化")
     return {"json_sha256": before["json"], "html_sha256": before["html"], "full_result_recomputation_equal": True,
             "result_status": report["result"]["status"], "reports_unchanged": True, "html": summary}
@@ -170,7 +290,7 @@ def self_test():
     base = ROOT/"work"/"qa040"/"report-verifier-selftest"/datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     base.mkdir(parents=True)
     cases = []
-    for label in ("fine", "coarse", "boundary-uncertain", "definite-fail", "unsupported-slot", "concave-outline", "inch-units", "axis-x", "no-assembly", "private-metadata"):
+    for label in ("fine", "coarse", "boundary-uncertain", "definite-fail", "unsupported-slot", "concave-outline", "inch-units", "axis-x", "no-assembly", "private-metadata", "local-interval"):
         pcb, panel, config = fixture()
         if label == "coarse": panel["holes"][0].update(quality="coarse", approximation_mm=.6)
         if label == "boundary-uncertain": panel["holes"][0]["x"] += .3
@@ -180,6 +300,13 @@ def self_test():
         if label == "inch-units": panel["mesh_metadata"].update(declared_units="in", scale_to_mm=25.4)
         if label == "axis-x": panel["mesh_metadata"].update(axis="x", level_mm=2.5, basis={"normal":"X", "u":"Y", "v":"Z"})
         if label == "no-assembly": config.pop("assembly")
+        if label == "local-interval":
+            model = config["assembly"]
+            source = model["component_profiles"]["U1"]["source"]
+            for profile in model["component_profiles"].values():
+                profile["xy_envelope"] = {"shape":"circle", "radius_mm":3, "center_xy_mm":[0,0], "source":source}
+            model["obstacles"] = [{"id":"R1", "kind":"solid", "shape":"circle", "center_xy_mm":[60,50],
+                                   "radius_mm":2, "z_range_mm":[13,17], "required_clearance_mm":1, "source":source}]
         if label == "private-metadata":
             panel["mesh_metadata"]["quality"].update(debug_path="C:/private-do-not-include/data", triangles=[[[0,0,0],[1,0,0],[0,1,0]]])
             panel["triangles"] = [[[0,0,0],[1,0,0],[0,1,0]]]
@@ -202,7 +329,24 @@ def self_test():
         try: verify_stl_html(modified, payload)
         except Error: rejected.append(label)
         else: raise Error("未拦截分析报告变异："+label)
-    summary = {"schema": "v0.3-report-verifier-analytical-selftest/1", "passed": True,
+    for label, folder, old, new in (
+            ("broken-link", "fine", 'href="#overlay"', 'href="#missing"'),
+            ("stale-summary", "coarse", '<p class="summary">', '<p class="summary">通过'),
+            ("wrong-finding", "definite-fail", 'data-finding="hole-0"', 'data-finding="hole-9"'),
+            ("wrong-target", "definite-fail", 'href="#holes"', 'href="#outline"'),
+            ("wrong-mark", "concave-outline", 'data-mark="B1"', 'data-mark="B2"'),
+            ("wrong-partial-line", "concave-outline", '<path d="M ', '<path d="M 999 '),
+            ("missing-interval", "local-interval", 'data-layer="target"', 'data-layer="unknown"'),
+            ("false-height", "local-interval", 'data-z-overlap="', 'data-z-overlap="100'),
+            ("wrong-scale", "local-interval", '<i style="left:', '<i style="left:100')):
+        page = (base/folder/"检查报告.html").read_text("utf-8")
+        data = json.loads((base/folder/"检查结果.json").read_text("utf-8"))
+        changed = page.replace(old, new, 1)
+        require(changed != page, "分析变异未生效 "+label)
+        try: verify_navigation(changed, data)
+        except Error: rejected.append(label)
+        else: raise Error("未拦截导航或图示变异 "+label)
+    summary = {"schema": "v0.4.0-report-verifier-analytical-selftest/1", "passed": True,
                "evidence_kind": "ANALYTICAL ONLY NOT NATIVE OR STL READER ACCEPTANCE", "valid_cases": cases,
                "rejected_mutations": rejected, "native_reports_verified": False}
     (base/"selftest-summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2)+"\n", "utf-8")
@@ -220,7 +364,7 @@ def main():
     if args.self_test: return self_test()
     summary = {"schema": "board-shell-check/report-verification-v040-1", "passed": False, "version": "0.4.0",
                "verified_local": datetime.now().astimezone().isoformat(timespec="seconds"), "reports": [],
-               "scope": "Read-only saved reports: entire result recomputation, STL provenance/uncertainty, HTML tables and SVG values; no EDA or STL reader invocation, browser or physical acceptance"}
+               "scope": "Saved reports only. Full computation, STL uncertainty, tables, SVG, navigation, summary, marked segments and local Z layers. No EDA, browser, STL reader or physical acceptance."}
     try:
         require(args.input.is_dir(), "实际报告目录不存在，未核查原生报告")
         files = sorted(args.input.rglob("检查结果.json"))

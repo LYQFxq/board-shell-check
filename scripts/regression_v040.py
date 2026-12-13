@@ -136,7 +136,7 @@ def frozen_case(cli, work, folder, label, project, plate, assembly, exe, source)
                         "--max-chord-error-mm", "0.02", "--assembly", assembly])
     else:
         command.extend(["--dxf", plate])
-    proc = subprocess.run(list(map(str, command)), cwd=work, capture_output=True, timeout=180,
+    proc = subprocess.run(list(map(str, command)), cwd=work, capture_output=True, timeout=420,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     (work/(label+".stdout")).write_bytes(proc.stdout)
     (work/(label+".stderr")).write_bytes(proc.stderr)

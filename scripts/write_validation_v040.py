@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from write_build_info_v040 import ROOT, VERSION, sha, source_fingerprints
+from validate_flow_v040 import preset_ids, validate_flow
 
 
 def need(condition, cause):
@@ -27,10 +28,10 @@ def test_counts(py, node):
     python_text = py.read_text("utf-8-sig").strip()
     node_text = node.read_text("utf-8-sig").strip()
     ok = re.findall(r"^test_[^\n]+ \.\.\. ok$", python_text, re.M)
-    need(python_text.endswith("\nOK") and f"\nRan {len(ok)} tests in " in python_text and len(ok)>=317,
+    need(python_text.endswith("\nOK") and f"\nRan {len(ok)} tests in " in python_text and len(ok)>=386,
          "Python suite incomplete, failed, duplicated log or skipped a test")
     tap = re.findall(r"^ok \d+ - [^\n]+$", node_text, re.M)
-    need(len(tap)>=28 and all(f"\n# {key} {n}\n" in node_text for key,n in {
+    need(len(tap)>=34 and all(f"\n# {key} {n}\n" in node_text for key,n in {
         "tests":len(tap), "pass":len(tap), "fail":0, "skipped":0, "cancelled":0, "todo":0}.items()),
         "Node suite incomplete or report not in TAP format")
     return len(ok),len(tap)
@@ -47,6 +48,9 @@ def main():
     proof=load("native-report-verification.json")
     icon=load("exe-icon-resources.json")
     widgets=load("offline-controls.json")
+    flow=load("native-controls.json")
+    validate_flow(flow, build["application_source_files"], sha(ROOT/"scripts/check_native_flow_v040.py"),
+                  preset_ids(json.loads((ROOT/"samples/cases.json").read_text("utf-8-sig"))))
     need(widgets["passed"] is True and widgets["live_gui_acceptance"] is False
          and widgets["all_cases_in_one_withdrawn_app"] and widgets["tk_callback_errors"]==0
          and len(widgets["cases"])==19, "Missing offline control tests")
@@ -74,6 +78,9 @@ def main():
         "native_report_verification_passed":True,"source_inputs_unchanged":True,
         "withdrawn_widget_fixture_cases":len(widgets["cases"]),
         "withdrawn_widget_navigation_targets":widgets["total_focus_targets"],
+        "withdrawn_native_controls":{"presets":len(flow["cases"]), "counts":flow["counts"],
+            "reads":flow["native_reads"], "variants":flow["variants"], "callback_errors":flow["callback_errors"],
+            "sample_files_unchanged":flow["samples_unchanged"], "visible_window_acceptance":False},
         "icon_9_frames_bytes_and_rgba_equal":icon["all_pe_groups_preserve_original_nine_frames"],
         "final_frozen_gui":{"status":"deferred","passed":False,"completed_cases":0,"planned_core_cases":8,
             "additional_checks_pending":["柱与筋","尺寸试算","改前对比","高分屏与窄窗口"]},

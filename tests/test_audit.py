@@ -30,6 +30,18 @@ class CandidateAuditTests(unittest.TestCase):
         result = self.audit_files({"samples/example/project.eprj3": json.dumps(data)})
         self.assertEqual(result["status"], "pass", result["findings"])
 
+    def test_windows_platform_helper_requires_approved_bytes_and_packaged_location(self):
+        from unittest.mock import patch
+        import hashlib
+        content = "mock bytes for module-level verification"
+        with patch.dict(auditor.__dict__, {"WINDOWS_PLATFORM_HELPER_SHA256":hashlib.sha256(content.encode()).hexdigest()}):
+            valid = self.audit_files({"_internal/_wmi.pyd": content})
+            self.assertEqual(valid["status"], "pass", valid["findings"])
+            for case in ({"_internal/_wmi.pyd": content+"X"}, {"_wmi.pyd": content},
+                         {"_internal/_wmi.x64.pyd":content}, {"_internal/private_addon.pyd":content}):
+                failure = self.audit_files(case)
+                self.assertTrue(any(f["rule"] == "unknown-python-extension" for f in failure["findings"]),case)
+
     def test_owner_creator_modifier_and_profile_owner_are_semantic_blockers(self):
         for data in ({"owner_uuid": "nonempty-owner"}, {"creator_uuid": "nonempty-creator"},
                      {"modifier_uuid": SYSTEM_LIBRARY_UUID}, {"profile": {"owner": {"uuid": "nonempty-owner"}}}):
@@ -81,6 +93,41 @@ class CandidateAuditTests(unittest.TestCase):
         self.assertIn("python-dependency-whitelist", rules)
         self.assertIn("private-source-path", rules)
         self.assertIn("git-remote-configuration", rules)
+
+    def test_new_project_helpers_must_resolve_in_the_source_tree_only(self):
+        files={"src/board_shell/__init__.py":"", "tests/test_any.py":"import validate_flow_v040\n",
+               "scripts/validate_flow_v040.py":"def check(): return True\n"}
+        result=self.audit_files(files)
+        self.assertEqual(result["status"],"pass",result["findings"])
+        for case in ({**files,"src/other.py":"import validate_flow_v040\n"},
+                     {k:v for k,v in files.items() if not k.startswith("scripts/")},
+                     {**files,"scripts/other.py":"import unknown_helper\n","scripts/unknown_helper.py":""}):
+            self.assertIn("python-dependency-whitelist",{f["rule"] for f in self.audit_files(case)["findings"]})
+
+    def test_icon_validation_tools_need_declaration_and_must_never_enter_runtime(self):
+        name="scripts/verify_exe_icon_resources_v040.py"
+        tools="import pefile\nfrom PIL import Image\n"
+        files={"src/board_shell/__init__.py":"",name:tools,
+               "requirements-build.txt":"Pillow==12.0.0\npefile==2024.8.26\n"}
+        good=self.audit_files(files)
+        self.assertEqual(good["status"],"pass",good["findings"])
+        self.assertEqual([r["classification"] for r in good["dependency_inventory"]["python_imports"]],
+                         ["verification-tool"]*2)
+        for changed in ({"src/board_shell/ui.py":tools}, {"scripts/other.py":tools},
+                        {"requirements-build.txt":"pefile==2024.8.26\n"},
+                        {"requirements-build.txt":"Pillow==0.1.0\npefile==2024.8.26\n"},
+                        {name:tools+"import requests\n"}):
+            issues=self.audit_files({**files,**changed})["findings"]
+            self.assertTrue(any(r["rule"]=="python-dependency-whitelist" for r in issues))
+
+    def test_detect_personal_workspace_on_another_drive_without_embedding_real_names(self):
+        for suffix in ("Users/ExampleUser/Documents/file.json", "Codex数据/新聊天项目/xx/file.py",
+                       "Codex数据/项目/Example/path.txt", "xwechat_files/id/temp/xx.png"):
+            candidate="Z:"+"/"+suffix
+            for path in (candidate, candidate.replace("/","\\"),candidate.replace("/","\\\\")):
+                issues=self.audit_files({"report.json":path})["findings"]
+                self.assertIn("private-source-path",{item["rule"] for item in issues},path)
+        self.assertEqual(self.audit_files({"说明.md":"E:"+"/电脑软件/lceda-pro/lceda-pro.exe"})["status"],"pass")
 
 
 if __name__ == "__main__":

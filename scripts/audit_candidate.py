@@ -25,6 +25,10 @@ import zipfile
 
 SCHEMA = "board-shell-candidate-audit/1"
 STANDARD_MODULES = set(getattr(sys, "stdlib_module_names", ())) | set(sys.builtin_module_names)
+# The Windows CPython 3.12 build used here ships this platform.py helper
+# without an entry in sys.stdlib_module_names. Pin its bytes and location.
+# Verify a new CPython distribution separately if it changes.
+WINDOWS_PLATFORM_HELPER_SHA256 = "1a105311a5ed88a31472b141b4b6daa388a1cd359fe705d9a7a4aba793c5749f"
 FORBIDDEN_DIRS = {".cache", ".runtime", "logs", "log", "private", "node_modules", ".venv", "venv"}
 TEXT_EXTENSIONS = {
     ".py", ".pyw", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonl",
@@ -44,7 +48,8 @@ BINARY_EXTENSIONS = {".exe", ".dll", ".pyd", ".so", ".dylib", ".lib", ".a"}
 ARCHIVE_EXTENSIONS = {".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz", ".whl"}
 # Library UUIDs identify required EDA library bindings, not user accounts.
 # Ownership is audited by the meaning of native metadata fields below.
-PRIVATE_PROJECT_PATH = "/".join(("D:", "Codex数据", "项目", "New project"))
+PRIVATE_PROJECT_PATH = "/".join(("Z:", "Users", "ExampleUser", "Documents", "Example"))
+PRIVATE_SOURCE = re.compile(r"(?<![a-z0-9])[a-z]:/+(?:Users/[^/\s]+/|Codex数据/(?:项目|新聊天项目)/|xwechat_files/)", re.I)
 FORBIDDEN_PACKAGE = re.compile(r"pyside\d*|pyqt\d*|win32com|comtypes|autocad|solidworks", re.I)
 OLD_CODE = re.compile(
     r"sheetmetal[_-]?workbench|old[_-]?workbench|(?:^|[/_.-])(?:bending|bend|tooling|mould|mold|swcad|sw_cad|cad_bridge|sw_bridge)(?:$|[/_.-])|折弯|弯折|模具|刀具库",
@@ -203,7 +208,10 @@ def _local_script_import(root: Path, relative: str, module: str) -> bool:
     or imports from product runtime code. The candidate must contain the actual
     independent source package and the exact sibling scripts file.
     """
-    if module not in {"create_stl_samples", "create_notch_sample_v032", "regression_stl_v032", "verify_gui_v032"}:
+    if module not in {"create_stl_samples", "create_notch_sample_v032", "regression_stl_v032", "verify_gui_v032",
+                      "regression", "regression_stl_v033", "prepare_local_update_v040",
+                      "write_build_info_v040", "validate_flow_v040", "check_native_flow_v040",
+                      "verify_reports_v040", "crosscheck_controls_v040"}:
         return False
     source = root / relative
     if source.parent.name.casefold() not in {"scripts", "tests"}:
@@ -215,6 +223,21 @@ def _local_script_import(root: Path, relative: str, module: str) -> bool:
                 and helper.is_file() and not _is_reparse(helper)
                 and helper.resolve().is_relative_to(project.resolve()))
     except OSError:
+        return False
+
+
+def _verification_tool(root: Path, relative: str, module: str) -> bool:
+    """The read-only PE verifier may import the explicitly pinned development libraries."""
+    required = {"pefile": "pefile==2024.8.26", "PIL": "Pillow==12.0.0"}.get(module)
+    if not required or Path(relative).as_posix() != "scripts/verify_exe_icon_resources_v040.py":
+        return False
+    pins = root / "requirements-build.txt"
+    try:
+        if not (root / "src/board_shell/__init__.py").is_file() or not pins.is_file() or _is_reparse(pins):
+            return False
+        rows = [line.strip() for line in pins.read_text("utf-8-sig").splitlines()]
+        return [row for row in rows if row.casefold().startswith(required.split("==")[0].casefold())] == [required]
+    except (OSError, UnicodeError):
         return False
 
 
@@ -268,7 +291,10 @@ def audit(root: Path, output: Path) -> dict:
             finding("error", "unknown-native-library", relative, "DLL 不在标准 CPython/Tcl/Tk 运行库文件名白名单中，需人工核实")
         elif suffix == ".pyd":
             module_name = Path(relative).name.split(".", 1)[0]
-            if module_name not in STANDARD_MODULES:
+            if module_name.casefold() == "_wmi":
+                if parts[-2:] != ("_internal","_wmi.pyd"):
+                    finding("error", "unknown-python-extension", relative, "平台辅助模块所在位置或名称不匹配")
+            elif module_name not in STANDARD_MODULES:
                 finding("error", "unknown-python-extension", relative, "PYD 不属于当前 Python 标准库扩展名单")
         elif suffix in {".so", ".dylib", ".lib", ".a"}:
             finding("error", "unexpected-native-format", relative, "Windows 运行候选不应含未核实的共享库或开发链接库")
@@ -327,6 +353,8 @@ def audit(root: Path, output: Path) -> dict:
                         complete = False
                         continue
                     digest = _sha256(path)
+                    if path.name == "_wmi.pyd" and digest != WINDOWS_PLATFORM_HELPER_SHA256:
+                        finding("error", "unknown-python-extension", relative, "平台辅助模块与已核对的 CPython 发行文件摘要不一致")
                     after = path.stat()
                     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
                         finding("error", "file-changed", relative, "文件在扫描时发生变化，清单不可视为稳定候选")
@@ -377,7 +405,7 @@ def audit(root: Path, output: Path) -> dict:
                             continue
                     for line_no, line in enumerate(content.splitlines(), 1):
                         normalized = line.replace("\\\\", "/").replace("\\", "/")
-                        if PRIVATE_PROJECT_PATH.casefold() in normalized.casefold():
+                        if PRIVATE_SOURCE.search(normalized):
                             doc = suffix in DOC_EXTENSIONS and (any(part.casefold() == "docs" for part in Path(relative).parts[:-1]) or path.name.casefold() == "readme.md")
                             if doc and HISTORY_WORDS.search(line):
                                 historical_refs.append({"path": relative, "line": line_no, "reason": "文档中的历史来源/排除说明，不作为运行依赖"})
@@ -414,11 +442,12 @@ def audit(root: Path, output: Path) -> dict:
                             root_module = module.partition(".")[0]
                             local_test = _local_test_import(root, relative, module)
                             local_script = _local_script_import(root, relative, module)
-                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES or local_test or local_script
+                            verification = _verification_tool(root, relative, module)
+                            allowed = root_module == "board_shell" or root_module in STANDARD_MODULES or local_test or local_script or verification
                             if FORBIDDEN_PACKAGE.search(module) or OLD_CODE.search(module):
                                 allowed = False
                             imported.append({"path": relative, **item, "allowed": allowed,
-                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "test-local" if local_test else "project-script" if local_script else "third-party-or-unknown"})
+                                             "classification": "project" if root_module == "board_shell" else "stdlib" if root_module in STANDARD_MODULES else "test-local" if local_test else "project-script" if local_script else "verification-tool" if verification else "third-party-or-unknown"})
                             if not allowed:
                                 finding("error", "python-dependency-whitelist", relative, f"Python 导入不在标准库/board_shell 白名单内：{module}", item["line"])
                 except OSError as exc:
