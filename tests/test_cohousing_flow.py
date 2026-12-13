@@ -176,3 +176,20 @@ class FlowTests(unittest.TestCase):
             self.assertIn("C4"," ".join(summary["reasons"]))
             self.assertIn("仅试算",(dest/"共壳设计评审.html").read_text("utf-8"))
             self.assertFalse(list(dest.rglob("*.stl")))
+
+
+    def test_trial_switch_links_actual_front_to_each_placement_without_reversing_x(self):
+        from board_shell.shared_export import publish
+        pair=bind_pair(self.study,self.a,self.b)
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)/"guide"
+            report=publish(pair,analyse(pair),folder)
+            html=(folder/"共壳设计评审.html").read_text("utf-8")
+            for phrase in ("前窗正视","外侧看向壳内","左前孔心","沿 +X","data-projection","视角指示"):
+                self.assertIn(phrase,html)
+            for stage,source in (("old",report["limits"]["boards"]),("new",report["post_constraints"])):
+                for item in "AB":
+                    self.assertIn('id="proj-'+stage+item+'"',html)
+                    rect=source[item]["port"]["envelope_uz_mm"]
+                    self.assertIn('data-envelope="'+",".join(str(x) for x in rect)+'"',html)
+            self.assertNotIn("undefined mm",html)

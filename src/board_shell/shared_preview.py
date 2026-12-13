@@ -12,6 +12,7 @@ def mesh_view(directory):
 <button data-model="tray" aria-pressed="false">共用下壳</button><button id="front">正视</button><button id="inside">内侧</button><button id="home">复位</button></div></div>
 <canvas id="mesh" aria-label="实际输出网格，拖动旋转，方向键调整视角" tabindex="0"></canvas>
 <div class="bar note"><span id="meshinfo"></span><span>拖动或用方向键旋转 · 滚轮缩放</span></div>
+<div class="note" id="orientation" aria-label="视角指示"></div>
 <noscript>模型预览需要本地脚本，仍可单独打开下方的 STL。</noscript>
 </div>""" + "<script>const solids={part:'"+encoded("front-coupon.stl")+"',tray:'"+encoded("revised-tray.stl")+"'};\n"+RENDERER+"</script>"
 
@@ -47,6 +48,9 @@ function draw(){
  const d=Math.min(1.65,devicePixelRatio||1,1250/area.clientWidth);
  const w=area.width=Math.max(2,Math.floor(area.clientWidth*d)),h=area.height=Math.max(2,Math.floor(area.clientHeight*d));
  const C=Math.cos(yaw),S=Math.sin(yaw),T=Math.sin(tilt),F=Math.cos(tilt);
+ const side=C*F>.08?'前壁外侧':C*F<-.08?'前壁内侧':'沿壁面观察';
+ const xdirection=C>.08?'向右':C<-.08?'向左':'近乎侧视';
+ document.getElementById('orientation').textContent=side+'　·　+X 投影'+xdirection+'　·　量取窗边请以正视图为准';
  let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
  const tris=data.map(t=>t.map(([x,y,z])=>{
   const u=x*C-y*S,v=x*S+y*C,q=-v*T-z*F,depth=-v*F+z*T;

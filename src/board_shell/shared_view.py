@@ -3,6 +3,7 @@ from html import escape
 
 
 from .shared_preview import mesh_view
+from .shared_projection import projection, STYLE as PROJECTION_STYLE
 
 
 STYLE = """
@@ -191,7 +192,8 @@ def _measurement(data):
     <label>每侧误差 / mm<input id="me" type="number" min="0" step="any"></label></div>
     <output id="measured" aria-live="polite"></output>
     <small>只复算水平方向，使用名义端子投影。输入仅在本页临时使用，不改变设计结论。</small>
-    <script>const nominal={bounds},thresholds={[limits["base_mm"],limits["required_mm"]]};</script>"""+MEASURE
+    <script>const nominal={bounds},thresholds={[limits["base_mm"],limits["required_mm"]]},
+    couponLimits={[data["print"]["origin_mm"][0]-h1,data["print"]["origin_mm"][0]+data["print"]["print_size_mm"][0]-h1]};</script>"""+MEASURE
 
 
 MEASURE = r"""<script>
@@ -201,6 +203,7 @@ function read(){
  const [l,r,e]=boxes.map(t=>t.valueAsNumber);
  if(![l,r,e].every(Number.isFinite)){out.textContent='等待三项实测输入';return}
  if(r<=l || e<0){out.textContent='右边读数须大于左边，误差须为非负数。';return}
+ if(l<=couponLimits[0]||r>=couponLimits[1]){out.textContent='读数超出试件名义外廓，请核对前排左孔基准、方向及单位。';return}
  const checks=nominal.map(([u,v])=>Math.min(u-l-e,r-v-e));
  const low=Math.min(...checks);
  const label=low+1e-9<thresholds[0]?'低于基础净距':low+1e-9<thresholds[1]?'满足基础，附加预留不足':'满足所选水平净距';
@@ -236,7 +239,7 @@ def _trial(data,directory):
     试件仅覆盖前排孔与前壁，不能代替整壳、上盖、工具及线缆试装。</div></div></div>
     <nav class="links"><a href="front-coupon.stl" download>局部试件 STL</a><a href="revised-tray.stl" download>改版下壳 STL</a>
     <a href="layout-reference.dxf" download>板坐标参考 DXF</a><a href="revised-front.dxf" download>前窗 DXF</a>
-    <a href="revised-assembly.json" download>改版装配条件</a></nav>{_measurement(data)}</section>"""
+    <a href="revised-assembly.json" download>改版装配条件</a></nav>{projection(data,number)}{_measurement(data)}</section>"""
 
 
 def render(data,directory):
@@ -250,7 +253,7 @@ def render(data,directory):
     inputs = "".join(f'<div class="stamp">{esc(key)}　{esc(v["sha256"])}</div>' for key,v in data["boards"].items())
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-    <title>两版板共用前窗 · 板壳校核</title><style>{STYLE}</style><body>
+    <title>两版板共用前窗 · 板壳校核</title><style>{STYLE}{PROJECTION_STYLE}</style><body>
     <header><div class="bar"><b>钣金协同工作台　/　板壳校核</b><span>设计评审　v{esc(data["version"])}　·　毫米</span></div></header>
     <main><div class="hero"><div class="bar"><h1>两版板共用前窗　·　{esc(selected["name"])}</h1>
     <span class="tag {'' if accepted else 'bad'}">{headline}</span></div>{_changes(data)}
