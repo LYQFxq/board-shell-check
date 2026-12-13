@@ -1,39 +1,30 @@
-# Design
+# 界面设计与工程图示
 
-Native Windows Operate surface built from the explicit project brief. This subagent has no direct user question channel; settled brand, layout and supported geometry are taken from that brief. No image generation is used. The local Impeccable concept roll ran degraded, with no catalog challengers or quality-bar boards, because its public roll service was unreachable.
+本页对应钣金协同工作台 · 板壳校核 0.4.0。界面以工程师拿到一张新板、核对装配、修改尺寸、复查旧问题的顺序组织。
 
-## Direction
+## 工作区
 
-Taste `framed-sheet`, seed 9115362. A cool neutral L-frame holds source and registration controls; a white sheet holds the actual engineering comparison. Blue is PCB data, grey is DXF, and red marks failing or selected hole centres.
+- 深蓝标题栏保留自有图标和副标题。路径与容差、装配尺寸及复查旧报告是跨页操作。
+- 左边栏保留工程与板号、机械输入、装配基准和安装孔配对。底部主按钮根据当前进度给出下一步操作。切换示例需点击“载入”。修改样件参数后显示当前输入已调整。
+- 首页示意图仅用于说明装配关系。选择三个案例按钮中的任意一个，均从原生工程与机械文件读取数据。
+- 结果标题优先显示当前结论。孔位、板框、高度、接口、局部五个状态分别可点选。存在未支持特征时增加“截面待核”。通过、已知失败、资料不足和未配置均带有文字。修改检查输入或触发后台重读时撤下旧结论。
+- 首次检查完成即定位第一项，F8 循环查看下一项。查看某项的操作不会批准或修改其他检查。Ctrl + Enter 发起检查。过滤只影响列表显示。
+- 从表格、叠图、截面和对比行定位时，保持对象、选中状态和详情一致。检查完成前禁用导出，打开最近一次报告前重新核对输入身份。
 
-Grounded candidates: drawing issue registers, assembly check sheets, hole coordination schedules, measurement certificates, technical book typography, engineering revision tables, transparent inspection overlays. The assigned candidate 7 is the transparent inspection overlay. Its signature is two explicitly registered sources with a measured centre-to-centre red segment. Standard native controls and task layout are preserved.
+## 绘图
 
-## Tokens
+1. 孔位与板框。蓝色为 PCB，灰色为允许轮廓。选中孔的中心线给出实际偏移，空间充足时显示放大图。凹口越界按允许轮廓外的真实线段标红。B 编号对应反例点，不能从点或包围框直接推算穿入深度。
+2. 装配净空与接口。按堆叠、位号高度和侧板投影分开判断。显示带符号余量和实际使用的要求。避免把微小的负余量显示成看似精确的零。
+3. 模型与截面。STL 等轴测使用软件深度缓冲。切换网格或旋转视角只影响预览。截面正视图标出 U/V 坐标、圆孔和未支持的内环。单位、方向、位置、近似量与孔配对均需明确。预览复杂度限制不会把简化网格送入计算。
+4. 局部干涉。表格列出障碍、检查对象、净距和要求。全板图帮助寻找位置，局部视图帮助观察重叠。分开呈现 XY 与 Z，标明单位和高度区间。接触、间隙不足、实体包络相交、资料不足分别提示。
+5. 改前对比。先复算所选基准，检查配准与对象身份。变化列表保留差值和去向。基准与当前工程各自独立，切换或套用基准不会覆盖用户原始文件。
 
-Ground #f4f6f7; sheet #ffffff; text #20272d; secondary #59636c; rule #e0e5e8; PCB #176aa3; failure #bd3038; success #267549; incomplete #8b5b19. Microsoft YaHei UI 10pt body, 11pt bold sections, 18pt title. Consolas only for measurement table data. Flat surfaces, no shadows. Desktop 1360x860, minimum 1120x760. Native Windows desktop only; no mobile support claim.
+## 缩放、图标与可读性
 
-## First viewport and interaction
+布局基准为 1360 × 860，紧凑尺寸为 1120 × 760，程序按系统 DPI 与实际可用桌面工作区共同折算。窗口缩小时保留主要操作，表格提供滚动和分隔拖动。字体为 Microsoft YaHei UI。常用底色 #EDF2F7，标题栏 #112C46，正文 #142D45，操作蓝 #1365BD，通过 #087155，失败 #BB303B，待核 #865306。颜色不能成为表达判定的唯一方式。
 
-Question: do the explicitly selected installation objects and sourced envelopes fit the declared base, stack and openings? Sources and registration remain on the left. Each circle candidate has a checkbox and pairing control, with selected/total counts and an explicit statement that excluded candidates are not judged. Ordinary component PTHs are unchecked by default. The largest region remains measured evidence, with working tabs 孔位与板框, 高度与接口 and 模型与截面.
+标题栏按当前比例选择 ICO 内的图像帧。EXE 资源与原始 ICO 逐帧核验。离屏排版可以核对应用自身绘制、行数和裁切，Windows 任务栏缩放、文字实际显示、焦点与多显示器切换仍需在可见桌面验证。
 
-The hole tab keeps the overlay, result rows and two-centre selection details. The assembly tab has component maximum-height/clearance rows and connector-opening rows beside a measured X-Z height-line view or an orthogonal U-Z envelope view. A height line uses actual native X and calculated Z extents, not a fabricated component body width. Missing height/source is shown as incomplete and a dash, not zero. Overall incomplete cannot become green pass. Projection, recess and pose remain separately inspectable; no full 3D collision or insertion-path claim is made.
+## 试算与保存
 
-Each check re-reads the native project, base DXF, assembly JSON and dependent side-panel DXFs. Changed parameters mark old results stale and disable report export. Export validates current file fingerprints against the checked versions. The assembly JSON chooser lives in the top bar so additional source inputs do not crowd the installation-hole sidebar. Sample selection loads actual local source files and never injects a saved result.
-
-## v0.3 mechanical mesh input
-
-The mechanical-model dialog requires an explicit mm/cm/m/inch declaration, section axis, section position after conversion to millimetres, and maximum chord/approximation threshold. It does not infer the mounting Z or fit installation holes. The section becomes the planar mechanical source; U/V captions retain its actual basis (x section: Y/Z, y: Z/X, z: X/Y). STL circle candidates have S identifiers, not invented H names. Only an authored sample's explicit pair_hints may propose an H-to-S correspondence; the operator still confirms before a second native read.
-
-The model tab draws actual read triangles and the actual section plane in source coordinates. Preview sampling is capped at 1600 faces and disclosed; full triangles are used for the section calculation. Import is displayed as read but not checked. Coarse holes or distance intervals crossing the tolerance are amber and incomplete, never green or labelled out-of-tolerance without evidence. Unsupported section features remain visible, and a polygon boundary failure remains red even if its bounding-box overruns are zero. A successful result is named STL截面预检通过 and scoped to that mesh and section; no through-hole, original-CAD accuracy, physical accuracy or full-3D collision claim is made.
-
-STL read/slice operations run off the UI thread. Each check re-reads the file and section before reading native EDA, changed bytes require confirmation, and export validates source SHA plus units/axis/level/approximation settings. Native EDA is still required. The existing footer reserves its complete natural height before the body, and long status text wraps to the actual available width.
-
-## Verification
-
-Native screenshot and interaction verification is performed by the parent in this chat. Web DOM inspection and HTML/CSS detectors cannot judge native Tk widgets. No browser mockup is presented as native software.
-
-## v0.3.2 input identity and outline diagnosis
-
-The mechanical side exposes direct STL import. Loading a preset has an explicit load affordance; changing a source, datum, tolerance or pair marks current input custom/modified and invalidates the old result. A preset label cannot identify changed inputs as the unchanged preset.
-
-Actual outline violations have a selectable list, red canvas markers and synchronized details. Either selection identifies the computed edge segment and counterexample coordinates with its source basis; a bounding box cannot explain a concave notch. Details do not invent penetration depth. Empty, stale and unsupported states remain actionable. Current-build verification completed eight real App-event cases, native rereads, own-HWND recording and actual selected-image inspection. This recorded-content acceptance does not certify unlocked foreground or human-pointer operation. Original-speed footage and actual synchronized after-states are preserved; the brief H3 intermediate is not artificially prolonged.
+“只试算”复用当前已检查的输入，显示临时结论和净距。继续编辑会清除临时结论。打开或取消目录选择器时再次核对输入。另存产生新装配文件及侧板副本，切换到该副本后原检查失效，需重新读取 EDA。未声明的尺寸仍缺失。文件锁定、权限不足、内容不符时保留可操作提示。

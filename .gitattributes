@@ -16,6 +16,7 @@ BoardShell.spec text eol=lf
 assets/BoardShell.manifest text eol=lf
 tests/** text eol=lf
 tests/fixtures/** text eol=crlf
+tests/fixtures/v031-normal/README.md text eol=lf
 tests/test_report.py text eol=crlf
 scripts/check_native_flow_v040.py text eol=lf
 scripts/crosscheck_controls_v040.py text eol=lf

@@ -1,30 +1,39 @@
-# Product
+# 钣金协同工作台 · 板壳校核
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
-Windows native desktop, Python Tkinter; local operation and local artifacts.
+
+独立 Windows x64 桌面软件。运行版包含图形程序与命令行工具，数据处理和检查报告留在本机。本文对应 0.4.0 本地测试版。
 
 ## Stack
-Python 3.12 standard library, official JLC EDA native CLI/API, ASCII millimetre DXF or explicitly configured ASCII/binary STL sections, explicit source JSON for assembly dimensions. No app runtime language-model dependency.
+
+Python 3.12 标准库、Tk、嘉立创 EDA 专业版原生 CLI 和 JavaScript 读取适配器。机械输入为 1∶1 毫米 DXF 或声明了单位和截面的 STL。装配条件由本地 JSON 及其引用的侧板 DXF 提供。几何判定可用相同输入复算。
 
 ## Users
-Mechanical and electronics collaborators checking an original populated PCB against its mounting base, lid space and a side-wall service opening. Reviewers must be able to reproduce the geometry and every declared source assumption.
+
+面向协同改板与改壳的电子、结构工程师，也供评审在独立样件上复查误差如何产生、如何定位、改动后是否满足同一要求。
 
 ## Product Purpose
-Read the selected native PCB and its component origins/rotations, explicitly select and pair installation circles, and inspect mounting deviation, outline coverage, component installation heights and a limited U-Z interface envelope. Mechanical input may be DXF or an explicitly selected STL section. Missing dimensions or insufficient mesh precision produce an incomplete result rather than zero or a complete pass.
+
+在外壳和 PCB 送样之前，回答三个问题。
+
+1. 选定的安装孔是否对齐，板框能否落在实际允许范围中。
+2. 给定装配尺寸后，盖板、侧板接口、支柱和加强筋会在哪些位置与板或元件冲突。
+3. 改变尺寸或孔坐标后，哪些问题仍然存在，哪些问题已在相同判据下消除。
 
 ## Capabilities and Constraints
-One closed straight PCB outline; locally verified circular hole candidates, explicit selection and one-to-one pairs; XY translation and quarter turns; per-REF sourced heights; rectangular side-wall openings in a declared U-Z frame. STL sections require exactly one connected closed surface shell; multi-shell or unknown-shell input is rejected before any section-hole candidate is generated. Use separately exported single-shell parts or millimetre DXF; arbitrary assemblies are unsupported. The raw reading API retains multi-shell data for diagnosis, while the current atomic UI read/slice flow may only show an error; a visible multi-shell preview is not claimed. STL error intervals refer only to the chosen mesh section. Coarse, unresolved or tolerance-straddling cases stay incomplete. No all-hole fitting, unit guessing or automatic installation-plane inference. No original CAD accuracy, manufacturing, through-hole, full self-intersection, solid-validity or general 3D-interference guarantee.
+
+对已保存的工程副本读取目标 PCB，要求一个受支持的闭合直线外框。安装孔由使用者明确选检并一对一配对，元件焊盘不自动代作安装孔。装配基准支持平移与 90° 整数倍旋转。严禁用所有孔位做自动拟合掩盖误差。
+
+STL 支持单个连通闭壳的平面截面。多壳、开放边界等情况应拆件或改用毫米 DXF。截面圆孔和近似量只适用于所选位置，不能证明通孔或原始 CAD 精度。元件高度、局部投影、侧板框与开口需有明确尺寸和来源。PCB 按实心外框保守处理。局部干涉限于明示的二维投影与高度区间，未自动提取任意三维筋柱，未计算整机装配路径、线缆、插拔、孔内螺钉或生产公差链。信息不足时标明缺项。
 
 ## Brand Commitments
-钣金协同工作台 · 板壳校核, 0.3.2 local UI correction/revalidation version. Reuse only the self-owned brand asset. Do not include former bending/tooling, SolidWorks/AutoCAD bridges or company projects.
 
-## Evidence on Hand
-The unchanged final 0.3.2 build passed 169 Python tests, 24 Node tests, eleven source-native and eleven frozen-CLI cases and strict source/frozen reports. Its eight actual GUI cases completed 26 native stages with unchanged samples; eight GUI JSON/HTML reports match native baselines and strict table/SVG parsing. Eighteen own-HWND raw frames and 21 finished-movie frames were actually inspected by Codex models. This accepts recorded native-window content and actual App widget events, without claiming an unlocked foreground desktop or human pointer operation.
-
-New 104/38-second review/promotional films each have narrated/silent MP4 and SRT. All four fully decode, expected frame counts are 3120/1140, corresponding silent/narrated video streams match, and all retained footage stays at 1x. Promo intervals are subsets of retained review intervals. Subjective audio listening and human whole-film viewing remain unclaimed. Historical user-deferred stage records stay byte-for-byte; final four archives are accepted only by their actual final integrity record.
+独立目录、独立构建、独立样件。只复用自有品牌与图标。使用者的原始设计、业务功能、私有日志、录屏和工程记录不随测试程序分发。运行时不调用推理模型，开发与复核所用的模型不构成产品接入记录。
 
 ## Product Principles
-Acceptance belongs to exact source and executable SHA256 values. Real-native source execution, frozen execution, native GUI events, actual image inspection and final movie technical checks are independent evidence. Normal EDA-managed system data/cache is authorized; project artifacts and configurable working files stay on D. This exception does not authorize arbitrary C-drive changes or certify an unfinished validation layer. Current movies must use the current-build capture, with original-speed intervals and honest automated-operation labeling.
 
-Explicit datum and direction; provenance visible; native reread on checks; selected/excluded hole scope visible; unknown dimensions and original-CAD error stay unknown; stale results cannot be exported; reports retain recomputable geometry and summaries without raw triangles or private absolute paths. Digital, electrical and physical validation are separate. Local-only preparation; no registration, upload, publication or remote repository. Public licensing is not finalized; official battery/555-breathing/Type-C practice remains incomplete.
+源码测试、原生读取、隐藏控件联动、冻结程序、可见窗口与媒体验收各有单独的证据。版本和 SHA-256 指纹必须对应。通过仅对本次输入、选定项目和声明范围有效。未做实物试装和异机验收。
+
+[阅读复核记录](docs/v0.4.0-问题与修复记录.md) · [查看操作方式](docs/v0.4.0-使用与复现.md)
