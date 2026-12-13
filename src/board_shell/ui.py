@@ -22,6 +22,7 @@ from . import __version__
 
 from .core import ValidationError, check_geometry, read_dxf, transform_point
 from .eda import read_project
+from .input_guard import check_destination
 from .report import export_report
 from .assembly import load_assembly_file, assembly_matches_snapshot
 from .display import configure_tk_display, enable_system_dpi_awareness, scale_widget_spacing
@@ -46,7 +47,7 @@ def stl_settings(units, axis, level_mm, max_chord_error_mm):
         raise ValidationError("请选择截面轴 x、y 或 z。")
     try:
         level, error = float(level_mm), float(max_chord_error_mm)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValidationError("截面位置与近似门限必须填写毫米数值。")
     if not math.isfinite(level) or not math.isfinite(error) or error <= 0:
         raise ValidationError("截面位置必须有限；最大弦高 / 近似门限必须是大于零的有限毫米数值。")
@@ -67,9 +68,11 @@ class App:
         self.panel_source_mode, self.stl_options, self.stl_model = "dxf", None, None
         self.sample_pair_hints = {}
         self.assembly_data = None
+        self._assembly_invalidated = False
         self.pcb = self.panel = self.result = self.config = None
         self.pcbs, self.area_options, self.pair_vars, self.pair_choices = [], {}, {}, {}
         self.hole_selected_vars, self.pair_combos = {}, {}
+        self._pair_scope = None
         self.assembly_view = None
         self.selected_hole = None
         self.selected_outline_violation = None
@@ -82,6 +85,9 @@ class App:
         self._last_report_paths = None
         self.input_mode, self.loaded_sample_id = "empty", None
         self._programmatic_input_depth, self._pending_sample = 0, None
+        self._input_revision = 0
+        self._needs_pcb_choice = False
+        self._native_source_files = None
         self.stl_dialog = None
         self.stl_dialog_vars = {}
         self.busy, self.dirty, self._closing = False, True, False
@@ -113,7 +119,9 @@ class App:
         self._load_preferences()
         if self.sample_manifest_error:
             self.status_var.set(self.sample_manifest_error)
-        for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance, self.area_var, self.pcb_var, self.independent_holes_confirmed):
+        self.pcb_var.trace_add("write", self._pcb_changed)
+        for var in (self.origin_x, self.origin_y, self.rotation, self.tolerance, self.edge_tolerance,
+                    self.area_var, self.exe_var, self.independent_holes_confirmed):
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
@@ -432,7 +440,6 @@ class App:
         self._button(pcb_row, "读 PCB", self.read_project_list).pack(side="right", padx=(6, 0))
         self.pcb_combo = ttk.Combobox(pcb_row, textvariable=self.pcb_var, state="readonly", width=17)
         self.pcb_combo.pack(side="left", fill="x", expand=True)
-        self.pcb_combo.bind("<<ComboboxSelected>>", self._pcb_changed)
         self.action_controls.append(self.pcb_combo)
         row = ttk.Frame(left)
         row.grid(row=6, column=0, sticky="ew", pady=(10, 0))
@@ -500,17 +507,25 @@ class App:
         win.resizable(False, False)
         frame = ttk.Frame(win, padding=20)
         frame.pack(fill="both", expand=True)
+        # Edits are a draft until the validated pair is written successfully.
+        draft_exe = tk.StringVar(value=self.exe_var.get())
+        draft_edge = tk.StringVar(value=self.edge_tolerance.get())
         ttk.Label(frame, text="嘉立创 EDA 专业版可执行文件").grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 7))
-        ttk.Entry(frame, textvariable=self.exe_var, width=65).grid(row=1, column=0, sticky="ew")
-        ttk.Button(frame, text="浏览", command=self._browse_exe).grid(row=1, column=1, padx=(8, 0))
+        ttk.Entry(frame, textvariable=draft_exe, width=65).grid(row=1, column=0, sticky="ew")
+        ttk.Button(frame, text="浏览", command=lambda: self._browse_exe(win, draft_exe)).grid(row=1, column=1, padx=(8, 0))
         ttk.Label(frame, text="板框边界计算容差 / mm").grid(row=2, column=0, sticky="w", pady=(16, 5))
-        ttk.Entry(frame, textvariable=self.edge_tolerance, width=15).grid(row=3, column=0, sticky="w")
+        ttk.Entry(frame, textvariable=draft_edge, width=15).grid(row=3, column=0, sticky="w")
         ttk.Label(frame, text="仅计算数值判定；不代表实体装配安全间距。", style="Muted.TLabel").grid(row=4, column=0, columnspan=2, sticky="w", pady=10)
         settings_message = tk.StringVar(value="")
         ttk.Label(frame, textvariable=settings_message, style="Muted.TLabel", wraplength=self._px(450)).grid(row=5, column=0, columnspan=2, sticky="w", pady=(0, 10))
 
         def save_settings():
-            if self._save_preferences():
+            if self._save_preferences(exe=draft_exe.get(), edge=draft_edge.get()):
+                if (draft_exe.get(), draft_edge.get()) != (self.exe_var.get(), self.edge_tolerance.get()):
+                    with self._programmatic_inputs():
+                        self.exe_var.set(draft_exe.get())
+                        self.edge_tolerance.set(draft_edge.get())
+                    self._setting_changed()
                 win.destroy()
             else:
                 settings_message.set(self.status_var.get())
@@ -611,9 +626,8 @@ class App:
         if not path.is_file():
             raise ValidationError("STL 文件不存在，请重新选择实际文件。")
         self._pending_sample = None
-        self.sample_pair_hints = {}
         self._mark_custom_input()
-        self._clear_result()
+        self._discard_panel()
         self._start_worker("stl", lambda _progress: self._read_stl_input(path, settings))
         return True
 
@@ -771,7 +785,7 @@ class App:
         self.port_table.delete(*self.port_table.get_children())
         self.assembly_view = None
         self.assembly_canvas_title.set("实际计算的高度剖面 / 接口 U-Z 投影")
-        if self.dirty and (self.result or {}).get("assembly"):
+        if self.dirty and self.assembly_data is not None and self._assembly_invalidated:
             self._height_rows, self._port_rows = [], []
             self.assembly_summary.set("上次装配结果已失效，待重检。")
             self.assembly_detail.set("请确认当前输入并重新检查，再查看高度和接口。")
@@ -931,10 +945,10 @@ class App:
         if self.dirty:
             canvas.create_text(width-10,height-30,text="上次结果 · 待重检",anchor="se",fill=MUTED,font=("Microsoft YaHei UI",9))
 
-    def _browse_exe(self):
-        path = filedialog.askopenfilename(parent=self.root, title="选择嘉立创 EDA 专业版", filetypes=[("Windows 程序", "*.exe")])
+    def _browse_exe(self, parent, draft_exe):
+        path = filedialog.askopenfilename(parent=parent, title="选择嘉立创 EDA 专业版", filetypes=[("Windows 程序", "*.exe")])
         if path:
-            self.exe_var.set(path)
+            draft_exe.set(path)
 
     def _load_preferences(self):
         self.edge_tolerance.set("0.01")
@@ -961,10 +975,10 @@ class App:
             raise ValueError("板框边界计算容差须为有限、非负数值。")
         return number
 
-    def _save_preferences(self):
+    def _save_preferences(self, *, exe=None, edge=None):
         try:
-            edge_tolerance = self._validated_edge_tolerance(self.edge_tolerance.get())
-            preferences = {"eda_exe": self.exe_var.get(), "edge_tolerance_mm": edge_tolerance}
+            edge_tolerance = self._validated_edge_tolerance(self.edge_tolerance.get() if edge is None else edge)
+            preferences = {"eda_exe": self.exe_var.get() if exe is None else exe, "edge_tolerance_mm": edge_tolerance}
             pending = self.runtime_dir / ".preferences.tmp"
             pending.write_text(json.dumps(preferences, ensure_ascii=False, indent=2, allow_nan=False), "utf-8")
             pending.replace(self.runtime_dir / "preferences.json")
@@ -990,6 +1004,7 @@ class App:
     def _mark_custom_input(self):
         if self._programmatic_input_depth:
             return
+        self._input_revision += 1
         previous = self.loaded_sample_id
         self.input_mode, self.loaded_sample_id = "custom", None
         self._pending_sample = None
@@ -1006,6 +1021,8 @@ class App:
         self.project_path = Path(path)
         self.source_label.set(self.project_path.name)
         self.pcbs, self.pcb = [], None
+        self._needs_pcb_choice = False
+        self._native_source_files = None
         with self._programmatic_inputs():
             self.independent_holes_confirmed.set(False)
             self.pcb_var.set("")
@@ -1013,6 +1030,7 @@ class App:
         self.pcb_combo.configure(values=())
         self._clear_result()
         self._build_pairs()
+        self.status_var.set("已选择原生工程。请先读取 PCB 清单并确认目标。")
 
     def choose_panel(self):
         path = filedialog.askopenfilename(parent=self.root, title="选择毫米 DXF 底板", filetypes=[("DXF 图纸", "*.dxf")])
@@ -1028,7 +1046,12 @@ class App:
         try:
             data = load_assembly_file(path)
         except Exception as exc:
-            self._show_error("装配参数读取失败", exc)
+            # Retain the attempted path to distinguish a failed import from
+            # an explicit request for a two-dimensional check.
+            self._mark_custom_input()
+            self.assembly_path, self.assembly_data = Path(path), None
+            self.assembly_label.set(f"{self.assembly_path.name} · 读取失败，请重新选择")
+            self._show_error("装配参数读取失败", f"{exc} 请重新选择装配尺寸，或明确选择“仅检查二维”。")
             return False
         self.assembly_path, self.assembly_data = Path(path), data
         self.assembly_label.set(self.assembly_path.name)
@@ -1039,20 +1062,48 @@ class App:
 
     def _clear_assembly(self):
         self.assembly_path = self.assembly_data = None
+        self._assembly_invalidated = False
         self.assembly_label.set("尚未选择装配尺寸（JSON）；高度与接口未检查")
         self._setting_changed()
         self._populate_assembly()
 
-    def _set_panel(self, path):
-        try:
-            panel = read_dxf(path)
-        except Exception as exc:
-            self._show_error("DXF 读取失败", exc)
-            return False
+    def _set_panel(self, path, panel=None):
+        if panel is None:
+            try:
+                panel = read_dxf(path)
+            except Exception as exc:
+                self._mark_custom_input()
+                self._discard_panel()
+                self._show_error("DXF 读取失败", exc)
+                return False
         self._mark_custom_input()
         self.sample_pair_hints = {}
         self._install_panel(path, panel)
+        self.status_var.set("已读取 DXF。请核对安装范围、原点及孔配对后检查。")
         return True
+
+    def _discard_panel(self):
+        """Never fall back to the previous mechanical source after a failed import."""
+        self.panel_path = self.panel = self.stl_model = self.stl_options = None
+        self.panel_source_mode = "dxf"
+        self.sample_pair_hints = {}
+        self.area_options = {}
+        self.area_combo.configure(values=())
+        with self._programmatic_inputs():
+            self.area_var.set("")
+        self.panel_label.set("尚未选择机械输入")
+        self.model_summary.set("尚未导入机械模型。")
+        self.model_detail.set("请选择毫米 DXF 或重新导入 STL。")
+        self._sync_panel_axes()
+        self._build_pairs()
+        self._clear_result()
+        self._draw_model()
+
+    def _sync_panel_axes(self):
+        axes = ("U", "V") if self.panel_source_mode == "stl" else ("X", "Y")
+        for caption, axis, column in zip(self.registration_labels, axes, ("dx", "dy")):
+            caption.configure(text=f"原点 {axis} / mm")
+            self.table.heading(column, text=f"Δ{axis} / mm")
 
     def _install_panel(self, path, panel, mode="dxf", model=None, options=None):
         self.panel_path, self.panel = Path(path), panel
@@ -1073,16 +1124,13 @@ class App:
         else:
             self.model_summary.set("当前机械输入为毫米 DXF；未使用 STL 模型。")
             self.model_detail.set("选择机械模型入口可改用真实 STL 孔位截面；不会自动拟合孔位或推断安装面。")
-        for index,caption in enumerate(self.registration_labels[:2]):
-            caption.configure(text=f'原点 {("U","V")[index] if mode=="stl" else ("X","Y")[index]} / mm')
-        self.table.heading("dx",text="ΔU / mm" if mode=="stl" else "ΔX / mm")
-        self.table.heading("dy",text="ΔV / mm" if mode=="stl" else "ΔY / mm")
+        self._sync_panel_axes()
         self.area_options = {f'{area["layer"]} · {area["id"]}': area["id"] for area in panel.get("areas", [])}
         self.area_combo.configure(values=list(self.area_options))
         with self._programmatic_inputs():
             self.area_var.set(next(iter(self.area_options), ""))
         self._clear_result()
-        self._build_pairs()
+        self._build_pairs(reuse_pairs=False)
         self._draw()
         self._draw_model()
 
@@ -1107,6 +1155,8 @@ class App:
                     raise ValueError("样例须指定一种机械输入：DXF 或 STL")
                 if item.get("stl"):
                     options=item.get("stl_options") or {}
+                    if not isinstance(options, dict):
+                        raise ValueError("STL 截面参数须为对象")
                     stl_settings(options.get("units"),options.get("axis"),options.get("level_mm",options.get("position_mm")),
                                  options.get("max_chord_error_mm",options.get("max_circle_error_mm",.02)))
                 if not isinstance(item.get("pair_hints",{}),dict) or any(not isinstance(key,str) or not isinstance(value,str) for key,value in item.get("pair_hints",{}).items()):
@@ -1134,14 +1184,16 @@ class App:
         self.sample_var.set(entry["name"])
         project = self.project_root / entry["project"]
         mechanical = self.project_root / (entry.get("stl") or entry["dxf"])
-        if not project.is_file() or not mechanical.is_file():
-            self._show_error("样例文件缺失", "请确认 samples 目录与程序放在一起，然后重新选择样例。")
-            return
         self.input_mode, self.loaded_sample_id = "empty", None
         self.input_state_var.set(f'正在载入预设「{entry["name"]}」')
         with self._programmatic_inputs():
             self._set_project(project)
             self._clear_assembly()
+            self._discard_panel()
+            if not project.is_file() or not mechanical.is_file():
+                self._mark_incomplete_preset()
+                self._show_error("样例文件缺失", "请确认 samples 目录与程序放在一起，然后重新选择样例。")
+                return
             if entry.get("assembly") and not self._set_assembly(self.project_root / entry["assembly"]):
                 self._mark_incomplete_preset()
                 return
@@ -1169,6 +1221,7 @@ class App:
     def _mark_incomplete_preset(self):
         self.input_mode, self.loaded_sample_id = "custom", None
         self._pending_sample = None
+        self.sample_pair_hints = {}
         self.input_state_var.set("当前输入：自定义（预设载入未完成）")
 
     def read_project_list(self):
@@ -1180,22 +1233,33 @@ class App:
         project, exe = self.project_path, self.exe_var.get()
         self._start_worker("list", lambda progress: read_project(exe, project, work_dir=self.runtime_dir / "eda", progress=progress))
 
-    def _pcb_changed(self, _event=None):
+    def _pcb_changed(self, *_):
+        if self._programmatic_input_depth:
+            return
         self._mark_custom_input()
+        self._needs_pcb_choice = self._selected_pcb_id() is None
+        self.sample_pair_hints = {}
         self.pcb = None
         with self._programmatic_inputs():
             self.independent_holes_confirmed.set(False)
         self.scope_check.grid_remove()
         self._clear_result()
         self._build_pairs()
-        self.status_var.set("PCB 已选定。点击检查会从原生工程重新读取几何。")
+        if self._needs_pcb_choice:
+            self.status_var.set("未能唯一确定 PCB，请核对工程编号并重新选择。")
+        else:
+            self.status_var.set("PCB 已选定。点击检查会从原生工程重新读取几何。")
 
     @staticmethod
     def _pcb_title(pcb):
         return f'{pcb.get("name") or "未命名 PCB"} · {pcb["id"]}'
 
     def _selected_pcb_id(self):
-        return next((p["id"] for p in self.pcbs if self._pcb_title(p) == self.pcb_var.get()), None)
+        title = self.pcb_var.get()
+        matches = [p["id"] for p in self.pcbs if self._pcb_title(p) == title]
+        if len(matches) == 1 and sum(p["id"] == matches[0] for p in self.pcbs) == 1:
+            return matches[0]
+        return None
 
     def _bind_pair_scroll(self, widget):
         """Route wheel events only inside this pairing panel, before class bindings."""
@@ -1212,9 +1276,19 @@ class App:
             self.pair_canvas.yview_scroll(units, "units")
         return "break"
 
-    def _build_pairs(self):
-        previous = {k: v.get() for k, v in self.pair_vars.items()}
-        previous_selected = {key: var.get() for key, var in self.hole_selected_vars.items()}
+    def _build_pairs(self, *, reuse_pairs=True):
+        # The controls belong to the previous candidate list. Preserve only
+        # choices whose identity, type and default inclusion are unchanged.
+        old_scope = self._pair_scope
+        self._pair_scope = self._hole_candidate_scope(self.pcb) if self.pcb and self.panel else None
+        reset_holes = set()
+        if old_scope and self._pair_scope:
+            old_holes, old_defaults, _ = old_scope
+            new_holes, new_defaults, _ = self._pair_scope
+            reset_holes = {key for key in new_holes if new_holes[key] != old_holes.get(key)}
+            reset_holes.update(old_defaults ^ new_defaults)
+        previous = {k: v.get() for k, v in self.pair_vars.items() if reuse_pairs and k not in reset_holes}
+        previous_selected = {key: var.get() for key, var in self.hole_selected_vars.items() if key not in reset_holes}
         for child in self.pair_frame.winfo_children():
             child.destroy()
         self.pair_vars, self.pair_choices, self.hole_selected_vars, self.pair_combos = {}, {}, {}, {}
@@ -1226,7 +1300,11 @@ class App:
             self.hole_count_var.set("读取后显式选取安装孔；未选候选不判定。")
             return
         panel_holes = self.panel.get("holes", [])
-        self.pair_choices = {f'{h["layer"]} · {h["id"]}': h["id"] for h in panel_holes}
+        labels_by_layer = {}
+        for hole in panel_holes:
+            label = f'{hole["layer"]} · {hole["id"]}'
+            self.pair_choices[label] = hole["id"]
+            labels_by_layer.setdefault(hole["layer"], []).append(label)
         self.pair_frame.columnconfigure(1, weight=1)
         defaults = set(self.pcb.get("default_selected_hole_ids", [hole["id"] for hole in self.pcb.get("holes", [])]))
         for idx, hole in enumerate(self.pcb.get("holes", [])):
@@ -1236,9 +1314,15 @@ class App:
                 ).grid(row=idx, column=0, sticky="w", padx=(0, 8), pady=2)
             self.hole_selected_vars[hole["id"]] = selected
             value = previous.get(hole["id"], "")
-            if value not in self.pair_choices:
-                target=self.sample_pair_hints.get(hole.get("name"),hole.get("name"))
-                matches = [label for label, ident in self.pair_choices.items() if next(h for h in panel_holes if h["id"] == ident)["layer"] == target]
+            if value != "未配对" and value not in self.pair_choices:
+                name = hole.get("name") or ""
+                target = self.sample_pair_hints.get(name)
+                # S1, S2, ... are synthetic section ordinals, even when a PCB
+                # happens to contain a pad with the very same name.
+                ordinal = self.panel_source_mode == "stl" and name.startswith("S") and name[1:].isdecimal()
+                if target is None and not ordinal:
+                    target = name
+                matches = labels_by_layer.get(target, [])
                 value = matches[0] if len(matches) == 1 else ""
             var = tk.StringVar(value=value)
             combo = ttk.Combobox(self.pair_frame, textvariable=var, values=["未配对"] + list(self.pair_choices), state="readonly" if selected.get() else "disabled", width=14)
@@ -1273,6 +1357,8 @@ class App:
         return {"origin_x": ox, "origin_y": oy, "rotation_deg": rotation}
 
     def _make_config(self):
+        if self.assembly_path is not None and self.assembly_data is None:
+            raise ValidationError("装配尺寸未成功读取。请重新选择装配尺寸，或明确选择“仅检查二维”。")
         if not self.panel:
             raise ValidationError("请选择毫米 DXF 或明确单位与位置的 STL 孔位截面。")
         area_id = self.area_options.get(self.area_var.get())
@@ -1291,6 +1377,8 @@ class App:
         pairs = {pid: self.pair_choices.get(self.pair_vars[pid].get()) for pid in selected}
         if any(v is None for v in pairs.values()):
             raise ValidationError("存在未配对的 PCB 安装孔，请在左侧逐孔选择对应的底板孔。")
+        if len(set(pairs.values())) != len(pairs):
+            raise ValidationError("同一个底板孔不能配给多个 PCB 安装孔。请修正孔位配对。")
         config = {"area_id": area_id, "pairs": pairs, **placement,
                 "tolerance_mm": tol, "edge_tolerance_mm": edge,
                 "selected_hole_ids": selected,
@@ -1310,10 +1398,13 @@ class App:
             return
         pcb_id = self._selected_pcb_id()
         if not pcb_id:
-            self._show_error("尚未选定 PCB", "先读取 PCB 清单，再从下拉框明确选择要检查的 PCB。")
+            self._show_error("尚未选定 PCB", "请先读取 PCB 清单并选择编号唯一的 PCB。编号重复时请在原工程中核对后重读。")
             return
         if not self.panel:
             self._show_error("尚未选择机械输入", "请选择毫米 DXF 或 STL 孔位截面，并确认允许安装的轮廓。")
+            return
+        if self.assembly_path is not None and self.assembly_data is None:
+            self._show_error("装配尺寸未就绪", "请重新选择装配尺寸，或在“装配净空与接口”中明确选择“仅检查二维”。")
             return
         if self.panel_source_mode == "stl":
             path,options=self.panel_path,dict(self.stl_options)
@@ -1325,7 +1416,7 @@ class App:
             self._show_error("DXF 重新读取失败", exc)
             return
         if fresh_panel["source_sha256"] != self.panel["source_sha256"]:
-            self._set_panel(self.panel_path)
+            self._set_panel(self.panel_path, fresh_panel)
             self.summary_var.set("DXF 已更新，请确认范围与配对")
             self.status_var.set("磁盘上的 DXF 已改变，已重新读取。请确认安装范围和孔位配对，再点击检查。")
             return
@@ -1335,6 +1426,7 @@ class App:
     def _on_stl_refresh(self,payload,context):
         if payload["panel"]["source_sha256"] != self.panel.get("source_sha256"):
             self._mark_custom_input()
+            self.sample_pair_hints = {}
             self._install_panel(payload["path"],payload["panel"],"stl",payload["model"],payload["options"])
             self.summary_var.set("STL 已更新，请确认截面与配对")
             self.status_var.set("磁盘上的 STL 已改变，已重新读取完整网格与截面；请确认轮廓、截面和配对，再次检查。")
@@ -1367,8 +1459,10 @@ class App:
 
     def _start_worker(self, operation, func, context=None):
         self.busy = True
-        self._invalidate_report_link()
+        revision = self._input_revision
+        self._clear_result()
         self.summary_var.set("正在读取模型与孔位截面…" if operation.startswith("stl") else "正在读取原生工程…")
+        self.status_var.set(self.summary_var.get())
         self.result_label.configure(foreground=INK)
         self.progress.start(12)
         self.export_button.state(["disabled"])
@@ -1380,10 +1474,16 @@ class App:
         def worker():
             try:
                 value = func(lambda message: self.events.put(("progress", str(message))))
-                self.events.put(("done", operation, value, context))
+                self.events.put(("done", operation, value, context, revision))
             except Exception as exc:
                 self.events.put(("error", operation, exc))
-        threading.Thread(target=worker, name="EDA-local-read", daemon=True).start()
+        try:
+            threading.Thread(target=worker, name="EDA-local-read", daemon=True).start()
+        except RuntimeError as exc:
+            self._finish_worker()
+            if self._pending_sample is not None:
+                self._mark_incomplete_preset()
+            self._show_error("未能启动读取任务", exc)
 
     def _poll_events(self):
         if self._closing:
@@ -1400,7 +1500,9 @@ class App:
                     self._show_error("STL 截面读取失败" if event[1].startswith("stl") else "原生工程读取失败", event[2])
                 elif event[0] == "done":
                     self._finish_worker()
-                    if event[1] == "list":
+                    if event[4] != self._input_revision:
+                        self._show_error("读取期间输入已改变", "已丢弃之前参数的读取结果。请确认当前工程、配对和设置后重新读取。")
+                    elif event[1] == "list":
                         self._on_project_list(event[2])
                     elif event[1] == "stl":
                         self._on_stl(event[2])
@@ -1408,11 +1510,13 @@ class App:
                             self.read_project_list()
                     elif event[1] == "stl-refresh":
                         self._on_stl_refresh(event[2],event[3])
-                    else:
+                    elif self._sources_current(event[2], event[3]):
                         self._on_geometry(event[2], event[3])
         except queue.Empty:
             pass
-        self.root.after(80, self._poll_events)
+        finally:
+            if not self._closing:
+                self.root.after(80, self._poll_events)
 
     def _finish_worker(self):
         self.busy = False
@@ -1427,7 +1531,15 @@ class App:
                 child.state(["!disabled"])
         self.export_button.state(["disabled"])
 
+    def _observe_native_source(self, data):
+        files = data.get("source_files")
+        if self._native_source_files and files != self._native_source_files:
+            self._mark_custom_input()
+            self.sample_pair_hints = {}
+        self._native_source_files = files
+
     def _on_project_list(self, data):
+        self._observe_native_source(data)
         previous_id = self._selected_pcb_id()
         had_previous_choice = bool(self.pcb_var.get())
         self.pcb = None
@@ -1439,14 +1551,18 @@ class App:
         self.pcb_combo.configure(values=[self._pcb_title(pcb) for pcb in self.pcbs])
         retained = [pcb for pcb in self.pcbs if pcb["id"] == previous_id] if previous_id is not None else []
         selected = retained[0] if len(retained) == 1 else None
-        if not had_previous_choice and len(self.pcbs) == 1:
+        if had_previous_choice and selected is None:
+            self._needs_pcb_choice = True
+            self._mark_custom_input()
+            self.sample_pair_hints = {}
+        if not self._needs_pcb_choice and not had_previous_choice and len(self.pcbs) == 1:
             selected = self.pcbs[0]
         with self._programmatic_inputs():
             self.pcb_var.set(self._pcb_title(selected) if selected is not None else "")
         self.summary_var.set("PCB 清单已读取")
         self.evidence_var.set(f"发现 {len(self.pcbs)} 个 PCB · 选择后将读取实际原生几何")
         self.status_var.set("已读取 PCB 清单。确认 PCB、范围与坐标后，点击检查。")
-        if had_previous_choice and selected is None:
+        if self._needs_pcb_choice and selected is None:
             self.status_var.set("原选 PCB 已删除或无法唯一匹配；请从新清单重新选择要检查的 PCB。")
         self._build_pairs()
         if not self.pcbs:
@@ -1456,22 +1572,32 @@ class App:
     def _hole_candidate_scope(pcb):
         """Identity and selection rules, excluding geometry that must be rechecked."""
         holes = pcb.get("holes", [])
-        candidates = {hole["id"]: (hole.get("origin"), hole.get("source_kind"), hole.get("metallized"))
+        candidates = {hole["id"]: (hole.get("name"), hole.get("origin"), hole.get("source_kind"), hole.get("metallized"))
                       for hole in holes}
         defaults = set(pcb.get("default_selected_hole_ids", [hole["id"] for hole in holes]))
         return candidates, defaults, (pcb.get("coverage") or {}).get("status")
 
     def _on_geometry(self, pcb, config):
+        if "pcb_id" in pcb:
+            matching = [board for board in pcb.get("pcbs", ()) if board["id"] == pcb["pcb_id"]]
+            if pcb["pcb_id"] != self._selected_pcb_id() or len(matching) != 1:
+                self._on_project_list(pcb)
+                self._show_error("PCB 身份不一致", "未能在最新工程中唯一确认选定 PCB。请重新读取 PCB 清单并确认后再检查。")
+                return
+            self.pcbs = pcb["pcbs"]
+            self.pcb_combo.configure(values=[self._pcb_title(board) for board in self.pcbs])
+            with self._programmatic_inputs():
+                self.pcb_var.set(self._pcb_title(matching[0]))
+        self._observe_native_source(pcb)
         previous_pcb = self.pcb
-        candidates_changed = (previous_pcb is not None and bool(config.get("pairs"))
-                              and self._hole_candidate_scope(previous_pcb) != self._hole_candidate_scope(pcb))
+        previous_scope = self._pair_scope
         self.pcb = pcb
         if pcb.get("component_count", 0) > 0 and pcb.get("coverage", {}).get("status") != "complete":
             self.scope_check.grid()
         else:
             self.scope_check.grid_remove()
         self._build_pairs()
-        if candidates_changed:
+        if previous_pcb and config.get("pairs") and previous_scope != self._pair_scope:
             # The captured config predates this fresh candidate list. Never show
             # newly default-selected holes beside an old, exportable result.
             self._mark_custom_input()
@@ -1501,6 +1627,7 @@ class App:
             self._draw()
             return
         self.config, self.result, self.dirty = config, result, False
+        self._assembly_invalidated = False
         failed = sum(row_status(row)=="fail" for row in result["rows"])
         assembly = result.get("assembly")
         if result.get("status") == "incomplete":
@@ -1617,23 +1744,18 @@ class App:
         return True
 
     def _setting_changed(self, *_):
+        if self._programmatic_input_depth:
+            return
         self._mark_custom_input()
-        self.dirty = True
-        self._invalidate_report_link()
-        self.selected_hole = None
+        self._clear_result()
         self._clear_outline_violations("输入已修改，越界条目待重新检查。")
-        self.export_button.state(["disabled"])
         self.detail_var.set("输入已修改；旧定位详情已清除，请重新读取并检查。")
-        if self.result:
-            self.summary_var.set("参数已更改，需重新检查")
-            self.result_label.configure(foreground=INK)
-            self.export_button.state(["disabled"])
-            self.status_var.set("当前叠图与结果属于上次参数；请重新读取并检查以更新。")
-            if hasattr(self, "assembly_summary"):
-                self._populate_assembly()
-        self._draw()
+        self.summary_var.set("参数已更改，需重新检查")
+        self.status_var.set("输入已变更。叠图仅作预览，请确认当前设置后重新检查。")
 
     def _clear_result(self):
+        self._assembly_invalidated = self.assembly_data is not None and (
+            self._assembly_invalidated or bool((self.result or {}).get("assembly")))
         self.result = self.config = self.selected_hole = None
         self.dirty = True
         self._invalidate_report_link()
@@ -1649,19 +1771,13 @@ class App:
         self._populate_assembly()
 
     def _show_error(self, title, error):
-        self._invalidate_report_link()
-        self.dirty = True
+        self._clear_result()
         self.summary_var.set(title)
         self.result_label.configure(foreground=RED)
         self.status_var.set(str(error))
         self.evidence_var.set("本次操作未完成；修正输入后可重试。")
-        self.export_button.state(["disabled"])
-        self.dirty = True
-        self.selected_hole = None
         self._clear_outline_violations("本次检查未完成，尚无可用的越界定位。")
         self.detail_var.set("本次操作未完成；修正输入后重新检查，旧定位不可用。")
-        self._draw()
-        self._populate_assembly()
 
     def _invalidate_report_link(self):
         self._last_report_paths = None
@@ -1790,8 +1906,6 @@ class App:
                 c.create_oval(x - r, y - r, x + r, y + r, outline=color, width=2 if color == BLUE else 1)
                 if color == BLUE:
                     c.create_text(x + r + 6, y - r - 4, text=hole.get("name", hole["id"]), fill=BLUE, anchor="sw", font=("Microsoft YaHei UI", 10))
-        if self.dirty and self.result:
-            c.create_text(width - 14, 14, text="上次检查结果 · 待更新", fill=MUTED, anchor="ne", font=("Microsoft YaHei UI", 9))
 
     def _select_index(self, idx):
         if self.dirty or self.busy:
@@ -1813,6 +1927,8 @@ class App:
             self._invalidate_report_link()
             self.status_var.set("检查报告已移动或删除，请重新导出。")
             return False
+        if not self._sources_current(self.pcb, self.config):
+            return False
         try:
             os.startfile(str(report_path))
         except OSError as exc:
@@ -1820,29 +1936,46 @@ class App:
             return False
         return True
 
+    def _sources_current(self, pcb, config):
+        """Recheck source bytes after a slow native read or a modal folder picker."""
+        try:
+            from .eda import project_matches_snapshot
+            with self.panel_path.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            if digest != self.panel.get("source_sha256") or not project_matches_snapshot(self.project_path, pcb):
+                self._mark_custom_input()
+                self._show_error("源文件已改变，请重新检查", "原生工程或机械输入与本次读取的版本不一致。请重新读取并检查。")
+                return False
+            if self.panel_source_mode == "stl":
+                recorded = config.get("mechanical_input", {})
+                options = ("units", "axis", "level_mm", "max_chord_error_mm")
+                if self.stl_options != {key: recorded.get(key) for key in options}:
+                    self._mark_custom_input()
+                    self._show_error("截面参数已改变，请重新检查", "STL 单位、截面或近似门限已改变，请重新导入并检查。")
+                    return False
+            if self.assembly_path is not None and not assembly_matches_snapshot(self.assembly_path, self.assembly_data):
+                self._mark_custom_input()
+                self._show_error("装配输入已改变，请重新检查", "装配 JSON 或侧板 DXF 已变化；请重新读取并检查，不能将旧几何与新版本材料混用。")
+                return False
+        except Exception as exc:
+            self._show_error("无法确认源文件版本", f"请确认输入文件仍存在，重新读取并检查。{exc}")
+            return False
+        return True
+
     def export_current_report(self, target_dir=None):
+        if getattr(self, "busy", False):
+            self.status_var.set("正在重新读取输入。请等待读取和检查完成后导出。")
+            return None
         if not self.result or self.dirty:
             self._show_error("报告尚未就绪", "请先完成当前输入与参数的检查，再导出报告。")
             return None
-        try:
-            from .eda import project_matches_snapshot
-            digest = hashlib.sha256(self.panel_path.read_bytes()).hexdigest()
-            if digest != self.panel.get("source_sha256") or not project_matches_snapshot(self.project_path, self.pcb):
-                self._show_error("源文件已改变，请重新检查", "检查完成后原生工程或机械输入已在磁盘上变化；请重新读取并检查，再导出与该版本一致的报告。")
-                return None
-            if self.panel_source_mode == "stl" and any(self.config.get("mechanical_input",{}).get(key)!=value for key,value in self.stl_options.items()):
-                self._show_error("截面参数已改变，请重新检查", "STL单位、截面或近似门限已改变，不能导出旧参数结果。")
-                return None
-            if self.assembly_path is not None and not assembly_matches_snapshot(self.assembly_path, self.assembly_data):
-                self._show_error("装配输入已改变，请重新检查", "装配 JSON 或侧板 DXF 已变化；请重新读取并检查，不能将旧几何与新版本材料混用。")
-                return None
-        except Exception as exc:
-            self._show_error("无法确认源文件版本", f"请确认输入文件仍存在，重新检查后导出。{exc}")
-            return None
+        checked = self.result
         interactive_export = target_dir is None
         if interactive_export:
             target_dir = filedialog.askdirectory(parent=self.root, title="选择报告保存位置（每次生成独立子文件夹）")
         if not target_dir:
+            return None
+        if self.result is not checked or self.dirty or not self._sources_current(self.pcb, self.config):
             return None
         try:
             sources = {"eda_project": self.project_path, "mechanical_stl" if self.panel_source_mode == "stl" else "plate_dxf": self.panel_path}
@@ -1850,6 +1983,7 @@ class App:
                 sources["assembly_json"] = self.assembly_path
             if interactive_export:
                 from .report_delivery import export_report_batch
+                check_destination(target_dir, sources.values())
                 paths = export_report_batch(target_dir, lambda batch: export_report(
                     batch, self.pcb, self.panel, self.config, self.result, source_info=sources))
             else:
@@ -1866,7 +2000,8 @@ class App:
         if self.busy:
             self.status_var.set("正在读取原生工程，请等待读取会话结束后关闭窗口。")
             return
-        self._save_preferences()
+        # Only the explicit settings action writes preferences. A preset's
+        # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
         self.root.destroy()
 
