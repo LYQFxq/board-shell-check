@@ -117,6 +117,16 @@ def _proof(directory,pair,result):
                           "revised_sha256":panel["source_sha256"]}
 
 
+def _summary(row,basis):
+    sub = row["assembly"]
+    local = sub.get("obstacle_check",{}).get("status","not-configured")
+    if basis=="confirmed-none":
+        local = "confirmed-none"
+    return {"status":row["status"],"holes_ok":sum(h["passed"] for h in row["rows"]),
+            "outline":row["outline_passed"],"heights_ok":sum(h["passed"] for h in sub["height_rows"]),
+            "local":local,"port":sub["port_rows"][0]["status"]}
+
+
 def _records(directory,pair,result):
     public = {k:v for k,v in result.items() if k not in ("before","after")}
     public.update(schema="board-shell-cohousing-report/1",version=__version__,units="mm",
@@ -131,6 +141,10 @@ def _records(directory,pair,result):
         after,panel,proof = _proof(directory,pair,result)
         public.update(proof)
         phases.append(("after",after,panel,directory/"revised-tray.stl"))
+    elif result["after"]:
+        # No unapproved drawing or mesh. Keep the numerical evidence for a remaining blocker.
+        public["candidate_review"] = {k:_summary(row,result["local_basis"]) for k,row in result["after"].items()}
+        public["candidate_checks"] = result["after"]
     public["review"] = {}
     for phase,checked,panel,shell in phases:
         summary = public["review"][phase] = {}
@@ -141,11 +155,7 @@ def _records(directory,pair,result):
             if phase=="after":
                 sources["assembly"] = directory/"revised-assembly.json"
             export_report(detail,pair.boards[label],panel,row["config"],row,sources)
-            sub = row["assembly"]
-            summary[label] = {"status":row["status"],"holes_ok":sum(h["passed"] for h in row["rows"]),
-                              "outline":row["outline_passed"],"heights_ok":sum(h["passed"] for h in sub["height_rows"]),
-                              "local":sub.get("obstacle_check",{}).get("status","not-configured"),
-                              "port":sub["port_rows"][0]["status"]}
+            summary[label] = _summary(row,result["local_basis"])
     public = _safe_metadata(public)
     public["files"] = {p.relative_to(directory).as_posix():digest(p)
                        for p in sorted(directory.rglob("*")) if p.is_file()}

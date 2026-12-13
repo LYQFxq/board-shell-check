@@ -224,6 +224,15 @@ def analyse(pair, *,lock="free",reserve=None,max_width=None):
     before = evaluate(pair,pair.panel,original)
     selected = limits["solutions"][lock]
     issues = changes["issues"]+selected["reasons"]
+    basis = "modelled"
+    if "obstacles" not in pair.model and pair.model.get("confirmed_no_local_obstacles") is True:
+        basis = "confirmed-none"
+    elif pair.model.get("obstacles") and pair.model.get("confirmed_no_local_obstacles") is True:
+        basis = "conflict"
+        issues.append("局部障碍清单与无障碍确认冲突，请核对装配文件。")
+    elif not pair.model.get("obstacles"):
+        basis = "missing"
+        issues.append("缺少局部障碍数据。请提供加强筋等几何，或明确核查并声明没有局部障碍。")
     after = {}
     if not issues:
         candidate = revised_model(pair.model,selected["window"],limits["required_mm"])
@@ -231,4 +240,4 @@ def analyse(pair, *,lock="free",reserve=None,max_width=None):
         issues.extend(_reasons(after))
     return {"status":"blocked" if issues else "pass","lock":lock,"limits":limits,"selected":selected,
             "reasons":issues,"changes":changes,"before":before,"after":after,
-            "heights":_height_zones(before["A"],s.registration)}
+            "local_basis":basis,"heights":_height_zones(before["A"],s.registration)}

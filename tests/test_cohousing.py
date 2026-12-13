@@ -110,3 +110,24 @@ class ConstraintTests(unittest.TestCase):
         stuck["holes"]=copy.deepcopy(self.a["holes"])
         self.assertFalse(design_changes(self.a,stuck,"J1")["supported"])
         self.assertTrue(design_changes(self.a,self.rot,"J1")["supported"])
+
+
+    def test_center_fixed_can_contract_and_unsafe_heights_offer_no_xy_only_fix(self):
+        b=copy.deepcopy(self.a)
+        j1=next(c for c in b["components"] if c["ref"]=="J1")
+        j1["x"]+=.05
+        candidate=solve_windows(self.a,b,REG,self.model,max_width=13)["solutions"]["center"]
+        self.assertTrue(candidate["feasible"])
+        self.assertEqual(candidate["center_shift_mm"],0)
+        self.assertEqual(candidate["width_mm"],11.68)
+        self.model["stack"]["standoff_mm"]=9.5
+        result=solve_windows(self.a,self.b,REG,self.model)
+        for board in result["boards"].values():
+            self.assertIn("height",board["blockers"])
+            for key in ("return_dx","return_dy","anchor_x_range","anchor_y_range"):
+                self.assertIsNone(board[key])
+
+    def test_display_cannot_turn_a_micro_interference_into_zero(self):
+        from board_shell.shared_view import number
+        self.assertNotIn(number(-.000001,5),("-0","0"))
+        self.assertEqual(number(.0,3),"0")

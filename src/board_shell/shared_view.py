@@ -42,7 +42,12 @@ def esc(value):
 def number(n, digits=3):
     if n is None:
         return "—"
-    return f"{n:.{digits}f}".rstrip("0").rstrip(".") if n != 0 else "0"
+    if n == 0:
+        return "0"
+    shown = f"{n:.{digits}f}".rstrip("0").rstrip(".")
+    if shown in ("0","-0"):
+        return f"{n:.3g}"
+    return shown
 
 
 def interval(v):
@@ -81,13 +86,24 @@ def _comparison(data):
             '<div class="rule"></div>'+_table(["板","锚点 X","左 / 右余量","凹入","朝向"],rows)+'</section>')
 
 
+def return_hint(board):
+    if "height" in board["blockers"]:
+        return "先核对上下净距，平移无法解决。"
+    if "orientation" in board["blockers"]:
+        return "请先核对接口朝向。"
+    if board["return_dx"] is None:
+        return "当前窗口过窄。"
+    moves = []
+    for axis,minus,plus in (("x","左","右"),("y","前","后")):
+        value = board["return_d"+axis]
+        if value is not None and abs(value)>1e-8:
+            moves.append(f"{axis.upper()} 向{minus if value<0 else plus} {number(abs(value),5)} mm")
+    return "原窗下 B 至少回调 "+"，".join(moves) if moves else "原窗下 B 无需回调。"
+
+
 def _reverse(data):
     b = data["limits"]["boards"]["B"]
-    move = b["return_dx"]
-    target = "先处理朝向或调整不可用的开口。"
-    if move is not None:
-        target = ("原窗不变时，B 版沿 X 无需回调。" if abs(move)<1e-7 else
-                  f"原窗不变时，B 版沿 X 至少向{'左' if move<0 else '右'}回调 {number(abs(move),5)} mm。")
+    target = return_hint(b)
     new = data.get("post_constraints",{}).get("B",{})
     heights = data["heights"]
     zones = "".join(f' · {esc(z["id"])} 下方 {number(z["max_height_mm"])} mm' for z in heights["zones"])
@@ -126,10 +142,16 @@ def _reviews(data):
         return (f'<td style="color:#087155">{states[state]}</td>' if state=="pass"
                 else f'<td style="color:#a93129;font-weight:700">{states.get(state,"需复核")}</td>')
 
-    for phase,boards in data["review"].items():
+    states["confirmed-none"] = "已声明无"
+    phases = dict(data["review"])
+    if data.get("candidate_review"):
+        phases["candidate"] = data["candidate_review"]
+    for phase,boards in phases.items():
         for label,reply in boards.items():
             tag = ("修改前" if phase=="before" else "修改后")+" · "+label
-            rows.append(f'<tr><td><a href="{phase}-{label}/检查报告.html">{tag} ↗</a></td>'
+            link = (f'仅试算 · {label}' if phase=="candidate" else
+                    f'<a href="{phase}-{label}/检查报告.html">{tag} ↗</a>')
+            rows.append(f'<tr><td>{link}</td>'
                         f'<td>{reply["holes_ok"]} / 4</td><td>{"通过" if reply["outline"] else "越界"}</td>'
                         f'<td>{reply["heights_ok"]}</td>{flag(reply["local"])}'
                         f'{flag(reply["port"])}{flag(reply["status"])}</tr>')
@@ -160,7 +182,7 @@ def _measurement(data):
     limits = data["limits"]
     ports = [row["port"]["envelope_uz_mm"] for row in limits["boards"].values()]
     # Use the same coordinates as the nominal projected geometry. Values shown are instructions only.
-    bounds = [[round(port[i]-h1,5) for i in (0,2)] for port in ports]
+    bounds = [[port[i]-h1 for i in (0,2)] for port in ports]
     return f"""<div class="rule"></div><h3>试打后核对左右余量</h3>
     <p class="note">从前排左孔心沿 +X 量至开口左右边，名义值为 {readings[0]} 和 {readings[1]} mm。
     先确认两孔定位、支承和方向。误差按每侧最不利累计值填写，包含定位、安装和测量偏差。</p>
@@ -182,7 +204,8 @@ function read(){
  const checks=nominal.map(([u,v])=>Math.min(u-l-e,r-v-e));
  const low=Math.min(...checks);
  const label=low+1e-9<thresholds[0]?'低于基础净距':low+1e-9<thresholds[1]?'满足基础，附加预留不足':'满足所选水平净距';
- out.textContent='A 最小 '+checks[0].toFixed(4)+' mm　B 最小 '+checks[1].toFixed(4)+' mm　·　'+label;
+ const fmt=x=>Math.abs(x)<.00005&&x!==0?x.toExponential(3):x.toFixed(4);
+ out.textContent='A 最小 '+fmt(checks[0])+' mm　B 最小 '+fmt(checks[1])+' mm　·　'+label;
 }
 boxes.forEach(t=>t.addEventListener('input',read));read();
 })();</script>"""

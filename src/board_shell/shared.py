@@ -39,15 +39,17 @@ def _measure(pcb, registration, model, ref, required):
     r = row["recess_mm"]
     xr, dx = _range_and_offset(x, x - m["left"] + required, x + m["right"] - required)
     yr, dy = _range_and_offset(y, y + limits[0] - r, y + limits[1] - r)
-    if not row["orientation_passed"]:
+    height_ok = min(m["top"], m["bottom"]) + EPS >= required
+    if not row["orientation_passed"] or not height_ok:
         xr = yr = dx = dy = None
     return {"port": row, "anchor": [x, y], "anchor_x_range": xr, "anchor_y_range": yr,
-            "return_dx": dx, "return_dy": dy, "height_ok": min(m["top"], m["bottom"]) + EPS >= required}
+            "return_dx": dx, "return_dy": dy, "height_ok": height_ok}
 
 
 def _proposals(old, low, high):
     left, _, right, _ = old
-    growth = _snap(max(0, high-right, left-low), up=True)
+    # A centered opening may contract, too. Round towards more coverage in either case.
+    growth = _snap(max(high-right, left-low), up=True)
     # Shift by the smallest magnitude on a 0.01 mm grid, retaining the original width.
     min_shift, max_shift = _snap(high-right, up=True), _snap(low-left, up=False)
     delta = min(max(0., min_shift), max_shift)

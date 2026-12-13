@@ -145,3 +145,34 @@ class FlowTests(unittest.TestCase):
             task=subprocess.run([sys.executable,str(ROOT/"run.py"),*args],capture_output=True,timeout=8)
             self.assertNotEqual(task.returncode,0)
             self.assertNotIn(b"Traceback",task.stderr)
+
+
+    def test_local_geometry_must_be_loaded_or_explicitly_declared_absent(self):
+        study=replace(self.study,assembly=ROOT/"samples/control-enclosure/assembly-normal.json")
+        pair=bind_pair(study,self.a,self.b)
+        result=analyse(pair)
+        self.assertEqual(result["status"],"blocked")
+        self.assertIn("局部障碍"," ".join(result["reasons"]))
+        for value in (False,1,"true",None):
+            pair.model["confirmed_no_local_obstacles"]=value
+            self.assertEqual(analyse(pair)["status"],"blocked")
+        pair.model["confirmed_no_local_obstacles"]=True
+        self.assertEqual(analyse(pair)["status"],"pass")
+        self.assertEqual(analyse(pair)["local_basis"],"confirmed-none")
+        conflict=bind_pair(self.study,self.a,self.b)
+        conflict.model["confirmed_no_local_obstacles"]=True
+        self.assertEqual(analyse(conflict)["status"],"blocked")
+
+    def test_blocked_by_rib_keeps_proposed_review_without_manufacturing_files(self):
+        from board_shell.shared_export import publish
+        study=replace(self.study,assembly=ROOT/"samples/control-enclosure/assembly-rib.json")
+        pair=bind_pair(study,self.a,self.b)
+        with tempfile.TemporaryDirectory() as d:
+            dest=Path(d)/"rib"
+            summary=publish(pair,analyse(pair),dest)
+            self.assertEqual(summary["status"],"blocked")
+            self.assertEqual(summary["candidate_review"]["B"]["port"],"pass")
+            self.assertEqual(summary["candidate_review"]["A"]["local"],"fail")
+            self.assertIn("C4"," ".join(summary["reasons"]))
+            self.assertIn("仅试算",(dest/"共壳设计评审.html").read_text("utf-8"))
+            self.assertFalse(list(dest.rglob("*.stl")))
