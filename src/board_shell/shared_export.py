@@ -14,6 +14,7 @@ from .assembly import load_assembly_file
 from .cohousing import analyse, digest, evaluate, check_alignment
 from .core import ValidationError, _rectangle
 from .input_guard import check_destination
+from .joint_clearance import critical, joint_state
 from .report import export_report, _safe_metadata
 from .shared import solve_windows
 from .tray import read_tray, stl_bytes, coupon_bytes, inspect_coupon, volume_mm3
@@ -117,12 +118,15 @@ def _proof(directory,pair,result):
                           "revised_sha256":panel["source_sha256"]}
 
 
-def _summary(row,basis):
+def _summary(boards,key,basis):
+    row = boards[key]
+    part = critical(boards,key,basis)
     sub = row["assembly"]
     local = sub.get("obstacle_check",{}).get("status","not-configured")
     if basis=="confirmed-none":
         local = "confirmed-none"
-    return {"status":row["status"],"holes_ok":sum(h["passed"] for h in row["rows"]),
+    return {"status":row["status"],"joint_status":joint_state(row,basis),
+            "critical_pair":part["metric"] if part else None,"holes_ok":sum(h["passed"] for h in row["rows"]),
             "outline":row["outline_passed"],"heights_ok":sum(h["passed"] for h in sub["height_rows"]),
             "local":local,"port":sub["port_rows"][0]["status"]}
 
@@ -143,7 +147,7 @@ def _records(directory,pair,result):
         phases.append(("after",after,panel,directory/"revised-tray.stl"))
     elif result["after"]:
         # No unapproved drawing or mesh. Keep the numerical evidence for a remaining blocker.
-        public["candidate_review"] = {k:_summary(row,result["local_basis"]) for k,row in result["after"].items()}
+        public["candidate_review"] = {k:_summary(result["after"],k,result["local_basis"]) for k in result["after"]}
         public["candidate_checks"] = result["after"]
     public["review"] = {}
     for phase,checked,panel,shell in phases:
@@ -155,7 +159,7 @@ def _records(directory,pair,result):
             if phase=="after":
                 sources["assembly"] = directory/"revised-assembly.json"
             export_report(detail,pair.boards[label],panel,row["config"],row,sources)
-            summary[label] = _summary(row,result["local_basis"])
+            summary[label] = _summary(checked,label,result["local_basis"])
     public = _safe_metadata(public)
     public["files"] = {p.relative_to(directory).as_posix():digest(p)
                        for p in sorted(directory.rglob("*")) if p.is_file()}

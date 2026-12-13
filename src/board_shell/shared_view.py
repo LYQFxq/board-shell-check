@@ -2,6 +2,7 @@
 from html import escape
 
 
+from .joint_clearance import measure_text, limit_text
 from .shared_preview import mesh_view
 from .shared_projection import projection, STYLE as PROJECTION_STYLE
 
@@ -87,7 +88,7 @@ def _comparison(data):
             '<div class="rule"></div>'+_table(["板","锚点 X","左 / 右余量","凹入","朝向"],rows)+'</section>')
 
 
-def return_hint(board):
+def return_hint(board, label="B"):
     if "height" in board["blockers"]:
         return "先核对上下净距，平移无法解决。"
     if "orientation" in board["blockers"]:
@@ -99,7 +100,7 @@ def return_hint(board):
         value = board["return_d"+axis]
         if value is not None and abs(value)>1e-8:
             moves.append(f"{axis.upper()} 向{minus if value<0 else plus} {number(abs(value),5)} mm")
-    return "原窗下 B 至少回调 "+"，".join(moves) if moves else "原窗下 B 无需回调。"
+    return f"原窗下 {label} 至少回调 "+"，".join(moves) if moves else f"原窗下 {label} 无需回调。"
 
 
 def _reverse(data):
@@ -144,6 +145,7 @@ def _reviews(data):
                 else f'<td style="color:#a93129;font-weight:700">{states.get(state,"需复核")}</td>')
 
     states["confirmed-none"] = "已声明无"
+    critical = []
     phases = dict(data["review"])
     if data.get("candidate_review"):
         phases["candidate"] = data["candidate_review"]
@@ -155,9 +157,20 @@ def _reviews(data):
             rows.append(f'<tr><td>{link}</td>'
                         f'<td>{reply["holes_ok"]} / 4</td><td>{"通过" if reply["outline"] else "越界"}</td>'
                         f'<td>{reply["heights_ok"]}</td>{flag(reply["local"])}'
-                        f'{flag(reply["port"])}{flag(reply["status"])}</tr>')
+                        f'{flag(reply["port"])}{flag(reply.get("joint_status",reply["status"]))}</tr>')
+            metric = reply.get("critical_pair")
+            if metric:
+                title = metric["obstacle_id"]+" × "+metric["ref"]
+                badge = "　两版均有此风险" if metric["same_class_both"] and metric["status"]=="fail" else ""
+                critical.append(f'<tr><td>{tag if phase!="candidate" else "仅试算 · "+label}</td>'
+                                f'<td>{esc(title)}</td><td>{esc(measure_text(metric,number)+badge)}</td>'
+                                f'<td>{esc(limit_text(metric,number))}</td></tr>')
+    detail = ('<h3>每版重点复核的局部包络</h3>'+_table(
+        ["阶段","障碍 × 对象","净距或重叠","保持元件位置时的局部约束"],critical)+
+        '<small>优先显示一组干涉或余量最小的包络。底面限值基于声明的 Z 区间和净距。调整后仍需重新校核其他部位。</small>'
+        if critical else '<p class="note">局部障碍按所提供的资料标注。请核对无障碍声明或补齐几何。</p>')
     return '<section class="card"><h2>04　逐板复查</h2>'+_table(
-        ["打开明细","通过孔数","板框","通过高度数","局部障碍","端口","结论"],rows)+'</section>'
+        ["打开明细","通过孔数","板框","通过高度数","局部障碍","端口","共壳复核"],rows)+detail+'</section>'
 
 
 

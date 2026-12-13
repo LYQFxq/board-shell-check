@@ -1,15 +1,15 @@
 # 钣金协同工作台 · 板壳校核
 
-**0.5.0 · 2026-12-13 · Windows 本地联调版**
+**0.5.1 · 2026-12-14 · Windows 本地版**
 
 ## 两版板共用一个外壳
 
-解压后双击 `启动共壳设计.cmd`。也可打开 `板壳校核.exe`，点顶栏的“共壳设计”。从嘉立创 EDA 专业版原生 .eprj3 分别读取 A、B 板，用真实壳体 STL 与前壁 DXF 固定装配基准。切换锁定方式或调整余量，比较共用前窗，查看原窗允许的端子位置，再生成前排双孔试件与离线评审。
+解压后双击 `启动共壳设计.cmd`。也可打开 `板壳校核.exe`，点顶栏的“共壳设计”，也可以从主页面按 F9 直接并排操作。从嘉立创 EDA 专业版原生 .eprj3 分别读取 A、B 板，用真实壳体 STL 与前壁 DXF 固定装配基准。切换锁定方式或调整余量，比较共用前窗，查看原窗允许的端子位置，再生成前排双孔试件与离线评审。
 
-先选 `offset`，保留“每侧附加预留”0.20 mm，窗宽上限留空，使用“两边可调”。选择“读取两版并求解”，复核后点“导出方案与试件”，再点“查看评审”。程序自带样件，嘉立创 EDA 专业版需本机另装。此目录不包含实物验证或可见窗口验收结果。
+先选“01　J1 右移 3 mm”，保留“每侧附加预留”0.20 mm，窗宽上限留空，使用“两边可调”。选择“读取两版并求解”，复核后点“导出方案与试件”，再点“查看评审”。程序自带样件，嘉立创 EDA 专业版需本机另装。按 F8 定位问题，按 F9 并排操作。点击表格中的筋位或前窗检查对应的几何。数字验证范围和实机记录随本地交付另附，尚未实物打印或试装。
 
-- [案例、复算与试打方法](docs/v0.5.0-两版共壳操作.md)
-- [本地验收约定](docs/共壳联调-v050.md)
+- [案例、复算与试打方法](docs/v0.5.1-两版共壳操作.md)
+- [本地验收约定](docs/共壳联调-v051.md)
 
 源码版从本目录运行 `python -B -X utf8 run.py --cohousing-ui`。程序包目录可直接用 `BoardShellCLI.exe`。源码、运行版、实测记录分别保存。两版的装配条件相同，本工具不写回 PCB。
 
@@ -44,7 +44,7 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
     python -B -X utf8 run.py
     python -B -X utf8 -m unittest discover -s tests -v
     node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs
-    ./build.ps1 -Python python -DistPath dist-v050 -WorkPath build-v050
+    ./build.ps1 -Python python -DistPath dist-v051 -WorkPath build-v051
 
 ## 复核程序联动
 

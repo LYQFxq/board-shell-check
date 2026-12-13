@@ -1,4 +1,4 @@
-"""One native child of the board-shell workspace. All Tk operations run on its event thread."""
+"""Single-window joint design page. All Tk operations run on its event thread."""
 from __future__ import annotations
 
 from dataclasses import replace
@@ -8,48 +8,36 @@ import os
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, ttk
 
 from .cohousing import load_study, capture, analyse, digest
 from .core import ValidationError
 from .input_guard import read_object
 from .shared_export import publish
 from .shared_view import interval, number, return_hint
-from .window_icons import install_window_icons
 from .ui_cohousing_layout import build, display
+from .ui_cohousing_split import layout, resize
+from .joint_clearance import critical, measure_text, limit_text
 
 
 def open_study(app, *, visible=True):
-    previous = getattr(app,"joint_window",None)
-    if previous and previous.top.winfo_exists():
-        if visible:
-            previous.top.deiconify()
-            previous.top.lift()
-        return previous
-    window = JointWindow(app)
-    app.joint_window = window
-    if visible:
-        window.top.transient(app.root)
-        window.top.deiconify()
-        window.top.grab_set()
-        window.read_button.focus_set()
+    if app.busy:
+        return None
+    window = getattr(app,"joint_window",None)
+    if window is None:
+        window = app.joint_window = JointWindow(app)
+    window.enter(visible)
     return window
 
 
 class JointWindow:
     def __init__(self,app):
         self.app = app
-        top = self.top = tk.Toplevel(app.root)
-        top.withdraw()
-        top.title("两版板共用外壳　·　钣金协同工作台　/　板壳校核")
-        top.protocol("WM_DELETE_WINDOW",self.close)
-        top.geometry(app.display["geometry"])
-        top.minsize(app.display["min_width"],app.display["min_height"])
-        try:
-            top.iconbitmap(str(app.project_root/"assets"/"workbench.ico"))
-        except tk.TclError:
-            pass
-        self.icons = install_window_icons(top,app.project_root/"assets"/"workbench.ico")
+        top = self.top = app.root
+        self.page = ttk.Frame(top,style="Ground.TFrame")
+        self.active = False
+        self.pinned = False
+        self.main_cli = app.exe_var.get()
         self.events = queue.Queue()
         self.pair = self.result = self.last = self.study = None
         self.busy = self.updating = False
@@ -65,6 +53,14 @@ class JointWindow:
         self.extra = tk.StringVar(top,"0.20")
         self.cap = tk.StringVar(top,"")
         self.variant = tk.StringVar(top,"offset")
+        self.variant_name = tk.StringVar(top,"")
+        self.view = "B"
+        self.selection = None
+        self.previous_view = "B"
+        self.action = ""
+        self.adjusted = False
+        self.variants = []
+        self.selector_names = []
         self.summary = tk.StringVar(top)
         self.reverse = tk.StringVar(top)
         self.detail = tk.StringVar(top)
@@ -77,14 +73,78 @@ class JointWindow:
         self.variant.trace_add("write",self.select_variant)
         self.select_case(self.default)
 
+    def enter(self,visible):
+        if self.active:
+            return
+        self.main_title = self.top.title()
+        self.saved_layout = [(p,p.pack_info()) for p in self.top.pack_slaves()]
+        self.old_focus = self.top.focus_get()
+        for panel,_ in self.saved_layout:
+            panel.pack_forget()
+        self.page.pack(fill="both",expand=True)
+        self.top.title("共壳设计　·　"+self.main_title)
+        self.active = True
+        if self.main_cli != self.app.exe_var.get():
+            self.cli = self.main_cli = self.app.exe_var.get()
+            self.reset("EDA 位置已变更，请重新读取两版工程。")
+        elif not self.busy and self.verify_current() and self.last:
+            self.report_current()
+        if visible:
+            self.read_button.focus_set()
+
+    def toggle_size(self):
+        if self.active:
+            resize(self)
+
+    def switch_panel(self):
+        if not self.narrow or not self.active:
+            return
+        if self.editing and not self.verify_current():
+            return
+        self.editing = not self.editing
+        layout(self)
+        if self.editing:
+            self.read_button.focus_set()
+
+    def reveal_result(self):
+        if self.narrow and self.editing:
+            self.editing = False
+            layout(self)
+
+    def toggle_pin(self):
+        if not self.active:
+            return
+        try:
+            self.top.attributes("-topmost",not self.pinned)
+        except tk.TclError:
+            self.status.set("当前窗口无法切换置顶状态。")
+            return
+        self.pinned = not self.pinned
+        self.pin_button.configure(text="取消置顶" if self.pinned else "临时置顶",
+                                  style="Active.TButton" if self.pinned else "Nav.TButton")
+
     def close(self):
         if self.busy:
-            self.status.set("正在完成本次读取或导出，结束后可关闭。")
+            self.status.set("正在处理工程，任务结束后可返回。")
+            return
+        if not self.active:
             return
         if self.pending:
             self.top.after_cancel(self.pending)
-        self.top.destroy()
-        self.app.joint_window = None
+            self.recompute()
+        if self.pinned:
+            self.toggle_pin()
+        if self.narrow:
+            resize(self)
+        self.page.pack_forget()
+        for panel,opts in self.saved_layout:
+            panel.pack(**opts)
+        self.top.title(self.main_title)
+        self.active = False
+        if self.old_focus and self.old_focus.winfo_exists():
+            self.old_focus.focus_set()
+        else:
+            self.top.focus_set()
 
     def select_case(self,path):
         if self.busy:
@@ -97,10 +157,19 @@ class JointWindow:
             variants = read_object(self.case.read_bytes(),"案例").get("variants")
             if not isinstance(variants,dict) or not variants or not all(k.strip() for k in variants):
                 raise ValidationError("未提供改版列表 variants。")
-            self.variant_box["values"] = tuple(variants)
-            self.variant.set(next(iter(variants)))
+            self.variants = list(variants)
+            self.selector_names = []
+            for index,(key,config) in enumerate(variants.items(),1):
+                title = config.get("title",key) if isinstance(config,dict) else key
+                if not isinstance(title,str) or not title.strip() or len(title)>100:
+                    raise ValidationError("请使用简短且可识别的改版名称。")
+                self.selector_names.append(f"{index:02}　"+" ".join(title.split()))
+            self.variant_box["values"] = tuple(self.selector_names)
+            self.variant.set(self.variants[0])
         except (ValueError,OSError) as exc:
+            self.variants = []
             self.variant_box["values"] = ()
+            self.variant_name.set("")
             self.variant.set("")
             self.study = None
             self.reset(str(exc))
@@ -109,16 +178,33 @@ class JointWindow:
             self.updating = False
         self.select_variant()
 
+    def next_variant(self):
+        if self.busy or not self.variants:
+            return
+        index = self.variants.index(self.variant.get())
+        self.variant.set(self.variants[(index+1)%len(self.variants)])
+
+    def pick_variant(self,_event=None):
+        index = self.variant_box.current()
+        if self.busy or index<0:
+            return
+        key = self.variants[index]
+        if key!=self.variant.get() or self.adjusted:
+            self.variant.set(key)
+
     def select_variant(self,*_):
         if self.updating or self.busy:
             return
         self.updating = True
         try:
+            self.variant_name.set(self.selector_names[self.variants.index(self.variant.get())])
             self.study = load_study(self.case,self.variant.get())
+            self.adjusted = False
+            self.view = "B"
             self.lock.set("free")
             self.cap.set("")
             self.extra.set(number(self.study.reserve,8))
-            self.reset("切换改版会恢复案例输入。请确认两版文件，保存 EDA 工程后开始读取。")
+            self.reset("请先保存 EDA 工程，再点击左下角读取两版。")
         except (ValueError,OSError) as exc:
             self.study = None
             self.reset(str(exc))
@@ -144,9 +230,122 @@ class JointWindow:
         return "\n".join(rows)
 
     def bindings(self):
-        self.verify_current()
-        messagebox.showinfo("共用基准与孔位配对",self.binding_text(),parent=self.top)
-        self.verify_current()
+        if self.busy or not self.verify_current():
+            return
+        if self.view=="bindings":
+            self.view = self.previous_view
+        else:
+            self.previous_view = self.view
+            self.view = "bindings"
+        self.reveal_result()
+        display(self)
+
+    def select_view(self,mode):
+        if self.busy:
+            return
+        if mode=="local" and self.result:
+            index = self.selection
+            if index is None:
+                key = "A" if self.view=="A" else "B"
+                index = (2 if key in self.result["after"] else 0)+int(key=="B")
+            self.inspect_row(index,4)
+            return
+        if mode not in ("A","B","ranges","bindings"):
+            raise ValueError("未知的检查视图。")
+        if not self.verify_current():
+            return
+        self.reveal_result()
+        self.view = mode
+        self.selection = None
+        if self.result:
+            saved = self.status.get()
+            self.describe()
+            self.status.set(saved)
+        display(self)
+
+    def focused_local(self):
+        if not self.result or self.selection is None:
+            return None
+        phase = "before" if self.selection<2 else "after"
+        return critical(self.result[phase],"AB"[self.selection%2],self.result["local_basis"])
+
+    def describe_local(self,prefix):
+        scene = self.focused_local()
+        if not scene:
+            message = {"missing":"缺少局部障碍资料，请补充筋位与高度或核实后明确声明无障碍。",
+                       "conflict":"局部障碍清单与无障碍声明冲突，请修订装配文件。",
+                       "confirmed-none":"已声明无局部障碍，未计算局部间距。"}
+            self.detail.set(prefix+message.get(self.result["local_basis"],"没有可检查的局部包络。"))
+            self.reverse.set("缺少成对的包络尺寸，无法反算局部限高。")
+            return
+        metric = scene["metric"]
+        title = metric["obstacle_id"]+" × "+metric["ref"]
+        origin = ""
+        if metric["same_class_both"] and metric["status"]=="fail":
+            origin = "　两版均有此风险"
+        self.reverse.set(limit_text(metric,number))
+        self.detail.set(prefix+title+"　"+measure_text(metric,number)+origin)
+
+    def inspect_row(self,index,column=None):
+        if self.busy or not self.result or not self.verify_current():
+            return
+        phase = "before" if index<2 else "after"
+        key = "AB"[index%2]
+        detail = self.result[phase].get(key)
+        if not detail:
+            return
+        self.reveal_result()
+        self.selection = index
+        self.view = key
+        self.reverse_hint()
+        assembly = detail["assembly"]
+        port = assembly["port_rows"][0]
+        prefix = ("原窗" if index<2 else "候选窗")+" · "+key+" 版　"
+        margins = port["margins_mm"]
+        local = assembly.get("obstacle_check",{}).get("status")
+        needs_local = local in ("fail","incomplete") or self.result["local_basis"] in ("missing","conflict")
+        if column==4 or (column in (0,6,None) and needs_local):
+            self.view = "local"
+            self.describe_local(prefix)
+            display(self)
+            return
+        issues = []
+        for h in detail["rows"]:
+            if not h["passed"]:
+                issues.append(h["name"]+" 孔心偏差 "+number(h["distance"],5)+" mm")
+        if not detail["outline_passed"]:
+            issues.append("板框越界")
+        for row in assembly.get("obstacle_check",{}).get("rows",[]):
+            if not row["passed"]:
+                msg = row["obstacle_id"]+" × "+row["ref"]+" "+row["message"]
+                if row.get("z_overlap_mm") and row.get("xy_overlap"):
+                    msg += "　Z 重叠 "+number(row["z_overlap_mm"],5)+" mm"
+                issues.append(msg)
+        if self.result["local_basis"] in ("missing","conflict"):
+            issues.append("局部障碍资料不充分")
+        for h in assembly["height_rows"]:
+            if not h["passed"]:
+                issues.append(h["ref"]+" "+h["message"])
+        if not port["passed"] or not issues:
+            issues.append(f'{port["ref"]}　左余量 {number(margins["left"],5)}　右余量 {number(margins["right"],5)} mm')
+        if not port["orientation_passed"] or not port["recess_passed"]:
+            issues.append("检查朝向与凹入")
+        self.detail.set(prefix+"　".join(issues[:2]))
+        display(self)
+
+    def next_problem(self):
+        if self.busy or not self.result:
+            return
+        indices = []
+        for index in (3,2,1,0):
+            row = self.result["before" if index<2 else "after"].get("AB"[index%2])
+            if row and (not row["passed"] or self.result["local_basis"] in ("missing","conflict")):
+                indices.append(index)
+        if indices:
+            at = indices.index(self.selection)+1 if self.selection in indices else 0
+            self.inspect_row(indices[at % len(indices)])
+        else:
+            self.status.set("所列阶段未发现新的异常。")
 
     def choose(self,key):
         if self.busy:
@@ -178,6 +377,9 @@ class JointWindow:
             self.study = replace(self.study,projects=tuple(projects))
         else:
             self.study = replace(self.study,**{key:Path(p)})
+        if key!="cli":
+            self.adjusted = True
+            self.variant_name.set("自选文件　"+self.selector_names[self.variants.index(self.variant.get())])
         self.reset("输入已更换。沿用案例的板号、孔号与原点，请确认后重新读取。")
 
     def reset(self,message):
@@ -185,8 +387,9 @@ class JointWindow:
             self.top.after_cancel(self.pending)
             self.pending = None
         self.pair = self.result = self.last = None
+        self.selection = None
         self.status.set(message)
-        self.summary.set("待比较两版")
+        self.summary.set("待比较两版" if self.study else "请更正案例")
         self.reverse.set("读取后显示可用布局区间与最小回调量。")
         self.diff.set("从原生工程读取元件、引脚、板框与安装基准")
         self.detail.set("两版板共用一份壳体和一套装配条件。仅在两版复核通过时生成试件。")
@@ -196,13 +399,20 @@ class JointWindow:
                          shell=self.study.shell,assembly=self.study.assembly)
         for key,var in self.names.items():
             p = paths.get(key)
-            var.set((p.parent.name+" / "+p.name) if p else "请选择")
+            if not p:
+                var.set("请选择")
+            elif key in ("A","B"):
+                var.set(p.parent.name+" / "+p.name)
+            else:
+                var.set(p.name)
         self.sync()
 
     def sync(self):
         for button in self.controls:
             button.state(["disabled"] if self.busy else ["!disabled"])
         self.variant_box.state(["readonly"])
+        if len(self.variants)<2:
+            self.next_variant_button.state(["disabled"])
         if not self.study:
             for button in self.source_buttons:
                 button.state(["disabled"])
@@ -229,6 +439,11 @@ class JointWindow:
         if self.updating or self.busy:
             return
         self.result = self.last = None
+        if self.view=="local":
+            self.view = "A" if self.selection in (0,2) else "B"
+        if self.view=="bindings" and self.previous_view=="local":
+            self.previous_view = "B"
+        self.selection = None
         if self.pending:
             self.top.after_cancel(self.pending)
         self.sync()
@@ -266,22 +481,38 @@ class JointWindow:
     def invalid(self,message):
         self.result = self.last = None
         self.summary.set("等待修正")
+        self.diff.set("请核对输入参数和单位")
         self.detail.set(message)
         self.reverse.set("当前输入无法计算。")
         self.status.set(message)
         self.sync()
 
     def accept_pair(self,pair):
+        self.reveal_result()
+        self.view = "B"
+        self.selection = None
         self.pair = pair
         self.last = None
         self.recompute()
+
+    def reverse_hint(self):
+        key = self.previous_view if self.view=="bindings" else self.view
+        key = "A" if key=="A" else "B"
+        b = self.result["limits"]["boards"][key]
+        self.reverse.set(f"{key} 版原窗允许 X　{interval(b['anchor_x_range'])}　Y　{interval(b['anchor_y_range'])}　　{return_hint(b,key)}")
+
+    def shortage(self,choice):
+        cap = self.result["limits"]["max_width_mm"]
+        width = choice["width_mm"]
+        if cap is not None and width is not None and width>cap+1e-8:
+            return width-cap
+        return 0
 
     def describe(self):
         result = self.result
         selected = result["selected"]
         ref = result["limits"]["ref"]
-        b = result["limits"]["boards"]["B"]
-        self.reverse.set(f"原窗允许 X　{interval(b['anchor_x_range'])}　　Y　{interval(b['anchor_y_range'])}　　{return_hint(b)}")
+        self.reverse_hint()
         changes = result["changes"]
         change = next((t for t in changes["changed"] if t["ref"]==ref),None)
         text = "无目标位姿变更" if not change else (
@@ -296,7 +527,20 @@ class JointWindow:
             self.status.set("A、B 计算通过。导出时重新读取改版网格与图纸，保留前排两个定位孔。")
         else:
             self.summary.set("已拦截　·　"+selected["name"])
-            self.detail.set("　".join(result["reasons"][:2]))
+            reason = "　".join(result["reasons"][:2])
+            extra = self.shortage(selected)
+            if extra:
+                possible = [p["name"] for p in result["limits"]["solutions"].values() if p["feasible"]]
+                reason += " 超上限 "+number(extra,6)+" mm。"
+                if possible:
+                    reason += " 开口可选 "+"、".join(possible)+"，切换后复核装配。"
+            if extra:
+                self.summary.set(selected["name"]+"　·　超上限 "+number(extra,6)+" mm")
+            elif result["local_basis"] in ("missing","conflict"):
+                self.summary.set("已拦截　·　局部障碍资料待核")
+            elif result["after"]:
+                self.summary.set("装配未通过　·　仅保留试算")
+            self.detail.set(reason)
             self.status.set("可保存诊断。请检查所选约束，未通过时不生成试件或改版壳体。")
 
     def run(self):
@@ -307,6 +551,8 @@ class JointWindow:
         except ValidationError as exc:
             self.invalid(str(exc))
             return
+        self.view = "B"
+        self.reveal_result()
         self.reset("准备只读工程副本…")
         s,cli,workspace = self.study,self.cli,self.workspace
         q = self.events
@@ -316,7 +562,8 @@ class JointWindow:
         if self.busy or not self.result:
             return
         result,pair = self.result,self.pair
-        dest = self.output_parent/datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        label = "通过" if result["status"]=="pass" else "诊断"
+        dest = self.output_parent/(datetime.now().strftime("%Y%m%d-%H%M%S-%f")+"-"+result["lock"]+"-"+label)
         self.status.set("复核工程与壳体版本，回读本次输出…")
         self.last = None
         def export():
@@ -328,6 +575,7 @@ class JointWindow:
         self.start("save",export)
 
     def start(self,action,work):
+        self.action = action
         self.busy = True
         self.sync()
         self.meter.start(12)
@@ -355,6 +603,7 @@ class JointWindow:
                 return
             if event=="status":
                 self.status.set(str(data))
+                display(self)
                 continue
             self.busy = False
             self.meter.stop()
@@ -368,9 +617,9 @@ class JointWindow:
                 self.reset(data+" 请核对输入后重新读取。")
             return
 
-    def show(self,folder=False):
-        if not self.last or self.busy or not self.verify_current():
-            return
+    def report_current(self):
+        if not self.last:
+            return False
         try:
             if any(digest(self.last/name)!=h for name,h in self.report_hashes.items()):
                 raise ValidationError("评审文件或试件已改变。")
@@ -378,6 +627,11 @@ class JointWindow:
             self.last = None
             self.status.set(str(exc)+" 请重新导出到新目录。")
             self.sync()
+            return False
+        return True
+
+    def show(self,folder=False):
+        if self.busy or not self.verify_current() or not self.report_current():
             return
         try:
             os.startfile(self.last if folder else self.last/"共壳设计评审.html")

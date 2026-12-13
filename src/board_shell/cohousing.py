@@ -86,7 +86,8 @@ def load_study(path, variant="offset"):
         if reg["rotation_deg"] != 0 or min(reg["tolerance_mm"],reg["edge_tolerance_mm"])<0:
             raise ValidationError("两板须锁定相同轴向与基准，容差必须为非负数。")
         return Study(source,hashlib.sha256(raw).hexdigest(),variant,files,ids,local(data["tray"],".stl"),
-                     local(data["assembly"],".json"),reg,mounts,_number(data["reserve_mm"],"附加余量"),
+                     local(inputs[1].get("assembly",data["assembly"]),".json"),
+                     reg,mounts,_number(data["reserve_mm"],"附加余量"),
                      _number(data["edge_min_mm"],"最小留边"))
     except (KeyError,TypeError,IndexError) as exc:
         raise ValidationError("共壳案例缺少项目、配对、基准或所选改版参数。") from exc

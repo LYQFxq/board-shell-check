@@ -7,12 +7,26 @@
   },
   "variants": {
     "offset": {
+      "title": "J1 右移 3 mm",
       "project": "../control-board-family/j1-x-plus3/ControlInterface5V.eprj3",
       "pcb": "8e37378d72ac93fc"
     },
     "rotate": {
+      "title": "J1 旋转 90°",
       "project": "../control-board-family/j1-rot90/ControlInterface5V.eprj3",
       "pcb": "8e37378d72ac93fc"
+    },
+    "rib": {
+      "title": "J1 右移 · 加强筋干涉",
+      "project": "../control-board-family/j1-x-plus3/ControlInterface5V.eprj3",
+      "pcb": "8e37378d72ac93fc",
+      "assembly": "../control-enclosure/assembly-rib.json"
+    },
+    "missing": {
+      "title": "J1 右移 · 筋位资料缺失",
+      "project": "../control-board-family/j1-x-plus3/ControlInterface5V.eprj3",
+      "pcb": "8e37378d72ac93fc",
+      "assembly": "../control-enclosure/assembly-normal.json"
     }
   },
   "tray": "front-tray.stl",

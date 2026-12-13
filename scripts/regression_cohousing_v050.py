@@ -10,17 +10,17 @@ import hashlib
 import json
 import math
 import os
-import shutil
+
 import struct
 import subprocess
 import time
 
 CASES = (
-    ("01-共用前窗","offset","free",None,None),
-    ("02-锁定中心超限","offset","center","17.55",None),
-    ("03-接口转向","rotate","free",None,None),
-    ("04-加强筋干涉","offset","free",None,"assembly-rib.json"),
-    ("05-缺局部障碍资料","offset","free",None,"assembly-normal.json"),
+    ("01-共用前窗","offset","free",None),
+    ("02-锁定中心超限","offset","center","17.55"),
+    ("03-接口转向","rotate","free",None),
+    ("04-加强筋干涉","rib","free",None),
+    ("05-缺局部障碍资料","missing","free",None),
 )
 
 
@@ -63,7 +63,7 @@ def verify_mesh(path,nominal):
 def verify(folder,case):
     data = read(folder/"review.json")
     assert data["variant"]==case[1] and data["lock"]==case[2]
-    assert data["version"]=="0.5.0" and data["physical_test"]=="not-performed"
+    assert data["version"]=="0.5.1" and data["physical_test"]=="not-performed"
     assert len({x["sha256"] for x in data["boards"].values()})==2
     assert all(sha(folder/name)==h for name,h in data["files"].items())
     assert set(tree(folder))==set(data["files"])|{"review.json","共壳设计评审.html"}
@@ -79,7 +79,7 @@ def verify(folder,case):
     assert len(changed)==1 and changed[0]["ref"]=="J1"
     assert data["changes"]["mounts_kept"]==4 and data["changes"]["pin_count"]==33
     assert data["changes"]["unchanged_parts"]==12
-    if case[1]=="offset":
+    if case[1]!="rotate":
         assert abs(changed[0]["dx_mm"]-3)<.00001 and changed[0]["moved_pins"]==["1","2"]
         assert boards["B"]["anchor_x_range"]==[18.74,21.34]
         assert abs(boards["B"]["return_dx"]+1.7)<.00001
@@ -145,20 +145,13 @@ def run(args):
         return subprocess.run([str(exe),*map(str,arguments)],cwd=cwd,env=env,timeout=220,capture_output=True,
                               encoding="utf-8",errors="strict")
     version=invoke("--version")
-    assert version.returncode==0 and version.stdout.strip()=="0.5.0",version.stderr[-256:]
+    assert version.returncode==0 and version.stdout.strip()=="0.5.1",version.stderr[-256:]
     trace={"version":version.stdout.strip(),"cli_sha256":sha(exe),"gui_sha256":sha(source/"板壳校核.exe"),
            "source_imports":False,"test_kind":"extracted-cli-native-eda","cases":[]}
     base=source/"samples/cohousing/study.json"
     for case in CASES:
-        name,variant,lock,budget,assembly=case
+        name,variant,lock,budget=case
         study = base
-        if assembly:
-            root=work/name/"samples"
-            shutil.copytree(source/"samples",root)
-            study=root/"cohousing/study.json"
-            settings=read(study)
-            settings["assembly"]="../control-enclosure/"+assembly
-            study.write_text(json.dumps(settings,ensure_ascii=False,indent=2),"utf-8")
         folder=output/name
         args_list = ["--cli",args.cli.resolve(),"--cohousing",study,"--change",variant,
                      "--window-lock",lock,"--workspace",work/"private-runtime","--output",folder]

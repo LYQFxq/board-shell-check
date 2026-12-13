@@ -125,6 +125,9 @@ def install_theme(app):
         style.configure(name, background=WHITE,foreground=INK,font=SMALL,indicatorcolor=WHITE,
                         indicatorbackground=WHITE, indicatormargin=(0,0,px(5),0))
         style.map(name,background=[("active",WHITE)],foreground=[("disabled",MUTED),("active",BLUE)])
+    style.configure("Joint.TRadiobutton",background=WHITE,foreground=INK,font=BODY)
+    style.configure("JointSelected.TRadiobutton",background=BLUE_BG,foreground=BLUE,font=BOLD)
+    style.map("JointSelected.TRadiobutton",background=[("active",BLUE_BG)])
     style.configure("Focus.TCheckbutton",background=BLUE_BG,foreground=BLUE,font=(FACE,9,"bold"))
     style.map("Focus.TCheckbutton",background=[("active",BLUE_BG)],foreground=[("active",BLUE)])
     style.map("Pair.TCombobox",fieldbackground=[("disabled",WASH),("invalid",RED_BG),("readonly",WHITE)],

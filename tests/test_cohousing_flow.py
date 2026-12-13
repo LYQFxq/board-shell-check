@@ -193,3 +193,28 @@ class FlowTests(unittest.TestCase):
                     rect=source[item]["port"]["envelope_uz_mm"]
                     self.assertIn('data-envelope="'+",".join(str(x) for x in rect)+'"',html)
             self.assertNotIn("undefined mm",html)
+
+
+    def test_joint_review_shows_limiting_pair_and_never_passes_a_missing_rib(self):
+        from board_shell.shared_export import publish
+        with tempfile.TemporaryDirectory() as root:
+            for tag in ("rib","offset","missing"):
+                pair=bind_pair(load_study(STUDY,tag),self.a,self.b)
+                dest=Path(root)/tag
+                data=publish(pair,analyse(pair),dest)
+                html=(dest/"共壳设计评审.html").read_text("utf-8")
+                a=data["review"]["before"]["A"]
+                if tag=="missing":
+                    self.assertEqual(a["joint_status"],"incomplete")
+                    self.assertEqual(a["status"],"pass")
+                    self.assertIsNone(a["critical_pair"])
+                    self.assertIn("资料不足",html)
+                    self.assertFalse(list(dest.rglob("*.stl")))
+                else:
+                    m=a["critical_pair"]
+                    self.assertEqual((m["obstacle_id"],m["ref"]),("RIB1","C4"))
+                    self.assertTrue(m["same_class_both"])
+                    self.assertAlmostEqual(m["upper_limit"]["required_base_mm"],28.8)
+                    self.assertAlmostEqual(m["upper_limit"]["excess_mm"],-2.8 if tag=="rib" else .2)
+                    self.assertIn("28.8 mm",html)
+                    self.assertIn("还需提高 2.8 mm" if tag=="rib" else "裕量 0.2 mm",html)

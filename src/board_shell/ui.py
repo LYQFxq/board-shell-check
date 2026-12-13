@@ -127,8 +127,11 @@ class App:
         self.outline_detail_var = tk.StringVar(value="板框尚未检查。")
         self._style()
         self._build()
-        self.root.bind("<F8>", self.next_issue)
-        self.root.bind("<Control-Return>",lambda _e:advance(self))
+        self.joint_window = None
+        self.root.bind("<F8>",self._page_shortcut)
+        self.root.bind("<Control-Return>",self._page_shortcut)
+        self.root.bind("<F9>",self._page_shortcut)
+        self.root.bind("<Control-s>",self._page_shortcut)
         self.summary_var.trace_add("write", self._refresh_scope_summary)
         scale_widget_spacing(self.root, self.display["scale"])
         self._load_preferences()
@@ -141,6 +144,30 @@ class App:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
         self._poll_id = self.root.after(80, self._poll_events)
+
+    def _page_shortcut(self,event):
+        page = self.joint_window
+        if page is not None and page.active:
+            if event.keysym=="F8":
+                page.next_problem()
+            elif event.keysym=="F9":
+                page.toggle_size()
+            elif event.keysym=="s":
+                page.save_button.invoke()
+            elif not page.busy:
+                page.read_button.invoke()
+        elif event.keysym=="F9":
+            from .ui_cohousing import open_study
+            page = open_study(self)
+            if page and not page.narrow:
+                page.toggle_size()
+        elif event.keysym=="F8":
+            self.next_issue(event)
+        elif event.keysym=="Return":
+            advance(self)
+        else:
+            return None
+        return "break"
 
     def _style(self):
         self.root.title("钣金协同工作台 · 板壳校核 " + __version__)
@@ -313,7 +340,7 @@ class App:
         bottom = ttk.Frame(self.root, style="Ground.TFrame",padding=(14,5,14,6))
         bottom.pack(side="bottom", fill="x", before=body)
         self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=self._px(130))
-        ttk.Label(bottom,text="Ctrl + Enter   检查     /     F8   定位问题",style="Status.TLabel").pack(side="right",padx=(12,0))
+        ttk.Label(bottom,text="Ctrl + Enter  检查    /    F8  定位    /    F9  并排共壳",style="Status.TLabel").pack(side="right",padx=(12,0))
         self.status_label = ttk.Label(bottom,textvariable=self.status_var,style="Status.TLabel",wraplength=self._px(850))
         self.status_label.pack(side="left",fill="x",expand=True)
         self.status_label.bind("<Configure>", lambda e:self.status_label.configure(wraplength=max(self._px(100),e.width-4)))
@@ -2365,7 +2392,7 @@ class App:
 
     def close(self):
         if getattr(self,"joint_window",None) and self.joint_window.busy:
-            self.status_var.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
+            self.joint_window.status.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
             return
         if self.busy:
             self.status_var.set("正在读取原生工程，请等待读取会话结束后关闭窗口。")
