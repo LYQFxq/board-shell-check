@@ -1,18 +1,24 @@
 const pause = ms => new Promise(resolve => eda.sys_Timer.setTimeoutTimer('board-shell-wait-' + Math.random(), ms, resolve));
-const deadline = Date.now() + 15000;
+// A project can open before its PCB tree is populated. A false readiness
+// signal must not authorize an earlier project's list. Keep a fixed upper
+// bound even if the system clock jumps backwards.
+const deadline = Date.now() + 45000;
 let infos;
 let lastError = '';
-do {
+for (let probe = 0; probe < 180; ++probe) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
     try {
-        await eda.dmt_Project.waitForReady(undefined, 1000);
-        const current = await eda.dmt_Project.getCurrentProjectInfo();
+        const ready = await eda.dmt_Project.waitForReady(undefined, Math.min(1000, remaining));
+        const current = ready !== false && await eda.dmt_Project.getCurrentProjectInfo();
         if (current) infos = await eda.dmt_Pcb.getAllPcbsInfo();
         if (infos && (Array.isArray(infos) ? infos.length : Object.keys(infos).length)) break;
     } catch (error) { lastError = error?.message || String(error); }
-    await pause(250);
-} while (Date.now() < deadline);
+    const delay = Math.min(250, deadline - Date.now());
+    if (delay > 0) await pause(delay);
+}
 if (!infos || !(Array.isArray(infos) ? infos.length : Object.keys(infos).length)) {
-    throw new Error('工程树在 15 秒内未就绪。请确认 .eprj3 与关联 PCB 文件完整，在 EDA 中打开并保存后重试。' + lastError);
+    throw new Error('工程树在 45 秒内未就绪。请确认 .eprj3 和关联 PCB 文件完整，等待 EDA 完成打开与保存后重试。' + lastError);
 }
 const entries = Array.isArray(infos) ? infos : Object.values(infos || {});
 const pcbs = entries.map(p => {

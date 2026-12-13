@@ -19,7 +19,7 @@ def main():
     parser.add_argument("--stl-units", choices=("mm", "cm", "m", "inch"), help="明确声明STL源单位")
     parser.add_argument("--section-axis", choices=("x", "y", "z"), help="明确选取截面法向")
     parser.add_argument("--section-mm", type=float, help="沿源模型所选轴的截面位置，换算后毫米")
-    parser.add_argument("--max-chord-error-mm", type=float, default=.02, help="截面圆孔近似裕量上限，默认0.02 mm")
+    parser.add_argument("--max-chord-error-mm", type=float, help="截面圆孔近似裕量上限，默认0.02 mm")
     parser.add_argument("--pcb", help="明确指定 PCB UUID")
     parser.add_argument("--config", type=Path, help="显式配准与配对 JSON")
     parser.add_argument("--assembly", type=Path, help="高度、侧板与接口装配参数 JSON")
@@ -29,7 +29,9 @@ def main():
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
     if args.ui_acceptance_output and any((args.project, args.dxf, args.stl, args.version, args.pcb,
-                                          args.config, args.assembly, args.output)):
+                                          args.config, args.assembly, args.output, args.stl_units,
+                                          args.section_axis, args.section_mm is not None,
+                                          args.max_chord_error_mm is not None)):
         parser.error("--ui-acceptance-output 须独立运行 GUI，不能与命令行检查或版本查询混用。")
     # Frozen Windows applications may ignore PYTHONIOENCODING and inherit GBK.
     # The CLI contract is UTF-8 JSON, including sourced part symbols such as Ø.
@@ -49,13 +51,49 @@ def main():
         parser.error(str(exc))
 
 
+def save_section(directory, source, inspection):
+    """Publish a standalone inspection without overwriting another file."""
+    import os
+    import tempfile
+    from board_shell.input_guard import check_destination
+
+    name = "STL截面读取.json"
+    check_destination(directory, (source,), (name,))
+    payload = json.dumps(inspection, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    if hashlib.sha256(source.read_bytes()).hexdigest() != inspection["panel"]["source_sha256"]:
+        raise ValueError("截面读取期间 STL 已改变，请保存后重新读取。")
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory/name
+    if os.path.lexists(target):
+        if (not target.is_symlink() and target.is_file()
+                and target.stat().st_size == len(payload) and target.read_bytes() == payload):
+            return
+        raise ValueError("目录中已有不同的 STL截面读取.json。已保留原文件，请指定新的 --output 目录。")
+    stream = tempfile.NamedTemporaryFile(dir=directory, prefix=".stl-section-", delete=False)
+    pending = Path(stream.name)
+    try:
+        with stream:
+            stream.write(payload)
+        # Windows rename refuses an existing target. Use a no-replace link
+        # on POSIX so two simultaneous exports cannot replace one another.
+        if os.name == "nt":
+            pending.rename(target)
+        else:
+            os.link(pending, target)
+    except FileExistsError:
+        raise ValueError("输出目录已有同名文件。已保留原文件，请指定新的 --output 目录。") from None
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 def execute(args, parser):
     from board_shell import __version__
     from board_shell.input_guard import check_destination, read_object
     from board_shell.report_delivery import REPORT_NAMES
     if not args.project and (args.dxf or args.pcb or args.config or args.assembly or (args.output and not args.stl)):
         parser.error("二维或装配检查需要 --project 原生工程。仅检查网格时只使用 --stl 与截面参数。")
-    if not args.stl and (args.stl_units or args.section_axis or args.section_mm is not None):
+    if not args.stl and (args.stl_units or args.section_axis or args.section_mm is not None
+                         or args.max_chord_error_mm is not None):
         parser.error("提供截面参数时需同时指定 --stl 。")
     checking = bool(args.project and (args.dxf or args.stl))
     if args.project and not checking and (args.config or args.assembly or args.output):
@@ -79,6 +117,8 @@ def execute(args, parser):
         if not args.stl_units or not args.section_axis or args.section_mm is None:
             parser.error("STL须明确指定 --stl-units、--section-axis 和 --section-mm；不能猜单位或截面。")
         from board_shell.stl import read_stl, slice_stl
+        if args.max_chord_error_mm is None:
+            args.max_chord_error_mm = .02
         mesh = read_stl(args.stl, args.stl_units)
         stl_panel = slice_stl(mesh, args.section_axis, args.section_mm, args.max_chord_error_mm)
         stl_options = {"mode": "stl", "units": args.stl_units, "axis": args.section_axis,
@@ -88,10 +128,14 @@ def execute(args, parser):
                           "scope": "仅为声明单位下的STL网格截面读取，不是PCB装配或完整三维干涉结论。",
                           "mechanical_input": stl_options, "panel": stl_panel}
             if args.output:
-                args.output.mkdir(parents=True, exist_ok=True)
-                (args.output / "STL截面读取.json").write_text(json.dumps(inspection, ensure_ascii=False, indent=2, allow_nan=False), "utf-8")
+                save_section(args.output, args.stl, inspection)
             print(json.dumps(inspection, ensure_ascii=False, indent=2, allow_nan=False))
             return
+        saved = config.get("mechanical_input", {})
+        for key, value in {**stl_options, "source_sha256": stl_panel["source_sha256"]}.items():
+            if key in saved and (isinstance(saved[key], bool) or saved[key] != value):
+                parser.error(f"STL 输入与配对配置的 {key} 不一致，请核对单位、截面和孔位配对。")
+        config["mechanical_input"] = stl_options
     app_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
     runtime = args.workspace or (app_root / ".runtime")
     if args.project:
@@ -105,11 +149,6 @@ def execute(args, parser):
         panel = stl_panel if stl_panel is not None else read_dxf(args.dxf)
         sources = {"project": str(args.project)}
         if stl_panel is not None:
-            saved = config.get("mechanical_input", {})
-            for key, value in {**stl_options, "source_sha256": panel["source_sha256"]}.items():
-                if key in saved and saved[key] != value:
-                    parser.error(f"STL 输入与配对配置的 {key} 不一致，请核对单位、截面和孔位配对。")
-            config["mechanical_input"] = stl_options
             sources["mechanical_stl"] = str(args.stl)
         else:
             sources["dxf"] = str(args.dxf)

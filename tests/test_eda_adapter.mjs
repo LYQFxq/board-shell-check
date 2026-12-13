@@ -10,6 +10,76 @@ const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor;
 const execute = new AsyncFunction('eda', '__CLI__', script);
 const list = new AsyncFunction('eda', listScript);
 
+// Fast, deterministic simulated clocks. No real timeout or host calls.
+function delayed(scriptBody) {
+  let now = 0;
+  const eda = api();
+  const clock = {now: () => now};
+  eda.sys_Timer.setTimeoutTimer = (_id, delay, fn) => {
+    assert.ok(delay > 0 && delay <= 250);
+    now += delay;
+    if (now > 105000) throw new Error('unbounded poll');
+    fn();
+  };
+  const operation = new AsyncFunction('eda', '__CLI__', 'Date', scriptBody);
+  return {eda, clock, run: () => operation(eda,{args:{pcb_id:'board1'}},clock)};
+}
+
+test('both native paths tolerate an initially empty project tree that populates after 21 seconds', async () => {
+  for (const body of [listScript,script]) {
+    const {eda,clock,run} = delayed(body);
+    eda.dmt_Pcb.getAllPcbsInfo = async () => clock.now() < 21000 ? [] : [{uuid:'board1'}];
+    assert.equal((await run()).pcbs[0].id,'board1');
+    assert.equal(clock.now(),21000);
+  }
+});
+
+test('an explicit not-ready result cannot leak a previously published PCB list', async () => {
+  for (const body of [listScript,script]) {
+    const {eda,clock,run} = delayed(body);
+    eda.dmt_Project.waitForReady = async () => clock.now() >= 2000;
+    eda.dmt_Pcb.getAllPcbsInfo = async () => [{uuid:clock.now()<2000?'old-board':'board1'}];
+    assert.equal((await run()).pcbs[0].id,'board1');
+  }
+});
+
+test('a slow selected document waits independently without opening it twice', async () => {
+  const {eda,clock,run} = delayed(script);
+  let opened=0;
+  eda.dmt_EditorControl.openDocument = async () => {opened++; return 'current';};
+  eda.dmt_EditorControl.waitForDocumentReady = async id => id==='current' && clock.now()>=19000;
+  assert.equal((await run()).pcb_id,'board1');
+  assert.equal(opened,1);
+  assert.equal(clock.now(),19000);
+});
+
+test('a missing project tree stops at the deadline without a document open', async () => {
+  for (const body of [listScript,script]) {
+    const {eda,clock,run} = delayed(body);
+    eda.dmt_Project.getCurrentProjectInfo = async () => undefined;
+    eda.dmt_EditorControl.openDocument = async () => assert.fail('cannot open a stale board');
+    await assert.rejects(run(),/工程树.*45 秒/);
+    assert.equal(clock.now(),45000);
+  }
+});
+
+test('a never-ready document gives a bounded error without geometry reads', async () => {
+  const {eda,clock,run} = delayed(script);
+  eda.dmt_EditorControl.waitForDocumentReady = async () => false;
+  eda.pcb_PrimitivePad.getAll = async () => assert.fail('cannot read an unready board');
+  await assert.rejects(run(),/PCB.*25 秒/);
+  assert.equal(clock.now(),25000);
+});
+
+test('readiness recovery still checks the selected board identity', async () => {
+  const {eda,clock,run} = delayed(script);
+  eda.dmt_Project.waitForReady = async () => clock.now()>=20500;
+  eda.dmt_Pcb.getAllPcbsInfo = async () => [{uuid:'a-different-board'}];
+  eda.dmt_EditorControl.openDocument = async () => assert.fail('cannot substitute the first board');
+  await assert.rejects(run(),/已不存在/);
+  assert.equal(clock.now(),20500);
+});
+
 function api() {
   const pad = {
     getState_Hole: () => ['ROUND', 125.9843], getState_Metallization: () => false,

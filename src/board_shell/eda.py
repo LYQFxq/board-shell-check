@@ -491,11 +491,14 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
         script_file = JS_DIR / script
         if not script_file.is_file():
             raise ValidationError("软件包缺少 EDA 读取脚本。请重新解压完整软件包。")
-        progress("等待工程与 PCB 就绪并读取原生几何…")
-        args = ["invoke", "--session", session_id, "--code-file", str(script_file), "--timeout", "45000"]
+        progress("等候 EDA 工程树就绪（最多 45 秒）…" if pcb_id is None else
+                 "等待工程树和所选 PCB 就绪，随后读取几何（首次加载可能较慢）…")
+        # Allow up to 45 s for the project, 25 s for the selected document,
+        # then leave time for geometry transfer and the CLI envelope.
+        args = ["invoke", "--session", session_id, "--code-file", str(script_file), "--timeout", "100000"]
         if pcb_id is not None:
             args += ["--args", json.dumps({"pcb_id": str(pcb_id)}, ensure_ascii=False, separators=(",", ":"))]
-        value = cli.run(args, timeout=55)
+        value = cli.run(args, timeout=120)
         if not isinstance(value, dict) or not isinstance(value.get("pcbs"), list):
             raise ValidationError("EDA 返回的数据结构与本版适配器不一致。请使用已验证 CLI 版本或更新软件。")
         pcbs = value["pcbs"]

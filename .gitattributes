@@ -8,3 +8,18 @@ samples/** -text
 *.esch2 -text
 *.epan2 -text
 *.dxf -text
+# These files have byte-level build and validation fingerprints. Preserve the
+# tested endings in independent Windows checkouts without a global Git change.
+src/** text eol=lf
+run.py text eol=lf
+BoardShell.spec text eol=lf
+assets/BoardShell.manifest text eol=lf
+tests/** text eol=lf
+tests/fixtures/** text eol=crlf
+tests/test_report.py text eol=crlf
+scripts/check_native_flow_v040.py text eol=lf
+scripts/crosscheck_controls_v040.py text eol=lf
+scripts/verify_reports_v040.py text eol=crlf
+scripts/rerun_case_v040.ps1 text eol=crlf
+evidence/v0.4.0-* -text
+evidence/v0.4.0-native-regression/** -text
