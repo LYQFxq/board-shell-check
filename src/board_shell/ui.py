@@ -140,7 +140,7 @@ class App:
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
-        self.root.after(80, self._poll_events)
+        self._poll_id = self.root.after(80, self._poll_events)
 
     def _style(self):
         self.root.title("钣金协同工作台 · 板壳校核 " + __version__)
@@ -1816,7 +1816,7 @@ class App:
             pass
         finally:
             if not self._closing:
-                self.root.after(80, self._poll_events)
+                self._poll_id = self.root.after(80, self._poll_events)
 
     def _finish_worker(self):
         self.busy = False
@@ -2364,12 +2364,20 @@ class App:
         return paths
 
     def close(self):
+        if getattr(self,"joint_window",None) and self.joint_window.busy:
+            self.status_var.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
+            return
         if self.busy:
             self.status_var.set("正在读取原生工程，请等待读取会话结束后关闭窗口。")
             return
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
+        if getattr(self,"_poll_id",None):
+            self.root.after_cancel(self._poll_id)
+            self._poll_id = None
+        if getattr(self,"joint_window",None):
+            self.joint_window.close()
         self.root.destroy()
 
 

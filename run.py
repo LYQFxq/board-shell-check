@@ -12,6 +12,13 @@ sys.path.insert(0, str(ROOT / "src"))
 def main():
     parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
     parser.add_argument("--version", action="store_true")
+    group = parser.add_argument_group("两版板共用壳体")
+    group.add_argument("--cohousing", type=Path, help="共壳联调案例 JSON，须指定新的 --output 目录")
+    group.add_argument("--change", help="案例内的改版键，默认 offset，可用 rotate 跑反例")
+    group.add_argument("--window-lock", choices=("free","left","center","translate","fixed"))
+    group.add_argument("--reserve-mm", type=float, help="每侧额外设计预留")
+    group.add_argument("--max-window-mm", type=float, help="允许的最大窗口宽度")
+    group.add_argument("--cohousing-ui", action="store_true", help="直接打开共壳设计工作区")
     parser.add_argument("--project", type=Path, help="原生 .eprj3 文件")
     mechanical = parser.add_mutually_exclusive_group()
     mechanical.add_argument("--dxf", type=Path)
@@ -28,6 +35,16 @@ def main():
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    change_options = (args.change, args.window_lock, args.reserve_mm, args.max_window_mm)
+    if not args.cohousing and any(v is not None for v in change_options):
+        parser.error("共壳求解参数必须与 --cohousing 案例一起使用。")
+    if args.cohousing or args.cohousing_ui:
+        if (args.cohousing and args.cohousing_ui) or any((args.ui_acceptance_output,args.project,
+                args.dxf,args.stl,args.pcb,args.version,args.stl_units,args.section_axis,args.assembly,
+                args.config,args.section_mm is not None,args.max_chord_error_mm is not None)):
+            parser.error("共壳案例不能与单板工作流混用。")
+        if bool(args.cohousing) != bool(args.output):
+            parser.error("--cohousing 必须指定 --output 新目录，交互界面请直接使用 --cohousing-ui。")
     if args.ui_acceptance_output and any((args.project, args.dxf, args.stl, args.version, args.pcb,
                                           args.config, args.assembly, args.output, args.stl_units,
                                           args.section_axis, args.section_mm is not None,
@@ -46,7 +63,7 @@ def main():
     try:
         execute(args, parser)
     except (ValueError, OSError, RuntimeError, TimeoutError) as exc:
-        if not (args.project or args.stl or args.dxf):
+        if not (args.project or args.stl or args.dxf or args.cohousing):
             raise
         parser.error(str(exc))
 
@@ -90,6 +107,25 @@ def execute(args, parser):
     from board_shell import __version__
     from board_shell.input_guard import check_destination, read_object
     from board_shell.report_delivery import REPORT_NAMES
+    if args.cohousing:
+        from board_shell.cohousing import load_study, capture, analyse
+        from board_shell.shared_export import publish
+        import os
+        if os.path.lexists(args.output):
+            parser.error("共壳报告必须使用全新目录。原文件保持不动。")
+        study = load_study(args.cohousing, args.change or "offset")
+        check_destination(args.output, study.sources())
+        app_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
+        workspace = args.workspace or (app_dir / ".runtime" / "cohousing")
+        if workspace.resolve().is_relative_to(args.output.resolve()):
+            parser.error("临时目录不能放在本次输出目录中。")
+        pair = capture(study, args.cli, workspace)
+        result = analyse(pair, lock=args.window_lock or "free", reserve=args.reserve_mm,
+                         max_width=args.max_window_mm)
+        summary = publish(pair,result,args.output)
+        print(json.dumps({key:summary[key] for key in ("status","lock","reasons","selected","review")},
+                         ensure_ascii=False,allow_nan=False,indent=2))
+        return
     if not args.project and (args.dxf or args.pcb or args.config or args.assembly or (args.output and not args.stl)):
         parser.error("二维或装配检查需要 --project 原生工程。仅检查网格时只使用 --stl 与截面参数。")
     if not args.stl and (args.stl_units or args.section_axis or args.section_mm is not None
@@ -174,6 +210,12 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root)
+    if args.cohousing_ui:
+        from board_shell.ui_cohousing import open_study
+        if args.cli:
+            app.exe_var.set(args.cli)
+        app.joint_runtime = args.workspace or runtime / "cohousing"
+        root.after_idle(lambda:open_study(app))
     if args.ui_acceptance_output:
         from board_shell.ui_acceptance import AcceptanceDriver
         app.exe_var.set(args.cli)
