@@ -45,6 +45,28 @@ def require(condition, message):
         raise AcceptanceError(message)
 
 
+def verify_scope_text(text, result):
+    """Verify separate live verdicts, including explicitly unconfigured scope."""
+    rows = result["rows"]
+    n = sum(r.get("passed") is True for r in rows)
+    expected = [f"孔位 {n}/{len(rows)} 通过", "板框 " + ("通过" if result["outline_passed"] else "不通过")]
+    assembly = result.get("assembly")
+    if assembly:
+        def verdict(items):
+            if any(r.get("status")=="fail" for r in items):
+                return "不通过"
+            if not items or any(r.get("status")!="pass" for r in items):
+                return "资料不足"
+            return "通过"
+        height = "不通过" if assembly.get("stack_passed") is False else verdict(assembly["height_rows"])
+        local = assembly.get("obstacle_check")
+        expected.extend(["高度 " + height, "接口 " + verdict(assembly["port_rows"]),
+                         "局部 " + (verdict(local["rows"]) if local else "未判断")])
+    else:
+        expected.append("装配净空 未配置 / 未判断")
+    require([s.strip() for s in text.split("·")] == expected, "检查范围摘要与实际结果不一致。")
+
+
 def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -509,8 +531,7 @@ class AcceptanceDriver:
         app.fit_view_button.invoke()
         require(app.viewport.auto_fit and app.config == before_config and app.result == before_result and not app.dirty,
                 "视图操作改变了工程参数、计算结果或有效状态。")
-        require("孔位" in app.scope_var.get() and "板框" in app.scope_var.get() and "高度 / 接口" in app.scope_var.get(),
-                "检查范围摘要缺失。")
+        verify_scope_text(app.scope_var.get(), app.result)
         self._event("view_controls_verified", canvas_bounds=self._bounds(app.canvas),
                     actual_widget_events=True, engineering_config_unchanged=True, entire_result_unchanged=True)
         return True

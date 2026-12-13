@@ -70,6 +70,22 @@ class AssemblyInterlockTests(unittest.TestCase):
 
 
 class RevisionTrustTests(unittest.TestCase):
+    def test_malformed_incomplete_port_records_can_still_be_navigated(self):
+        for kind in ("ports", "component", "early_stack"):
+            pcb, panel, cfg = assembly_inputs()
+            model = cfg["assembly"]
+            if kind=="ports":
+                model["ports"] = 32
+            elif kind=="component":
+                model["ports"][0]["component_ref"] = ["J1"]
+            else:
+                model["ports"] = [{"id":[], "component_ref":[]}]
+                model["stack"].pop("pcb_thickness_mm")
+            with self.subTest(kind=kind):
+                checked = check_geometry(pcb,panel,cfg)
+                self.assertEqual(checked["status"],"incomplete")
+                self.assertTrue(any(row["status"]=="incomplete" for row in issues(checked)))
+
     def test_legacy_reference_with_bad_default_list_or_missing_stl_basis_is_rejected(self):
         original = ROOT/"tests/fixtures/v031-normal/native-normal.json"
         self.assertTrue(load_reference(original)["result"]["passed"])

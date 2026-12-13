@@ -217,6 +217,29 @@ class ReviewWorkflow(unittest.TestCase):
             app.obstacle_view.load.invoke()
         edit.assert_called_once_with(app, obstacle_id="P2")
 
+    def test_scope_audit_checks_height_port_and_local_separately_and_rejects_false_pass(self):
+        from board_shell.ui_acceptance import verify_scope_text, AcceptanceError
+        app = self.local_fixture()
+        text = app.scope_var.get()
+        verify_scope_text(text,app.result)
+        self.assertIn("局部 不通过",text)
+        with self.assertRaises(AcceptanceError):
+            verify_scope_text(text.replace("局部 不通过","局部 通过"), app.result)
+        with self.assertRaises(AcceptanceError):
+            verify_scope_text(text.replace("接口 通过","接口 待检查"), app.result)
+
+    def test_known_stack_conflict_remains_visible_alongside_missing_heights(self):
+        app = self.local_fixture()
+        app.assembly_data.pop("obstacles")
+        app.assembly_data["stack"]["lid_inner_z_mm"] = 5
+        app.assembly_data["component_profiles"] = {}
+        app._on_geometry(app.pcb,app._make_config())
+        self.assertFalse(app.result["assembly"]["stack_passed"])
+        self.assertEqual(app.result["status"], "incomplete")
+        self.assertIn("不通过项", app.summary_var.get())
+        self.assertIn("资料不足", app.summary_var.get())
+        self.assertEqual(app.problems[0]["locate"],("stack",0))
+
     def test_damaged_reference_does_not_break_later_parameter_changes(self):
         app = self.local_fixture()
         files = export_report(self.project/"damaged",app.pcb,app.panel,app.config,app.result)

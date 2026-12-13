@@ -1796,6 +1796,7 @@ class App:
         local = (assembly or {}).get("obstacle_check", {})
         if result.get("status") == "incomplete":
             has_fail = (failed or not result["outline_passed"] or local.get("failed_count")
+                        or (assembly or {}).get("stack_passed") is False
                         or any(r["status"]=="fail" for r in (assembly or {}).get("height_rows", []) + (assembly or {}).get("port_rows", [])))
             self.summary_var.set("有不通过项，另有资料不足" if has_fail else "精度或信息不足，不能判定通过")
             self.result_label.configure(foreground="#8b5b19")

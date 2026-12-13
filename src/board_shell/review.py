@@ -154,7 +154,16 @@ def metrics(result, pcb=None):
     components = {c.get("ref"):(c.get("id"),c.get("footprint_id"),c.get("side"),c.get("layer"))
                   for c in (pcb or {}).get("components", [])}
     params = result.get("config", {}).get("assembly") or {}
-    ports = {p.get("id") or p.get("component_ref"):p for p in (params.get("ports") or []) if isinstance(p,dict)}
+    # Missing dimensions can stop the engine before it needs the connector list.
+    # An incomplete result must remain navigable even with a malformed field.
+    raw_ports = params.get("ports")
+    ports = {}
+    if isinstance(raw_ports, list):
+        for p in raw_ports:
+            if isinstance(p, dict):
+                key = p.get("id") or p.get("component_ref")
+                if isinstance(key, str):
+                    ports[key] = p
     obstacles = {o["id"]:o for o in assembly.get("obstacle_check",{}).get("obstacles",[])}
     for i, row in enumerate(assembly.get("height_rows", [])):
         add("height", row["ref"], i, row["ref"]+" · 高度净距", _state(row), row.get("clearance_mm"),
@@ -162,9 +171,10 @@ def metrics(result, pcb=None):
             note=row.get("message",""), criterion=row.get("required_clearance_mm"))
     for i, row in enumerate(assembly.get("port_rows", [])):
         port = ports.get(row["id"],{})
+        ref = row.get("ref") if isinstance(row.get("ref"), str) else None
         add("port", row["id"], i, row["id"]+" · 开口最小余量", _state(row),
             min(row.get("margins_mm", {}).values(), default=None),
-            identity=(row.get("ref"),components.get(row.get("ref")),row.get("wall_id"),port.get("opening_layer")),
+            identity=(ref,components.get(ref),row.get("wall_id"),port.get("opening_layer")),
             note=row.get("message", ""), criterion=(row.get("required_clearance_mm"), row.get("recess_limits_mm")),
             signature=(row.get("margins_mm"), row.get("recess_mm"), row.get("orientation_passed")))
     for i, row in enumerate(assembly.get("obstacle_check", {}).get("rows", [])):
