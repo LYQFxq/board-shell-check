@@ -83,7 +83,8 @@ def _sidebar(w,body):
     w.small_info = ttk.Frame(side,style="Wash.TFrame",padding=px(5))
     w.small_summary = ttk.Label(w.small_info,textvariable=w.summary,style="Hint.TLabel",font=(FACE,10,"bold"))
     w.small_summary.pack(anchor="w")
-    fitted_label(w.app,w.small_info,w.detail,style="Hint.TLabel",width=610).pack(fill="x")
+    w.small_detail = fitted_label(w.app,w.small_info,w.detail,style="Hint.TLabel",width=610)
+    w.small_detail.pack(fill="x")
 
 
 def _preview(w,body):

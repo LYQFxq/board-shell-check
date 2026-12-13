@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import math
+import re
 import sys
 
 
@@ -102,6 +103,54 @@ def calculate_display_layout(work_width, work_height, dpi=96, left=0, top=0):
             "width": width, "height": height, "min_width": min_width, "min_height": min_height,
             "left": x, "top": y, "available_width": available_w, "available_height": available_h,
             "geometry": f"{width}x{height}{x:+d}{y:+d}"}
+
+
+def monitor_area(root):
+    """Use the work area of the current app window when switching layouts."""
+    area = display_metrics((root.winfo_screenwidth(), root.winfo_screenheight()))
+    if sys.platform != "win32" or not root.winfo_ismapped():
+        return area
+    from ctypes import wintypes
+
+    class MonitorInfo(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                    ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    which = user32.MonitorFromWindow
+    which.argtypes, which.restype = [wintypes.HWND, wintypes.DWORD], ctypes.c_void_p
+    info = user32.GetMonitorInfoW
+    info.argtypes, info.restype = [ctypes.c_void_p, ctypes.POINTER(MonitorInfo)], wintypes.BOOL
+    handle = which(root.winfo_id(), 2)  # MONITOR_DEFAULTTONEAREST
+    m = MonitorInfo()
+    m.cbSize = ctypes.sizeof(m)
+    if handle and info(handle, ctypes.byref(m)):
+        r = m.rcWork
+        if r.right-r.left >= 240 and r.bottom-r.top >= 240:
+            area.update(left=r.left, top=r.top, width=r.right-r.left, height=r.bottom-r.top)
+    return area
+
+
+def fit_geometry(saved, area, minimum):
+    """Restore an in-bounds size and location, including negative desktop origins.
+
+    Tk's '+-N' is an absolute coordinate to the left of the primary screen.
+    Plain '-N' is a distance from the far edge. Keep title and footer visible.
+    """
+    d = calculate_display_layout(area["width"], area["height"], area["dpi"], area["left"], area["top"])
+    match = re.fullmatch(r"(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)", saved)
+    if not match:
+        return d["geometry"]
+    def axis(index, start, room, size, origin):
+        extent = min(room, max(minimum[index], int(size)))
+        value = int(origin[1:])
+        if origin.startswith("-"):
+            value = start + room - extent - value
+        return extent, min(max(value,start), start + room - extent)
+    w,h,x,y = match.groups()
+    w,x = axis(0,area["left"],d["available_width"],w,x)
+    h,y = axis(1,area["top"],d["available_height"],h,y)
+    return f"{w}x{h}+{x}+{y}"
 
 
 def configure_tk_display(root):

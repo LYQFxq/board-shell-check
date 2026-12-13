@@ -45,6 +45,25 @@ class DisplayLayoutTests(unittest.TestCase):
             with self.subTest(values=values),self.assertRaises(ValueError):
                 calculate_display_layout(*values)
 
+    def test_restore_offscreen_size_keeps_footer_and_title_in_work_area(self):
+        from board_shell.display import fit_geometry
+        area = dict(left=0,top=0,width=1920,height=1040,dpi=96)
+        self.assertEqual(fit_geometry('1360x860+264+688',area,(1120,760)), '1360x860+264+116')
+        self.assertEqual(fit_geometry('1360x860+240+60',area,(1120,760)), '1360x860+240+60')
+        self.assertEqual(fit_geometry('1360x860+-160+-500',area,(1120,760)), '1360x860+0+0')
+
+    def test_restore_clamps_oversize_and_respects_taskbar_offset(self):
+        from board_shell.display import fit_geometry
+        area = dict(left=72,top=35,width=1366,height=780,dpi=120)
+        self.assertEqual(fit_geometry('1900x1010+108+762',area,(900,600)), '1326x700+72+35')
+        self.assertEqual(fit_geometry('1x1+0+0',area,(900,600)), '900x600+72+35')
+
+    def test_restore_respects_second_monitor_absolute_origin(self):
+        from board_shell.display import fit_geometry
+        area = dict(left=-1600,top=-300,width=1600,height=1000,dpi=96)
+        self.assertEqual(fit_geometry('1360x860+-1500+-245',area,(1120,760)), '1360x860+-1500+-245')
+        self.assertEqual(fit_geometry('1360x860+50+200',area,(1120,760)), '1360x860+-1392+-224')
+
     def test_windows_manifest_declares_system_awareness(self):
         root=ET.parse(ROOT/"assets/BoardShell.manifest").getroot()
         self.assertEqual(root.find('.//{http://schemas.microsoft.com/SMI/2005/WindowsSettings}dpiAware').text,'true')

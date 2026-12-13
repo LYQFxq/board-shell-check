@@ -1,6 +1,8 @@
 """Optional side-by-side window. Reuse the same controls, inputs and selected results."""
 from tkinter import ttk
 
+from .display import calculate_display_layout, fit_geometry, monitor_area
+
 
 def controls(w,header,foot):
     px = w.app._px
@@ -44,10 +46,14 @@ def layout(w):
 def resize(w):
     root = w.top
     px = w.app._px
-    d = w.app.display
+    area = monitor_area(root)
+    d = calculate_display_layout(area["width"],area["height"],area["dpi"],area["left"],area["top"])
     if w.narrow:
-        root.minsize(*w.old_minimum)
-        root.geometry(w.old_size)
+        if root.state()=="zoomed" and not w.was_zoomed:
+            root.state("normal")
+            root.update_idletasks()
+        root.minsize(min(w.old_minimum[0],d["available_width"]),min(w.old_minimum[1],d["available_height"]))
+        root.geometry(fit_geometry(w.old_size,area,w.old_minimum))
         if w.was_zoomed:
             root.state("zoomed")
         w.narrow = w.editing = False
@@ -62,7 +68,7 @@ def resize(w):
         w.editing = not w.result and not w.busy and w.view!="bindings"
         width = min(px(738),d["available_width"])
         height = d["height"]
-        x = d["left"]+round((d["width"]+d["available_width"])/2)-width
+        x = area["left"]+d["available_width"]-width
         root.minsize(min(px(694),width),min(px(760),height))
-        root.geometry(f'{width}x{height}{x:+d}{d["top"]:+d}')
+        root.geometry(f'{width}x{height}+{x}+{d["top"]}')
     layout(w)

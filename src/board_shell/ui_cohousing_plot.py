@@ -200,7 +200,8 @@ def local_plot(w):
         return field_bottom-px(4)-(field_bottom-field_top-px(8))*(p-low)/max(high-low,.001)
     xmid = x+card/2
     if row["xy_overlap"] and m["z_overlap_mm"]>1e-8:
-        c.create_rectangle(x+px(5),z(min(v,b)),x+card-px(5),z(max(u,a)),
+        # Keep both dimensions in clear gutters, outside the shared height band.
+        c.create_rectangle(x+card*.28,z(min(v,b)),x+card*.72,z(max(u,a)),
                            fill=RED_BG,outline=RED,tags="overlap")
     for idx,(lo,hi,fg,bg) in enumerate(((a,b,BLUE,BLUE_BG),(u,v,rib,"#fff1d6"))):
         bar_x = xmid+(-1 if idx==0 else 1)*card*.13
@@ -209,13 +210,13 @@ def local_plot(w):
         side = -1 if idx==0 else 1
         col = bar_x+(half+px(5))*side
         align = "e" if idx==0 else "w"
-        _label(c,col,z(hi),number(hi),fg,align,True)
+        _label(c,col,z(hi),number(hi),fg,align,True,tags="z-label")
         if z(lo)-z(hi)>=px(20):
-            _label(c,col,z(lo),number(lo),fg,align)
+            _label(c,col,z(lo),number(lo),fg,align,tags="z-label")
         _label(c,bar_x,height-px(20),names[idx],fg,strong=True)
     if upper:
         elev = z(upper["required_base_mm"])
-        c.create_line(x+card*.25,elev,x+card*.75,elev,fill=GREEN,dash=(4,3),width=px(2),tags="threshold")
+        c.create_line(x+card*.28,elev,x+card*.72,elev,fill=GREEN,dash=(4,3),width=px(2),tags="threshold")
         _label(c,x+card-px(9),px(21),"虚线为最低底面",GREEN,"e")
     else:
         _label(c,x+card-px(10),px(21),m["message"],color,"e")

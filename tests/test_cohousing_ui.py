@@ -291,6 +291,46 @@ class JointWindowTests(unittest.TestCase):
         self.assertTrue(w.side.winfo_manager() and w.review.winfo_manager())
         self.assertEqual(w.result["selected"]["width_mm"],17.56)
 
+    def test_expand_and_back_restore_onscreen_geometry_via_same_policy(self):
+        from unittest.mock import patch
+        w=self.window
+        small = dict(left=52,top=31,width=1640,height=966,dpi=96)
+        with patch("board_shell.ui_cohousing_split.monitor_area",return_value=small):
+            for action in (w.toggle_size,w.close):
+                w.toggle_size()
+                w.old_size = '1360x860+991+702'
+                with patch.object(self.root,"geometry", wraps=self.root.geometry) as geom:
+                    action()
+                    self.assertIn("1360x860+300+73",[c.args[0] for c in geom.call_args_list if c.args])
+                self.assertFalse(w.narrow)
+                self.assertEqual(self.root.minsize(),w.old_minimum)
+
+    def test_narrow_shortage_retains_both_alternatives_without_midword_ellipsis(self):
+        w=self.window
+        w.toggle_size()
+        w.accept_pair(bind_pair(w.study,self.a,self.b))
+        w.switch_panel()
+        w.lock.set("center")
+        w.cap.set("17.55")
+        self.wait()
+        self.assertIn("两边可调、左边固定",w.small_detail.cget("text"))
+        self.assertIn("17.56",w.small_detail.cget("text"))
+        self.assertNotIn("…",w.small_detail.cget("text"))
+
+    def test_height_bands_stay_out_of_numeric_label_columns(self):
+        w=self.window
+        w.variant.set("rib")
+        w.accept_pair(bind_pair(w.study,self.a,self.b))
+        w.next_problem()
+        c=w.plot
+        marks=c.find_withtag("z-label")
+        self.assertGreaterEqual(len(marks),2)
+        for tag in ("overlap","threshold"):
+            left,_,right,_=c.coords(c.find_withtag(tag)[0])
+            for mark in marks:
+                x1,y1,x2,y2=c.bbox(mark)
+                self.assertTrue(x2<left or x1>right,(tag,x1,x2,left,right))
+
     def test_bindings_return_to_previous_projection_and_problem_context(self):
         w=self.window
         w.accept_pair(bind_pair(w.study,self.a,self.b))

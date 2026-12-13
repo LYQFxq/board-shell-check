@@ -531,10 +531,9 @@ class JointWindow:
             extra = self.shortage(selected)
             if extra:
                 possible = [p["name"] for p in result["limits"]["solutions"].values() if p["feasible"]]
-                reason += " 超上限 "+number(extra,6)+" mm。"
+                reason += " 超 "+number(extra,6)+" mm。"
                 if possible:
-                    reason += " 开口可选 "+"、".join(possible)+"，切换后复核装配。"
-            if extra:
+                    reason += " 可试"+"、".join(possible)+"，再复核装配。"
                 self.summary.set(selected["name"]+"　·　超上限 "+number(extra,6)+" mm")
             elif result["local_basis"] in ("missing","conflict"):
                 self.summary.set("已拦截　·　局部障碍资料待核")
