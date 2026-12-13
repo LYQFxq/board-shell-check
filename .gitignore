@@ -43,3 +43,8 @@ evidence/*-video/**/*.wav
 evidence/*-video/**/qc/
 evidence/*-video/**/temp/
 
+
+# Two-revision native builds and per-run exports
+build-v050*/
+dist-v050*/
+共壳导出/

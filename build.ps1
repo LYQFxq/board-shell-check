@@ -37,6 +37,15 @@ New-Item -ItemType Directory -Force -Path (Join-Path $runtimeTarget 'assets') | 
 Copy-Item -LiteralPath 'assets\workbench.ico' -Destination (Join-Path $runtimeTarget 'assets\workbench.ico') -Force
 Copy-Item -LiteralPath 'README.md' -Destination (Join-Path $runtimeTarget 'README.md') -Force
 Copy-Item -LiteralPath 'licenses' -Destination (Join-Path $runtimeTarget 'licenses') -Recurse -Force
+$runtimeDocs = Join-Path $runtimeTarget 'docs'
+New-Item -ItemType Directory -Path $runtimeDocs -Force | Out-Null
+Copy-Item -LiteralPath 'docs/共壳联调-v050.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.5.0-两版共壳操作.md' -Destination $runtimeDocs -Force
+Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
+}
+$start = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --cohousing-ui')
+[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动共壳设计.cmd'),$start,[Text.UTF8Encoding]::new($false))
 Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"
 } finally {
     foreach ($buildVariable in $savedBuildEnvironment.Keys) {

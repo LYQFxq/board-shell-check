@@ -1,6 +1,19 @@
 # 钣金协同工作台 · 板壳校核
 
-**0.4.0 · 2026-12-13 · Windows 本地测试版，待可见界面验收**
+**0.5.0 · 2026-12-13 · Windows 本地联调版**
+
+## 两版板共用一个外壳
+
+解压后双击 `启动共壳设计.cmd`。也可打开 `板壳校核.exe`，点顶栏的“共壳设计”。从嘉立创 EDA 专业版原生 .eprj3 分别读取 A、B 板，用真实壳体 STL 与前壁 DXF 固定装配基准。切换锁定方式或调整余量，比较共用前窗，查看原窗允许的端子位置，再生成前排双孔试件与离线评审。
+
+先选 `offset`，保留“每侧附加预留”0.20 mm，窗宽上限留空，使用“两边可调”。选择“读取两版并求解”，复核后点“导出方案与试件”，再点“查看评审”。程序自带样件，嘉立创 EDA 专业版需本机另装。此目录不包含实物验证或可见窗口验收结果。
+
+- [案例、复算与试打方法](docs/v0.5.0-两版共壳操作.md)
+- [本地验收约定](docs/共壳联调-v050.md)
+
+源码版从本目录运行 `python -B -X utf8 run.py --cohousing-ui`。程序包目录可直接用 `BoardShellCLI.exe`。源码、运行版、实测记录分别保存。两版的装配条件相同，本工具不写回 PCB。
+
+## 原单板功能及 0.4.0 参考资料
 
 同一张 PCB 上的四个孔都对齐了，加强筋还有可能压住元件。本工具从嘉立创 EDA 专业版读取原生 PCB，按明确的装配坐标核对 DXF 或 STL 截面。再给出局部障碍与元件尺寸时，可以检查板厚层、器件高度、侧板开口与柱筋净距。
 
@@ -8,7 +21,7 @@
 - [界面与联动验收表](docs/v0.4.0-界面与联动验收表.md) 逐项说明界面操作、预期变化、可见窗口与隐藏控件的验证范围。
 - [问题与修复记录](docs/v0.4.0-问题与修复记录.md) 区分工程证据、自动化测试和待验收项目。
 - [项目目标简述](docs/v0.4.0-项目目标简述_草稿.md) 供后续人工确认，未提交。
-- [本轮证据](evidence/v0.4.0-验收摘要.json) 按源码、程序包和可见界面分层记录。本地包解压后的独立复验另见压缩包旁的记录。
+- 上一版的验收材料留在原工程。新版复验记录单独存放在联调交付目录。
 
 ## 先看加强筋案例
 
@@ -31,7 +44,7 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
     python -B -X utf8 run.py
     python -B -X utf8 -m unittest discover -s tests -v
     node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs
-    ./build.ps1 -Python python -DistPath dist-v040 -WorkPath build-v040
+    ./build.ps1 -Python python -DistPath dist-v050 -WorkPath build-v050
 
 ## 复核程序联动
 
