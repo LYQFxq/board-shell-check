@@ -1,0 +1,35 @@
+{
+  "schema": "board-shell-cohousing/1",
+  "units": "mm",
+  "reference": {
+    "project": "../control-board-family/normal/ControlInterface5V.eprj3",
+    "pcb": "8e37378d72ac93fc"
+  },
+  "variants": {
+    "offset": {
+      "project": "../control-board-family/j1-x-plus3/ControlInterface5V.eprj3",
+      "pcb": "8e37378d72ac93fc"
+    },
+    "rotate": {
+      "project": "../control-board-family/j1-rot90/ControlInterface5V.eprj3",
+      "pcb": "8e37378d72ac93fc"
+    }
+  },
+  "tray": "front-tray.stl",
+  "assembly": "../control-enclosure/assembly-rib-clear.json",
+  "registration": {
+    "origin_x": 20,
+    "origin_y": 20,
+    "rotation_deg": 0,
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01
+  },
+  "mounts": {
+    "front_left": "c5d77f9e35d4fc6e",
+    "front_right": "f55ad097255e340f",
+    "rear_left": "f04a0afc3bb07a68",
+    "rear_right": "f4cd5cd55f50ca01"
+  },
+  "reserve_mm": 0.2,
+  "edge_min_mm": 1
+}
