@@ -1,0 +1,161 @@
+"""Author a trial through explicit fields and a separate local destination."""
+from copy import deepcopy
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+from .core import ValidationError, _number
+from .display import scale_widget_spacing
+from .obstacles import normalize_obstacle
+from .review_variant import STACK_FIELDS, save_variant
+
+
+def edit_variant(app):
+    if app.busy:
+        return
+    if not app.assembly_path or not app.assembly_data:
+        app.status_var.set("先载入装配 JSON 或带装配的预设，再调整局部尺寸。")
+        app.choose_assembly()
+        if not app.assembly_path or not app.assembly_data:
+            return
+    win = tk.Toplevel(app.root)
+    win.withdraw()
+    win.title("尺寸试算 · 另存副本")
+    win.transient(app.root)
+    frame = ttk.Frame(win, padding=16)
+    frame.pack(fill="both", expand=True)
+    try:
+        form = VariantForm(app, frame, win.destroy)
+    except (ValidationError, TypeError, KeyError, AttributeError, IndexError) as exc:
+        win.destroy()
+        app.status_var.set(f"装配参数不适合试算，请核对原文件。{exc}")
+        return
+    scale_widget_spacing(win, app.display["scale"])
+    win.update_idletasks()
+    win.minsize(win.winfo_reqwidth(), win.winfo_reqheight())
+    win.bind("<Escape>", lambda _event:win.destroy())
+    win.deiconify()
+    win.grab_set()
+    form.selector.focus_set()
+
+
+class VariantForm:
+    def __init__(self, app, parent, close):
+        self.app, self.parent, self.close = app, parent, close
+        self.snapshot = deepcopy(app.assembly_data)
+        self.source = app.assembly_path
+        self.obstacles = self.snapshot.get("obstacles", [])
+        if not isinstance(self.obstacles, list):
+            raise ValidationError("障碍须为列表。")
+        for item in self.obstacles:
+            normalize_obstacle(item)
+        self.values, self.controls, self.captions = {}, {}, {}
+        parent.columnconfigure(0, weight=1)
+        ttk.Label(parent, text="调整堆叠与局部占位  /  mm", style="Section.TLabel").grid(
+            row=0, column=0, sticky="w")
+        ttk.Label(parent, text="尺寸沿装配坐标轴。保存时新建目录，保留原始装配文件与侧板。",
+                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(4, 10))
+        stack = ttk.Frame(parent)
+        stack.grid(row=2, column=0, sticky="ew")
+        for i, (key, name) in enumerate(STACK_FIELDS.items()):
+            self.field(stack, key, name, i)
+            self.values[key].set(str(self.snapshot.get("stack",{}).get(key,"")))
+        ttk.Separator(parent).grid(row=3, column=0, sticky="ew", pady=10)
+        choices = ["仅调整堆叠", "新增障碍"] + ["调整   " + ob["id"] for ob in self.obstacles]
+        self.selector = ttk.Combobox(parent, values=choices, state="readonly")
+        self.selector.grid(row=4, column=0, sticky="ew", pady=(0,8))
+        self.selector.bind("<<ComboboxSelected>>", lambda _event:self.select_object(self.selector.current()))
+        local = ttk.Frame(parent)
+        local.grid(row=5, column=0, sticky="ew")
+        for i,(key,label) in enumerate((("id","障碍编号"),("kind","类型"),("shape","平面形状"),
+                                        ("x","中心 X"),("y","中心 Y"),("clearance","要求净距"),
+                                        ("z0","下端 Z"),("z1","上端 Z"),("radius","半径"),
+                                        ("width","X 方向尺寸"),("depth","Y 方向尺寸"),("basis","尺寸依据"))):
+            self.field(local, key, label, i, {"kind":["实体","禁区"],"shape":["圆柱","矩形柱"]}.get(key))
+        self.values["shape"].trace_add("write", self._switch_shape)
+        self.note = tk.StringVar()
+        self.feedback = ttk.Label(parent, textvariable=self.note, style="Muted.TLabel", wraplength=app._px(505))
+        self.feedback.grid(row=6, column=0, sticky="ew", pady=(5,10))
+        footer = ttk.Frame(parent)
+        footer.grid(row=7, column=0, sticky="ew")
+        ttk.Button(footer, text="另存并载入", command=self.save, style="Primary.TButton").pack(side="right")
+        ttk.Button(footer, text="取消", command=close).pack(side="right", padx=(0, 8))
+        self.select_object(2 if self.obstacles else 0)
+
+    def field(self, frame, key, caption, index, options=None):
+        row, col = 2*(index//3), index%3
+        frame.columnconfigure(col, weight=1, uniform="column")
+        gap = (0, 8 if col != 2 else 0)
+        self.captions[key] = ttk.Label(frame, text=caption, style="Muted.TLabel")
+        self.captions[key].grid(row=row, column=col, sticky="w", padx=gap)
+        var = self.values[key] = tk.StringVar()
+        widget = (ttk.Combobox(frame, textvariable=var, state="readonly", width=14, values=options)
+                  if options else ttk.Entry(frame, width=16, textvariable=var))
+        self.controls[key] = widget
+        widget.grid(row=row+1, column=col, sticky="ew", padx=gap, pady=(2,6))
+
+    def select_object(self, index):
+        self.selector.current(index)
+        item = self.obstacles[index-2] if index>=2 else {}
+        x,y = item.get("center_xy_mm", ("",""))
+        z0,z1 = item.get("z_range_mm", ("",""))
+        size = item.get("size_xy_mm", ("",""))
+        for key, value in dict(id=item.get("id",""), x=x, y=y, z0=z0, z1=z1,
+                shape="矩形柱" if item.get("shape")=="rect" else "圆柱",
+                kind="禁区" if item.get("kind")=="keepout" else "实体",
+                clearance=item.get("required_clearance_mm",""), radius=item.get("radius_mm",""),
+                width=size[0], depth=size[1], basis="本地设计试算").items():
+            self.values[key].set(str(value))
+        self._switch_shape()
+        self.feedback.configure(foreground="#59636c")
+        self.note.set("试算值仅作设计输入。缺少元件 XY 包络时保留资料不足，不能据此认定无干涉。")
+
+    def _switch_shape(self, *_):
+        circle = self.values["shape"].get()=="圆柱"
+        for key, widget in self.controls.items():
+            if key in STACK_FIELDS:
+                continue
+            enabled = self.selector.current()>0 and not (key in ("width","depth") and circle
+                                                         or key=="radius" and not circle)
+            widget.state(["!disabled" if enabled else "disabled"])
+
+    def _spec(self):
+        index = self.selector.current()
+        if index <= 0:
+            return None, None
+        def numeric(k):
+            return _number(self.values[k].get(), self.captions[k].cget("text"))
+        basis = self.values["basis"].get().strip()
+        if not basis:
+            raise ValidationError("请标明尺寸依据，可填写本地试算。")
+        item = {"id": self.values["id"].get().strip(),
+                "kind": "solid" if self.values["kind"].get()=="实体" else "keepout",
+                "center_xy_mm": [numeric("x"), numeric("y")],
+                "z_range_mm": [numeric("z0"), numeric("z1")],
+                "required_clearance_mm": numeric("clearance"),
+                "source": {"kind":"assembly_spec","title":basis,"notes":"本次另存的试算参数，未作实体测量。"}}
+        if self.values["shape"].get()=="圆柱":
+            item.update(shape="circle", radius_mm=numeric("radius"))
+        else:
+            item.update(shape="rect", size_xy_mm=[numeric("width"),numeric("depth")])
+        normalize_obstacle(item)
+        return item, index-2 if index>=2 else None
+
+    def save(self):
+        try:
+            stack = {k:_number(self.values[k].get(), label) for k,label in STACK_FIELDS.items()}
+            item, index = self._spec()
+            parent = filedialog.askdirectory(parent=self.parent.winfo_toplevel(),
+                        title="选择试算副本保存位置（自动新建子目录）")
+            if not parent:
+                return
+            if self.app.busy or self.app.assembly_path != self.source or self.app.assembly_data != self.snapshot:
+                raise ValidationError("装配输入已改变，请关闭窗口并重新选择。")
+            new_file = save_variant(parent, self.source, self.snapshot, stack, item, index,
+                                    project=self.app.project_path)
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            self.note.set(f"无法另存。{exc}")
+            self.feedback.configure(foreground="#b5232e")
+            return
+        self.close()
+        if self.app._set_assembly(new_file):
+            self.app.status_var.set(f"已载入试算副本 {new_file.parent.name}。请点击检查，重新读取原生工程。")
