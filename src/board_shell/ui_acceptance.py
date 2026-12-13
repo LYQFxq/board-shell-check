@@ -60,8 +60,9 @@ def verify_scope_text(text, result):
             return "通过"
         height = "不通过" if assembly.get("stack_passed") is False else verdict(assembly["height_rows"])
         local = assembly.get("obstacle_check")
+        declared = bool(((result.get("config") or {}).get("assembly") or {}).get("obstacles"))
         expected.extend(["高度 " + height, "接口 " + verdict(assembly["port_rows"]),
-                         "局部 " + (verdict(local["rows"]) if local else "未判断")])
+                         "局部 " + (verdict(local["rows"]) if local else "资料不足" if declared else "未判断")])
     else:
         expected.append("装配净空 未配置 / 未判断")
     require([s.strip() for s in text.split("·")] == expected, "检查范围摘要与实际结果不一致。")

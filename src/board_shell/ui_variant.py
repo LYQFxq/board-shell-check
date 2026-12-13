@@ -3,11 +3,13 @@ from copy import deepcopy
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from .core import ValidationError, _number
+from .core import ValidationError, _number, check_geometry
 from .assembly import assembly_matches_snapshot
 from .display import scale_widget_spacing
 from .obstacles import normalize_obstacle
-from .review_variant import STACK_FIELDS, save_variant
+from .review_variant import STACK_FIELDS, save_variant, apply_dimensions
+from .review import issues
+from .ui_theme import WHITE, GREEN, AMBER, RED, MUTED
 
 
 def edit_variant(app, obstacle_id=None):
@@ -22,7 +24,7 @@ def edit_variant(app, obstacle_id=None):
     win.withdraw()
     win.title("尺寸试算 · 另存副本")
     win.transient(app.root)
-    viewport = tk.Canvas(win, borderwidth=0, highlightthickness=0)
+    viewport = tk.Canvas(win, borderwidth=0, highlightthickness=0, bg=WHITE)
     scroll = ttk.Scrollbar(win, orient="vertical", command=viewport.yview)
     viewport.configure(yscrollcommand=scroll.set)
     viewport.pack(side="left", fill="both", expand=True)
@@ -36,7 +38,8 @@ def edit_variant(app, obstacle_id=None):
         return
     scale_widget_spacing(win, app.display["scale"])
     win.update_idletasks()
-    limit = max(app._px(240), win.winfo_screenheight() - app._px(120))
+    limit = max(app._px(240), min(win.winfo_screenheight() - app._px(120),
+                app.display["available_height"]-app._px(32)))
     viewport.configure(width=frame.winfo_reqwidth(), height=min(limit, frame.winfo_reqheight()))
     def sync(_event=None):
         viewport.configure(scrollregion=viewport.bbox("all"))
@@ -79,16 +82,16 @@ class VariantForm:
             normalize_obstacle(item)
         self.values, self.controls, self.captions = {}, {}, {}
         parent.columnconfigure(0, weight=1)
-        ttk.Label(parent, text="调整堆叠与局部占位  /  mm", style="Section.TLabel").grid(
+        ttk.Label(parent, text="尺寸试算    /    mm", style="Subhead.TLabel").grid(
             row=0, column=0, sticky="w")
-        ttk.Label(parent, text="尺寸沿装配坐标轴。保存时新建目录，保留原始装配文件与侧板。",
-                  style="Muted.TLabel").grid(row=1, column=0, sticky="w", pady=(4, 10))
+        ttk.Label(parent, text="01   装配堆叠",style="Blue.TLabel").grid(
+            row=1,column=0,sticky="w",pady=(14,6))
         stack = ttk.Frame(parent)
         stack.grid(row=2, column=0, sticky="ew")
         for i, (key, name) in enumerate(STACK_FIELDS.items()):
             self.field(stack, key, name, i)
             self.values[key].set(str(self.snapshot.get("stack",{}).get(key,"")))
-        ttk.Separator(parent).grid(row=3, column=0, sticky="ew", pady=10)
+        ttk.Label(parent,text="02   局部障碍",style="Blue.TLabel").grid(row=3,column=0,sticky="w",pady=(10,6))
         choices = ["仅调整堆叠", "新增障碍"] + ["调整   " + ob["id"] for ob in self.obstacles]
         self.selector = ttk.Combobox(parent, values=choices, state="readonly")
         self.selector.grid(row=4, column=0, sticky="ew", pady=(0,8))
@@ -104,12 +107,22 @@ class VariantForm:
         self.note = tk.StringVar()
         self.feedback = ttk.Label(parent, textvariable=self.note, style="Muted.TLabel", wraplength=app._px(505))
         self.feedback.grid(row=6, column=0, sticky="ew", pady=(5,10))
+        self.trial=None
+        self.preview_text=tk.StringVar()
+        self.preview_panel=ttk.Label(parent,textvariable=self.preview_text,style="Hint.TLabel",
+                            justify="left",anchor="w",wraplength=app._px(485),padding=app._px(10))
+        self.preview_panel.grid(row=7,column=0,sticky="ew",pady=(0,12))
         footer = ttk.Frame(parent)
-        footer.grid(row=7, column=0, sticky="ew")
-        self.reset = ttk.Button(footer, text="撤销本项修改", command=self.reset_object)
+        footer.grid(row=8, column=0, sticky="ew")
+        self.reset = ttk.Button(footer, text="撤销本项修改", command=self.reset_object,style="Ghost.TButton")
         self.reset.pack(side="left")
-        ttk.Button(footer, text="另存并载入", command=self.save, style="Primary.TButton").pack(side="right")
+        ttk.Button(footer, text="另存并载入", command=self.save, style="Action.TButton").pack(side="right")
+        self.preview_button=ttk.Button(footer,text="只试算",command=self.preview,style="Tint.TButton")
+        self.preview_button.pack(side="right",padx=(0,8))
         ttk.Button(footer, text="取消", command=close).pack(side="right", padx=(0, 8))
+        for variable in self.values.values():
+            variable.trace_add("write",self.clear_preview)
+        self.clear_preview()
         self.editing = None
         index = next((n+2 for n,o in enumerate(self.obstacles) if o["id"].strip()==obstacle_id),0)
         self.select_object(index)
@@ -169,6 +182,60 @@ class VariantForm:
             enabled = self.selector.current()>0 and not (key in ("width","depth") and circle
                                                          or key=="radius" and not circle)
             widget.state(["!disabled" if enabled else "disabled"])
+            self.captions[key].configure(foreground=MUTED if enabled else "#8296a8")
+
+    def clear_preview(self,*_):
+        self.trial=None
+        self.preview_panel.configure(foreground=MUTED)
+        self.preview_text.set("用上次检查的 PCB 试算新尺寸，不写文件。\n另存会生成独立副本，载入后仍需重新检查。")
+
+    def preview(self):
+        """Calculate in memory. Never replace the exportable, original check."""
+        self.clear_preview()
+        app=self.app
+        try:
+            if (app.busy or app.dirty or not app.result or not app.config or not app.pcb or not app.panel
+                    or app.assembly_path!=self.source or app.assembly_data!=self.snapshot
+                    or app.config.get("assembly")!=self.snapshot):
+                raise ValidationError("请先完成一次当前装配检查，再打开试算窗口。")
+            stack={k:_number(self.values[k].get(),label) for k,label in STACK_FIELDS.items()}
+            item,index=self._spec()
+            config=deepcopy(app.config)
+            config["assembly"]=apply_dimensions(self.snapshot,stack,item,index)
+            if not app._sources_current(app.pcb,app.config):
+                raise ValidationError("输入已改变，请关闭试算窗口并重新检查。")
+            trial=check_geometry(app.pcb,app.panel,config)
+            if not app._sources_current(app.pcb,app.config):
+                raise ValidationError("输入已改变，请关闭试算窗口并重新检查。")
+            before,after=issues(app.result),issues(trial)
+            status=trial["status"]
+            state={"pass":"当前范围通过","fail":"不通过","incomplete":"资料不足"}[status]
+            failures=sum(x["status"]=="fail" for x in after)
+            headline=f"仅试算   ·   {state}     问题 {len(before)} → {len(after)} 项"
+            if failures and status=="incomplete":
+                headline+=f"    含 {failures} 项不通过"
+            focus=(item or (self.obstacles[self.editing-2] if self.editing>=2 else {})).get("id")
+            rows=trial.get("assembly",{}).get("obstacle_check",{}).get("rows",[])
+            picked=[row for row in rows if row["obstacle_id"]==focus]
+            detail=""
+            focused_row=None
+            if picked:
+                r=min(picked,key=lambda row:({"fail":0,"incomplete":1,"pass":2}[row["status"]],
+                                            row.get("clearance_mm",float("inf"))-row.get("required_clearance_mm",0)))
+                focused_row=r
+                detail=f'{r["obstacle_id"]} × {r["ref"]}    {r["message"]}'
+                if r["kind"] in ("interference","keepout"):
+                    detail+=f'    Z 重叠 {r["z_overlap_mm"]:.3f} mm'
+                elif "clearance_mm" in r:
+                    detail+=f'    净距 {r["clearance_mm"]:.3f} / 要求 {r["required_clearance_mm"]:.3f} mm'
+            if after and (after[0]["locate"][0]!="obstacle" or rows[after[0]["locate"][1]] is not focused_row):
+                detail+=("\n" if detail else "")+"优先查看   "+after[0]["label"]+"    "+after[0]["note"]
+            self.preview_text.set(headline+"\n"+(detail or "保持当前配对，未检出失败或缺失项。")+"   ·   未保存")
+            self.preview_panel.configure(foreground={"pass":GREEN,"fail":RED,"incomplete":AMBER}[status])
+            self.trial=trial
+        except (OSError,ValueError,KeyError,TypeError,IndexError,ArithmeticError) as exc:
+            self.preview_text.set(f"未完成试算    {exc}")
+            self.preview_panel.configure(foreground=RED)
 
     def _spec(self):
         index = self.selector.current()
@@ -198,6 +265,9 @@ class VariantForm:
             item, index = self._spec()
             parent = filedialog.askdirectory(parent=self.parent.winfo_toplevel(),
                         title="选择试算副本保存位置（自动新建子目录）")
+            if (self.app.result and not self.app.dirty and self.app.project_path
+                    and not self.app._sources_current(self.app.pcb,self.app.config)):
+                raise ValidationError("工程或机械输入已变化，请关闭试算窗口并重新检查。")
             if not parent:
                 return
             if self.app.busy or self.app.assembly_path != self.source or self.app.assembly_data != self.snapshot:
@@ -205,6 +275,9 @@ class VariantForm:
             new_file = save_variant(parent, self.source, self.snapshot, stack, item, index,
                                     project=self.app.project_path)
         except (ValueError, OSError, KeyError, TypeError) as exc:
+            self.clear_preview()
+            self.preview_text.set("本次未保存，试算结论已撤回。请核对输入后再试。")
+            self.preview_panel.configure(foreground=AMBER)
             if (self.app.assembly_path == self.source and self.app.assembly_data == self.snapshot
                     and not assembly_matches_snapshot(self.source, self.snapshot)):
                 self.app._mark_custom_input()

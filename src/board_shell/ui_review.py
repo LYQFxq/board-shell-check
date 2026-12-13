@@ -2,6 +2,7 @@
 from tkinter import filedialog, ttk
 import tkinter as tk
 
+from .ui_theme import auto_scrollbar, color_rows, WASH, BLUE, GREEN, AMBER, RED
 from .core import ValidationError
 from .review import DISPLAY_STATUS, compare_results, load_reference, registration
 
@@ -16,13 +17,9 @@ def measured_table(app, parent, columns, height=5):
         table.heading(key, text=label, anchor=anchor)
         table.column(key, anchor=anchor, width=app._px(width), minwidth=app._px(width*.85))
     table.grid(row=0, column=0, sticky="nsew")
-    v = ttk.Scrollbar(box, orient="vertical", command=table.yview)
-    v.grid(row=0, column=1, sticky="ns")
-    h = ttk.Scrollbar(box, orient="horizontal", command=table.xview)
-    h.grid(row=1, column=0, sticky="ew")
-    table.configure(yscrollcommand=v.set, xscrollcommand=h.set)
-    for key, color in (("fail", "#b5232e"), ("incomplete", "#875617"), ("resolved", "#216d4a")):
-        table.tag_configure(key, foreground=color)
+    auto_scrollbar(box,table)
+    auto_scrollbar(box,table,"horizontal",row=1,column=0)
+    color_rows(table)
     return box, table
 
 
@@ -47,8 +44,8 @@ class ReviewTab:
         tab.rowconfigure(3, weight=1)
         bar = ttk.Frame(tab, style="Sheet.TFrame")
         bar.grid(row=0, column=0, sticky="ew")
-        app._button(bar, "选择基准报告", self.choose).pack(side="left")
-        self.restore_button = ttk.Button(bar, text="套用基准与配对", command=self.restore)
+        app._button(bar, "选择基准报告", self.choose,style="Action.TButton").pack(side="left")
+        self.restore_button = ttk.Button(bar, text="套用基准与配对", command=self.restore,style="Tint.TButton")
         self.restore_button.pack(side="left", padx=(8, 0))
         self.remove_button = ttk.Button(bar, text="移除基准", command=self.remove)
         self.remove_button.pack(side="left", padx=(8, 0))
@@ -56,18 +53,38 @@ class ReviewTab:
                         command=self.refresh).pack(side="right")
         origin = ttk.Label(tab, textvariable=self.origin, style="Caption.TLabel", wraplength=app._px(650))
         origin.grid(row=1, column=0, sticky="ew", pady=(10, 5))
-        summary = ttk.Label(tab, textvariable=self.summary, style="Sheet.TLabel", wraplength=app._px(650))
+        summary = ttk.Label(tab, textvariable=self.summary, style="Strong.TLabel", wraplength=app._px(650))
         summary.grid(row=2, column=0, sticky="ew", pady=(0, 10))
         box, self.table = measured_table(app, tab, [
             ("part","对象 / 指标",190,"w"), ("old","基准 / mm",135,"e"), ("new","本次 / mm",135,"e"),
             ("diff","本次 − 基准",105,"e"), ("state","变化",100,"center")])
         box.grid(row=3, column=0, sticky="nsew")
+        self.empty=ttk.Frame(tab,style="Wash.TFrame",padding=14)
+        self.empty.grid(row=3,column=0,sticky="nsew")
+        self.empty.columnconfigure(0,weight=1)
+        self.empty.rowconfigure(0,weight=1)
+        self.empty_title=ttk.Label(self.empty,text="从上次检查继续",style="Subhead.TLabel",background=WASH)
+        self.empty_title.grid(row=0,column=0,sticky="s")
+        self.empty_tip=ttk.Label(self.empty,style="Hint.TLabel",justify="center",wraplength=app._px(550))
+        self.empty_tip.grid(row=1,column=0,pady=12)
+        self.empty.rowconfigure(2,weight=1)
+        self.delta=ttk.Frame(tab,style="Wash.TFrame",padding=(14,8))
+        self.delta.grid(row=4,column=0,sticky="ew",pady=(8,0))
+        self.delta.columnconfigure(0,weight=1)
+        self.delta_title=ttk.Label(self.delta,style="Strong.TLabel",background=WASH)
+        self.delta_title.grid(row=0,column=0,sticky="w")
+        self.delta_values=[]
+        for i in range(1,4):
+            value=ttk.Label(self.delta,style="Hint.TLabel")
+            value.grid(row=0,column=i,padx=(12,0))
+            self.delta_values.append(value)
+        self.delta.grid_remove()
         self.table.bind("<<TreeviewSelect>>", self._select)
         self.table.bind("<Double-1>", self._double)
         self.table.bind("<Return>", self.locate)
         footer = ttk.Frame(tab, style="Sheet.TFrame", padding=(0, 10, 0, 0))
-        footer.grid(row=4, column=0, sticky="ew")
-        self.locate_button = ttk.Button(footer, text="定位本次对象", command=self.locate)
+        footer.grid(row=5, column=0, sticky="ew")
+        self.locate_button = ttk.Button(footer, text="定位本次对象", command=self.locate,style="Tint.TButton")
         self.locate_button.pack(side="right")
         label = ttk.Label(footer, textvariable=self.note, style="Caption.TLabel", justify="left",
                           wraplength=app._px(480))
@@ -109,12 +126,18 @@ class ReviewTab:
     def refresh(self):
         app = self.app
         self.table.delete(*self.table.get_children())
+        self.delta.grid_remove()
+        self.empty.grid()
+        self.empty_title.configure(text="核对两次检查的条件")
+        self.empty_tip.configure(text="请先确认输入与配对，完成本次检查。基准条件一致时才比较数值。")
         self.items.clear()
         self.locate_button.state(["disabled"])
         self.restore_button.state(["disabled"])
         self.remove_button.state(["!disabled" if self.reference and not app.busy else "disabled"])
         self.note.set("套用只带入原点、旋转、容差、范围与选孔配对。保留本次装配尺寸，重读原生工程后才有新结论。")
         if not self.reference:
+            self.empty_title.configure(text="从上次检查继续")
+            self.empty_tip.configure(text="先导出一次检查报告，再调整设计并重新检查。\n选取上次报告里的 JSON，就能查看哪些问题仍在、哪些已经消除。")
             self.summary.set("选择上次导出的“检查结果.json”。对比前会复算基准并核对板号、底板、截面与孔身份。")
             return
         if app.busy or not app.pcb or not app.panel:
@@ -139,9 +162,16 @@ class ReviewTab:
             self.items[str(i)] = row
             delta = row["delta_mm"]
             tag = "resolved" if row["change"]=="已消除" else (row["after"] or {}).get("status","")
+            if tag=="pass" and len(self.items)%2==0:
+                tag="alternate"
             self.table.insert("", "end", iid=str(i), values=(
                 row["label"], _entry(row["before"]), _entry(row["after"]),
                 "—" if delta is None else f"{delta:+.4f}", row["change"]), tags=(tag,))
+        if self.items:
+            self.empty.grid_remove()
+        else:
+            self.empty_title.configure(text="可比指标没有变化")
+            self.empty_tip.configure(text="取消右上方的“只看变化”，逐项核对本次与基准的实测值。")
         self.note.set("选择行查看两次测量。双击或按回车可定位本次对象。差值为本次减去基准，单位 mm。"
                       if self.items else "可比指标没有变化。取消“只看变化”可核对每一项。")
 
@@ -150,9 +180,18 @@ class ReviewTab:
         row = self.items.get(picked[0]) if picked else None
         self.locate_button.state(["!disabled" if row and row["locate"] else "disabled"])
         if row:
+            self.delta.grid()
+            title=row["label"]
+            self.delta_title.configure(text=title if len(title)<=22 else title[:20]+"…")
+            for widget,text in zip(self.delta_values[:2],("基准  "+_entry(row["before"]),"本次  "+_entry(row["after"]))):
+                widget.configure(text=text)
+            ink=GREEN if row["change"]=="已消除" else {"fail":RED,"incomplete":AMBER}.get((row["after"] or {}).get("status"),BLUE)
+            self.delta_values[-1].configure(text=row["change"],foreground=ink)
             prefix = "对象或开口身份改变，不据此认定已修复。\n" if row["change"] == "对象变化" else ""
             self.note.set(prefix + "基准  " + (row["before"] or {}).get("note","未检查") +
                           "\n本次  " + (row["after"] or {}).get("note","未检查"))
+        else:
+            self.delta.grid_remove()
 
     def _double(self, event):
         key = self.table.identify_row(event.y)

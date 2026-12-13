@@ -1,4 +1,5 @@
 """Write a new local design variant with only its declared dependent DXFs."""
+from copy import deepcopy
 from datetime import datetime
 import hashlib
 import json
@@ -23,15 +24,13 @@ def _verified_bytes(path, expected):
     return data
 
 
-def save_variant(parent, source, snapshot, updates, obstacle=None, index=None, *, project=None):
-    """Author a trial. Never edit in place or trust a path in the caller's snapshot."""
-    check_destination(parent, [project, source])
-    source, parent = Path(source).resolve(), Path(parent).resolve()
-    fresh = load_assembly_file(source)
-    if fresh != snapshot:
-        raise ValidationError("装配参数或侧板已改变。请重新载入后编辑。")
-    hashes = fresh["source_files"]
-    data = read_object(_verified_bytes(source, hashes[source.name]), "装配尺寸")
+def apply_dimensions(snapshot, updates, obstacle=None, index=None):
+    """Independent draft with exactly the same dimensional checks before preview or save."""
+    data = deepcopy(snapshot)
+    # A draft must never inherit a loadable source-file identity.
+    data.pop("source_files",None)
+    data.pop("source_name",None)
+    obstacle = deepcopy(obstacle)
     stack = data.get("stack")
     if not isinstance(stack, dict) or any(key not in STACK_FIELDS for key in updates):
         raise ValidationError("请检查装配堆叠参数。")
@@ -58,6 +57,20 @@ def save_variant(parent, source, snapshot, updates, obstacle=None, index=None, *
         ids = [normalize_obstacle(s)["id"].casefold() for s in items]
         if len(set(ids)) != len(ids):
             raise ValidationError("障碍编号已存在。请选择修改已有对象，或改用唯一编号。")
+    return data
+
+
+def save_variant(parent, source, snapshot, updates, obstacle=None, index=None, *, project=None):
+    """Author a trial. Never edit in place or trust a path in the caller's snapshot."""
+    check_destination(parent, [project, source])
+    source, parent = Path(source).resolve(), Path(parent).resolve()
+    fresh = load_assembly_file(source)
+    if fresh != snapshot:
+        raise ValidationError("装配参数或侧板已改变。请重新载入后编辑。")
+    hashes = fresh["source_files"]
+    data = read_object(_verified_bytes(source, hashes[source.name]), "装配尺寸")
+    data = apply_dimensions(data, updates, obstacle, index)
+    stack = data["stack"]
     data["variant_basis"] = {"input_json_sha256":hashes[source.name], "kind":"assembly_spec",
                              "title":"本地试算输入，未作实物测量", "stack_changes_mm":{
                                  key: stack[key] for key in STACK_FIELDS if stack[key] != fresh["stack"].get(key)}}
