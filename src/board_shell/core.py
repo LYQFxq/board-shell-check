@@ -5,6 +5,7 @@ hole correspondence explicitly.  Unsupported geometry raises ValidationError.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 import hashlib
 import math
 from pathlib import Path
@@ -17,17 +18,25 @@ class ValidationError(ValueError):
 def _number(value, label):
     try:
         result = float(value)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         raise ValidationError(f"{label}必须是有限数字。") from None
     if isinstance(value, bool) or not math.isfinite(result):
         raise ValidationError(f"{label}必须是有限数字。")
     return result
 
 
+def _coordinate(value, label):
+    number = _number(value, label)
+    # Above this ulp the polygon's 1e-7 mm vertex resolution is lost.
+    if math.ulp(number) > 1e-7:
+        raise ValidationError(f"{label}坐标过大，无法保证毫米计算精度。请核对单位并移近原点。")
+    return number
+
+
 def _xy(value, label="坐标"):
     if not isinstance(value, (tuple, list)) or len(value) != 2:
         raise ValidationError(f"{label}需要 X、Y 两个毫米坐标。")
-    return [_number(value[0], label + "X"), _number(value[1], label + "Y")]
+    return [_coordinate(value[0], label + "X"), _coordinate(value[1], label + "Y")]
 
 
 def _same(a, b, eps=1e-7):
@@ -36,6 +45,11 @@ def _same(a, b, eps=1e-7):
 
 def _cross(a, b, c):
     return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _signed_area(points):
+    """Fan about a local origin to retain small areas far from (0, 0)."""
+    return math.fsum(_cross(points[0], a, b) for a, b in zip(points[1:], points[2:])) / 2
 
 
 def _segments_meet(a, b, c, d):
@@ -113,13 +127,17 @@ def _boundary_buffer_intervals(a, b, polygon, tolerance):
     return sorted(intervals)
 
 
-def _polygon_outline_violations(outline, polygon, tolerance):
+def _polygon_outline_violations(outline, polygon, tolerance, *, rectangle=False):
     violations = []
     boundary = list(zip(polygon, polygon[1:]+polygon[:1]))
     for point in outline[:-1]:
         distance = min(_distance_segment(point, a, b) for a, b in boundary)
         if not _inside_polygon(point, polygon) and distance > tolerance+1e-9:
             violations.append({"kind": "outside_vertex", "point": list(point), "distance_mm": distance})
+    if rectangle:
+        # A Euclidean buffer of a rectangle is convex. Vertex containment
+        # proves every straight edge fits, including at a rounded corner.
+        return violations
     for index, (a, b) in enumerate(zip(outline, outline[1:])):
         rx, ry = b[0]-a[0], b[1]-a[1]
         square = rx*rx+ry*ry
@@ -149,15 +167,21 @@ def _polygon_outline_violations(outline, polygon, tolerance):
                 continue
             if buffers is None:
                 buffers = _boundary_buffer_intervals(a, b, polygon, tolerance+1e-10)
-            cursor = lower
+            cursor, gap_end = lower, upper
             for start, end in buffers:
                 if start > cursor+1e-10:
+                    gap_end = min(start, upper)
                     break
                 if end >= cursor:
                     cursor = end
                 if cursor >= upper-1e-10:
                     break
             if cursor < upper-1e-10:
+                # The midpoint of the outside portion may still be covered
+                # by a shallow shelf. Mark the uncovered portion in that case.
+                if any(start <= midpoint <= end for start, end in buffers):
+                    witness_t = (cursor + gap_end) / 2
+                    point = [a[0]+rx*witness_t, a[1]+ry*witness_t]
                 violations.append({"kind": "outside_edge", "segment_index": index,
                                    "segment": [list(a), list(b)], "outside_t": [lower, upper],
                                    "sample_point": point})
@@ -175,7 +199,7 @@ def validate_outline(points):
     if any(_same(a, b) for a, b in zip(pts, pts[1:])):
         raise ValidationError("PCB 板框包含零长度线段。请清理重复顶点后重试。")
     n = len(pts) - 1
-    area2 = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:]))
+    area2 = 2 * _signed_area(pts)
     if abs(area2) <= 1e-8:
         raise ValidationError("PCB 板框面积为零或退化。请使用有效闭合板框。")
     for i in range(n):
@@ -193,14 +217,15 @@ def _rectangle(points):
         pts.pop()
     if len(pts) != 4:
         raise ValidationError("本版安装范围只支持四个顶点的轴对齐矩形。请另建闭合矩形图层。")
-    xs = sorted(set(round(p[0], 7) for p in pts))
-    ys = sorted(set(round(p[1], 7) for p in pts))
-    if len(xs) != 2 or len(ys) != 2 or len(set(map(tuple, pts))) != 4:
+    corners = {(round(x, 7), round(y, 7)) for x, y in pts}
+    xs, ys = zip(*corners)
+    if len(set(xs)) != 2 or len(set(ys)) != 2 or len(corners) != 4:
         raise ValidationError("安装范围不是轴对齐矩形。请用毫米单位绘制闭合矩形，不要旋转范围。")
     for a, b in zip(pts, pts[1:] + pts[:1]):
         if abs(a[0] - b[0]) > 1e-7 and abs(a[1] - b[1]) > 1e-7:
             raise ValidationError("安装范围存在斜边或交叉边。请改为轴对齐的闭合矩形。")
-    return pts, [xs[0], ys[0], xs[1], ys[1]]
+    xs, ys = zip(*pts)
+    return pts, [min(xs), min(ys), max(xs), max(ys)]
 
 
 def read_dxf(path, *, require_holes=True):
@@ -212,6 +237,8 @@ def read_dxf(path, *, require_holes=True):
     source = Path(path)
     if source.suffix.lower() != ".dxf" or not source.is_file():
         raise ValidationError("请选择存在的 .dxf 底板文件。")
+    if source.stat().st_size > 32 * 1024 * 1024:
+        raise ValidationError("DXF 超过本版 32 MB 限制。请只导出安装范围与安装孔。")
     raw = source.read_bytes()
     if len(raw) > 32 * 1024 * 1024:
         raise ValidationError("DXF 超过本版 32 MB 限制。请只导出安装范围与安装孔。")
@@ -233,20 +260,27 @@ def read_dxf(path, *, require_holes=True):
             pairs.append((int(lines[i].strip()), lines[i + 1].strip()))
     except ValueError:
         raise ValidationError("DXF 组码无效。请重新导出 ASCII DXF。") from None
+    if not pairs or pairs[-1] != (0, "EOF") or (0, "EOF") in pairs[:-1]:
+        raise ValidationError("DXF 缺少唯一的 EOF 结束记录或尾部多出内容。请完整导出后重试。")
     units = None
     section = None
     entities, current = [], None
     for i, (code, value) in enumerate(pairs):
         if code == 0 and value == "SECTION":
-            section = pairs[i + 1][1] if i + 1 < len(pairs) and pairs[i + 1][0] == 2 else None
+            if section is not None or pairs[i + 1][0] != 2:
+                raise ValidationError("DXF 分段嵌套或缺少分段名称。请完整导出后重试。")
+            section = pairs[i + 1][1]
         elif code == 0 and value == "ENDSEC":
+            if section is None:
+                raise ValidationError("DXF 分段未配对。请完整导出后重试。")
             if current is not None:
                 entities.append(current)
                 current = None
             section = None
         elif section == "HEADER" and code == 9 and value == "$INSUNITS":
-            if i + 1 < len(pairs) and pairs[i + 1][0] == 70:
-                units = pairs[i + 1][1]
+            if units is not None or pairs[i + 1][0] != 70:
+                raise ValidationError("DXF $INSUNITS 单位重复或缺少数值。请使用唯一的毫米声明。")
+            units = pairs[i + 1][1]
         elif section == "ENTITIES":
             if code == 0:
                 if current is not None:
@@ -254,12 +288,12 @@ def read_dxf(path, *, require_holes=True):
                 current = {"type": value, "groups": []}
             elif current is not None:
                 current["groups"].append((code, value))
-    if current is not None:
-        entities.append(current)
+    if section is not None:
+        raise ValidationError("DXF 分段未闭合。请重新完整导出后再检查。")
     if units != "4":
         raise ValidationError(f"DXF 单位不是明确的毫米（$INSUNITS={units or '未声明'}）。请设为毫米并按 1:1 重新导出。")
     areas, holes, ignored = [], [], set()
-    seen = set()
+    seen, handles = set(), set()
     for index, entity in enumerate(entities, 1):
         kind, groups = entity["type"], entity["groups"]
         if kind in {"TEXT", "MTEXT", "DIMENSION", "LEADER", "MLEADER", "POINT"}:
@@ -273,20 +307,24 @@ def read_dxf(path, *, require_holes=True):
                 raise ValidationError(f"DXF {kind} 含重复组码 {code}。请修复后导出。")
             return vals[0] if vals else default
         layer = value(8, "0")
-        handle = value(5, str(index))
-        entity_id = f"{kind}:{handle}"
-        if entity_id in seen:
-            raise ValidationError("DXF 含重复实体编号。请修复 DXF 后重试。")
+        if _number(value(67, 0), "DXF 空间标记") != 0:
+            raise ValidationError("DXF 含图纸空间图元。请仅从模型空间导出 1:1 毫米范围和圆孔。")
+        handle = value(5)
+        entity_id = f"{kind}:{index if handle is None else handle}"
+        if entity_id in seen or (handle is not None and (not handle or handle.casefold() in handles)):
+            raise ValidationError("DXF 含无效或重复实体编号。请修复 DXF 后重试。")
         seen.add(entity_id)
+        if handle is not None:
+            handles.add(handle.casefold())
         for code, default in [(38, 0), (30, 0), (39, 0), (210, 0), (220, 0), (230, 1)]:
             if abs(_number(value(code, default), "DXF 平面") - default) > 1e-8:
                 raise ValidationError("DXF 含非 XY 平面或非零 Z 高度。请投影到 Z=0 的 XY 平面后导出。")
         if kind == "CIRCLE":
-            radius = _number(value(40), "DXF 圆孔半径")
+            radius = _coordinate(value(40), "DXF 圆孔半径")
             if radius <= 0:
                 raise ValidationError("DXF 圆孔半径必须大于零。")
             holes.append({"id": entity_id, "layer": layer,
-                          "x": _number(value(10), "孔 X"), "y": _number(value(20), "孔 Y"),
+                          "x": _coordinate(value(10), "孔 X"), "y": _coordinate(value(20), "孔 Y"),
                           "diameter": 2 * radius})
         else:
             try:
@@ -333,21 +371,71 @@ def transform_point(point, config):
     if rotation not in (0, 90, 180, 270):
         raise ValidationError("本版轴向只支持逆时针 0°、90°、180°、270°，不支持镜像。")
     transformed = {0: (x, y), 90: (-y, x), 180: (-x, -y), 270: (y, -x)}[rotation]
-    return [transformed[0] + _number(config.get("origin_x", 0), "装配原点 X"),
-            transformed[1] + _number(config.get("origin_y", 0), "装配原点 Y")]
+    return _xy([transformed[0] + _number(config.get("origin_x", 0), "装配原点 X"),
+                transformed[1] + _number(config.get("origin_y", 0), "装配原点 Y")], "装配后")
 
 
 def _indexed(items, label):
+    if not isinstance(items, (tuple, list)):
+        raise ValidationError(f"{label}清单无效。请重新读取文件。")
     out = {}
     for item in items:
-        if not isinstance(item, dict) or not item.get("id") or item["id"] in out:
+        if (not isinstance(item, dict) or not isinstance(item.get("id"), str)
+                or not item["id"].strip() or item["id"] in out):
             raise ValidationError(f"{label}编号缺失或重复。请重新读取文件。")
-        _number(item.get("x"), label + " X")
-        _number(item.get("y"), label + " Y")
+        _coordinate(item.get("x"), label + " X")
+        _coordinate(item.get("y"), label + " Y")
         if _number(item.get("diameter"), label + "孔径") <= 0:
             raise ValidationError(f"{label}孔径必须大于零。")
         out[item["id"]] = item
     return out
+
+
+def _mechanical_scope(panel, config):
+    """Check any persisted section settings against the actual mechanical input."""
+    if panel.get("units", "mm") != "mm":
+        raise ValidationError("机械几何须已换算为毫米。请重新导入并核对源单位。")
+    if panel.get("format") not in (None, "dxf", "stl-section/1"):
+        raise ValidationError("机械输入格式或版本不受支持。请重新导入毫米 DXF 或指定 STL 截面。")
+    section = panel.get("format") == "stl-section/1"
+    settings = config.get("mechanical_input", {})
+    mode = "stl" if section else "dxf"
+    if not isinstance(settings, dict) or settings.get("mode", mode) != mode:
+        raise ValidationError("机械输入类型与已选参数不符，请重新选择并检查。")
+    if "source_sha256" in settings and settings["source_sha256"] != panel.get("source_sha256"):
+        raise ValidationError("机械输入文件版本已变化，请重新读取并确认。")
+    if not section:
+        return False, None
+    meta = panel.get("mesh_metadata", {})
+    if not isinstance(meta, dict) or not isinstance(meta.get("quality", {}), dict):
+        raise ValidationError("STL 截面来源或拓扑数据无效。请重新导入单壳模型。")
+    from .stl import BASES, UNIT_SCALES
+    if "basis" in meta:
+        axis = meta.get("axis")
+        if not isinstance(axis, str) or axis not in BASES or meta["basis"] != BASES[axis]:
+            raise ValidationError("STL 截面坐标轴与法向不一致，请核对实际截面。")
+    if "scale_to_mm" in meta:
+        units = meta.get("declared_units")
+        # Earlier analytical reports used "in" for inches.
+        units = "inch" if units == "in" else units
+        scale = _number(meta["scale_to_mm"], "STL 单位倍率")
+        if not isinstance(units, str) or UNIT_SCALES.get(units) != scale:
+            raise ValidationError("STL 源单位与换算倍率不一致，请重新导入。")
+    quality = meta.get("quality", {})
+    if "connected_surface_shells" in quality or "status" in quality:
+        shells = quality.get("connected_surface_shells")
+        if quality.get("status") != "topology-clean" or type(shells) is not int or shells != 1:
+            raise ValidationError("STL 截面未证明为单一封闭壳。请重新导入单壳模型。")
+    for name in ("units", "axis", "level_mm", "max_chord_error_mm"):
+        key = "declared_units" if name == "units" else name
+        if name in settings and key in meta and settings[name] != meta[key]:
+            raise ValidationError("STL 单位、截面或近似量上限与实际读取记录不符，请重新导入。")
+    threshold = None
+    if "max_chord_error_mm" in meta or "max_chord_error_mm" in settings:
+        threshold = _number(meta.get("max_chord_error_mm", settings.get("max_chord_error_mm")), "STL 近似量上限")
+        if threshold <= 0:
+            raise ValidationError("STL 近似量上限必须大于零。")
+    return True, threshold
 
 
 def check_geometry(pcb, panel, config):
@@ -356,17 +444,28 @@ def check_geometry(pcb, panel, config):
     Hole pass criterion is radial centre distance <= user tolerance. Diameters
     are recorded for review, not a screw/clearance fit or strength assessment.
     """
-    full_coverage = pcb.get("coverage", {}).get("status") == "complete"
-    stl_section = panel.get("format") == "stl-section/1"
+    if not all(isinstance(value, dict) for value in (pcb, panel, config)):
+        raise ValidationError("请提供完整的 PCB、机械输入与校核参数。")
+    coverage = pcb.get("coverage", {})
+    if not isinstance(coverage, dict) or ("coverage" in pcb and
+            (coverage.get("status") != "complete" or coverage.get("missing", []) != [])):
+        raise ValidationError("原生 PCB 覆盖记录不完整。请重新读取工程后检查。")
+    full_coverage = coverage.get("status") == "complete"
+    stl_section, approximation_limit = _mechanical_scope(panel, config)
     if pcb.get("component_count", 0) and not full_coverage and config.get("independent_holes_confirmed") is not True:
         raise ValidationError("此 PCB 含封装元件。本版不读取封装内部孔。请确认需校核的安装孔均已独立建为 NPTH，并勾选读取范围确认后重试。")
     tolerance = _number(config.get("tolerance_mm"), "孔位容差")
     edge_tolerance = _number(config.get("edge_tolerance_mm", 0.01), "板框数值容差")
     if tolerance < 0 or edge_tolerance < 0:
         raise ValidationError("容差不能为负数。")
-    area = next((a for a in panel.get("areas", []) if a["id"] == config.get("area_id")), None)
-    if area is None:
-        raise ValidationError("请选择底板中明确允许安装的矩形范围。")
+    areas = panel.get("areas")
+    if (not isinstance(areas, (list, tuple)) or
+            any(not isinstance(a, dict) or not isinstance(a.get("id"), str) or not a["id"].strip() for a in areas)):
+        raise ValidationError("安装范围清单无效。请重新读取机械输入。")
+    choices = [a for a in areas if a["id"] == config.get("area_id")]
+    if len(choices) != 1 or not isinstance(choices[0].get("points"), (list, tuple)):
+        raise ValidationError("请选择唯一且有效的允许安装范围。")
+    area = choices[0]
     if stl_section:
         area_points = [_xy(p, "STL截面外轮廓") for p in area["points"]]
         if not area_points:
@@ -380,6 +479,10 @@ def check_geometry(pcb, panel, config):
         area_points, bounds = _rectangle(area["points"])
     outline = [transform_point(p, config) for p in validate_outline(pcb.get("outline"))]
     all_pcb_holes = _indexed(pcb.get("holes", []), "PCB 圆孔候选")
+    if "round_hole_candidate_count" in coverage:
+        declared = coverage["round_hole_candidate_count"]
+        if type(declared) is not int or declared != len(all_pcb_holes):
+            raise ValidationError("PCB 候选孔数量与扫描记录不一致，请重新读取并确认。")
     selected = config.get("selected_hole_ids")
     if selected is not None:
         if (not isinstance(selected, list) or not selected or any(not isinstance(v, str) for v in selected)
@@ -394,15 +497,22 @@ def check_geometry(pcb, panel, config):
     pairs = config.get("pairs")
     if not isinstance(pairs, dict) or set(pairs) != set(pcb_holes):
         raise ValidationError("每个 PCB 安装孔都必须显式配对一个底板孔；请补全孔位配对，不使用自动拟合。")
+    if any(not isinstance(pair, str) for pair in pairs.values()):
+        raise ValidationError("底板孔编号必须是明确的字符串。请重新配对。")
     if len(set(pairs.values())) != len(pairs):
         raise ValidationError("同一个底板孔不能配给多个 PCB 安装孔。请修正孔位配对。")
     if any(pair not in panel_holes for pair in pairs.values()):
         raise ValidationError("配对引用的底板孔不存在。请重新选择孔位。")
     rows = []
+    centers = {"PCB": set(), "底板": set()}
     for hole_id, hole in pcb_holes.items():
         target = panel_holes[pairs[hole_id]]
         x, y = transform_point([hole["x"], hole["y"]], config)
         tx, ty = float(target["x"]), float(target["y"])
+        for side, point in (("PCB", (x, y)), ("底板", (tx, ty))):
+            if point in centers[side]:
+                raise ValidationError(f"{side}选检孔中心重合，不能将同一位置作为多个安装点。请检查重复图元或重新配对。")
+            centers[side].add(point)
         dx, dy = x - tx, y - ty
         distance = math.hypot(dx, dy)
         row = {"name": hole.get("name") or hole_id, "pcb_id": hole_id, "panel_id": target["id"],
@@ -414,9 +524,13 @@ def check_geometry(pcb, panel, config):
             error = _number(target.get("approximation_mm"), "STL孔位近似裕量")
             if error < 0:
                 raise ValidationError("STL孔位近似裕量不能为负数。")
+            terms = [_number(target[key], "STL 圆孔近似量分项") for key in
+                     ("fit_residual_mm", "max_chord_error_mm", "numerical_margin_mm") if key in target]
+            if any(v < 0 for v in terms) or sum(terms) > error + 1e-12:
+                raise ValidationError("STL 孔近似裕量小于各分项之和或分项无效。请重新获取截面。")
             quality = target.get("quality")
             interval = [max(0., distance-error), distance+error]
-            if quality != "fine":
+            if quality != "fine" or (approximation_limit is not None and error > approximation_limit):
                 status, message = "incomplete", "网格圆孔的精度或质量不足，请提高导出精度或使用更合适的截面。"
             elif interval[1] <= tolerance+1e-9:
                 status, message = "pass", "在所列网格近似裕量下，选定截面孔位通过。"
@@ -430,12 +544,13 @@ def check_geometry(pcb, panel, config):
     xs, ys = [p[0] for p in outline], [p[1] for p in outline]
     overrun = {"left": max(0.0, bounds[0] - min(xs)), "right": max(0.0, max(xs) - bounds[2]),
                "bottom": max(0.0, bounds[1] - min(ys)), "top": max(0.0, max(ys) - bounds[3])}
-    outline_violations = _polygon_outline_violations(outline, area_points, edge_tolerance) if stl_section else []
-    outline_passed = not outline_violations if stl_section else max(overrun.values()) <= edge_tolerance + 1e-9
+    outline_violations = _polygon_outline_violations(
+        outline, area_points, edge_tolerance, rectangle=not stl_section)
+    outline_passed = not outline_violations
     result = {"passed": all(r["passed"] for r in rows) and outline_passed,
             "rows": rows, "board_overrun": overrun, "outline_passed": outline_passed,
             "outline": outline, "area": {**area, "points": area_points},
-            "config": dict(config), "tolerance_mm": tolerance, "edge_tolerance_mm": edge_tolerance,
+            "config": deepcopy(config), "tolerance_mm": tolerance, "edge_tolerance_mm": edge_tolerance,
             "max_deviation_mm": max(r["distance"] for r in rows),
             "hole_scope": "selected-circular" if full_coverage else "standalone-npth", "component_count": pcb.get("component_count", 0),
             "selected_hole_ids": list(pcb_holes), "excluded_hole_ids": [ident for ident in all_pcb_holes if ident not in pcb_holes],
@@ -445,13 +560,15 @@ def check_geometry(pcb, panel, config):
                       "PCB 坐标绕原点逆时针旋转后平移；未采用安装孔自动拟合。",
                       "板框仅与所选矩形允许范围作二维比较；不代表三维装配验收。"]}
     result["status"] = "pass" if result["passed"] else "fail"
+    if stl_section or outline_violations:
+        result["outline_violations"] = outline_violations
     if stl_section:
         unsupported = panel.get("unsupported_features", [])
         if not isinstance(unsupported, list) or any(not isinstance(feature, dict) for feature in unsupported):
             raise ValidationError("STL截面未支持特征清单格式无效。")
         issues = [{"id": feature.get("id", "未命名特征"),
                    "reason": feature.get("reason", "截面内轮廓未受支持，请确认并使用支持的几何。")} for feature in unsupported]
-        result.update(outline_violations=outline_violations, mechanical_issues=issues,
+        result.update(mechanical_issues=issues,
                       mechanical_scope="selected-stl-section-and-fitted-round-hole-candidates")
         result["notes"] = ["机械输入来自显式单位和轴向下的STL网格截面；未自动拟合安装孔或推断安装面Z。",
                            "孔位区间包含本次截面圆拟合与弦高的近似裕量；不代表原CAD或实体制造误差界。",

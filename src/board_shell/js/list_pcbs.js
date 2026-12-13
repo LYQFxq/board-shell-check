@@ -15,8 +15,12 @@ if (!infos || !(Array.isArray(infos) ? infos.length : Object.keys(infos).length)
     throw new Error('工程树在 15 秒内未就绪。请确认 .eprj3 与关联 PCB 文件完整，在 EDA 中打开并保存后重试。' + lastError);
 }
 const entries = Array.isArray(infos) ? infos : Object.values(infos || {});
-const pcbs = entries.map(p => ({id: p.uuid || p.pcbUuid || p.id, name: p.title || p.name || p.uuid || p.id}));
-if (!pcbs.length || pcbs.some(p => typeof p.id !== 'string' || !p.id)) {
-    throw new Error('EDA 没有返回有效的 PCB 列表。请确认工程内存在 PCB，或检查 CLI 版本。');
+const pcbs = entries.map(p => {
+    const id = p?.uuid || p?.pcbUuid || p?.id;
+    return {id, name: p?.title || p?.name || id};
+});
+if (!pcbs.length || pcbs.some(p => typeof p.id !== 'string' || !p.id.trim()) ||
+    new Set(pcbs.map(p => p.id)).size !== pcbs.length) {
+    throw new Error('EDA 返回的 PCB 编号缺失或重复，不能唯一确认目标。请修复工程并重新读取列表。');
 }
 return {pcbs};

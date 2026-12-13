@@ -11,7 +11,7 @@ import math
 from pathlib import Path
 import struct
 
-from .core import ValidationError, _number
+from .core import ValidationError, _number, _signed_area as _area
 
 MAX_BYTES = 128 * 1024 * 1024
 MAX_TRIANGLES = 200_000
@@ -193,10 +193,6 @@ def read_stl(path, units):
 
 def _cross2(a, b, c):
     return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
-
-
-def _area(points):
-    return sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(points, points[1:]+points[:1]))/2
 
 
 def _contains(points, p):

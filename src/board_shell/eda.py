@@ -5,6 +5,7 @@ closed. Source projects are never opened in EDA; their local snapshot is.
 """
 from __future__ import annotations
 
+from collections import Counter
 import hashlib
 import json
 import os
@@ -16,6 +17,7 @@ import time
 from pathlib import Path
 
 from .core import ValidationError, _number, validate_outline
+from .input_guard import ASSOCIATED_DIRS, check_destination, read_object
 
 
 JS_DIR = Path(__file__).resolve().parent / "js"
@@ -35,29 +37,46 @@ def _associated_files(project):
     files = [source]
     # Local project libraries are part of the saved engineering input too.
     # Omitting these would lose component geometry and miss subsequent edits.
-    for dirname in ("pcb", "sch", "panel", "block", "footprint", "symbol", "device", "library", "libraries"):
-        folder = source.parent / dirname
-        if folder.is_symlink():
-            raise ValidationError("工程关联目录含符号链接。请另存为普通独立文件夹工程后重试。")
-        if folder.exists():
-            for file in folder.rglob("*"):
-                if file.is_symlink():
-                    raise ValidationError("工程关联文件含符号链接。请先另存为普通独立工程。")
-                if file.is_file():
-                    files.append(file)
-    for pattern in ("*.efoo", "*.efoo2", "*.esym", "*.esym2", "*.edev", "*.edevice"):
+    pending = [source.parent / dirname for dirname in ASSOCIATED_DIRS]
+    while pending:
+        folder = pending.pop()
+        if folder.is_symlink() or folder.is_junction():
+            raise ValidationError("工程关联目录含符号链接或目录联接。请另存为普通独立文件夹工程后重试。")
+        if not folder.is_dir():
+            continue
+        for file in folder.iterdir():
+            if file.is_symlink() or file.is_junction():
+                raise ValidationError("工程关联文件含符号链接或目录联接。请先另存为普通独立工程。")
+            if file.is_dir():
+                pending.append(file)
+            elif file.is_file():
+                files.append(file)
+    for pattern in ("*.efoo", "*.efoo2", "*.esym", "*.esym2", "*.edev", "*.edev2", "*.edevice"):
         for file in source.parent.glob(pattern):
-            if file.is_symlink():
+            if file.is_symlink() or file.is_junction():
                 raise ValidationError("工程本地库文件含符号链接。请另存完整普通工程后重读。")
             if file.is_file():
                 files.append(file)
     return sorted(files, key=lambda f: f.relative_to(source.parent).as_posix())
 
 
-def _file_hashes(project):
+def _file_hashes(project, *, aggregate=None):
     source = Path(project).resolve()
-    return {file.relative_to(source.parent).as_posix(): hashlib.sha256(file.read_bytes()).hexdigest()
-            for file in _associated_files(source)}
+    records = {}
+    for file in _associated_files(source):
+        relative = file.relative_to(source.parent)
+        data = file.read_bytes()
+        records[relative.as_posix()] = hashlib.sha256(data).hexdigest()
+        if aggregate is not None:
+            _hash_member(aggregate, relative, data)
+    return records
+
+
+def _hash_member(digest, relative, data):
+    digest.update(relative.as_posix().encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(data)
+    digest.update(b"\0")
 
 
 def project_fingerprint(project):
@@ -65,10 +84,7 @@ def project_fingerprint(project):
     source = Path(project).resolve()
     digest = hashlib.sha256()
     for file in _associated_files(source):
-        digest.update(file.relative_to(source.parent).as_posix().encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(file.read_bytes())
-        digest.update(b"\0")
+        _hash_member(digest, file.relative_to(source.parent), file.read_bytes())
     return digest.hexdigest()
 
 
@@ -78,7 +94,9 @@ def project_matches_snapshot(project, pcb):
     if not isinstance(expected, dict) or not expected:
         return False
     try:
-        return _file_hashes(project) == expected
+        aggregate = hashlib.sha256() if "source_sha256" in pcb else None
+        actual = _file_hashes(project, aggregate=aggregate)
+        return actual == expected and (aggregate is None or aggregate.hexdigest() == pcb["source_sha256"])
     except (OSError, ValidationError):
         return False
 
@@ -89,14 +107,14 @@ def _snapshot_project(project, run_dir):
         raise ValidationError("请选择存在的嘉立创 EDA 专业版 .eprj3 工程文件，并保留同目录的 pcb 关联目录。")
     if Path(project).is_symlink():
         raise ValidationError("本版不读取符号链接工程。请先复制为普通独立工程目录。")
+    if source.stat().st_size > 128 * 1024 * 1024:
+        raise ValidationError("工程文件超出本版 128 MB 快照限制。请另存为独立工程。")
     raw = source.read_bytes()
-    try:
-        metadata = json.loads(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ValidationError(".eprj3 不是受支持的 UTF-8 原生工程。请在 EDA 专业版另存为文件夹工程后重试。") from None
-    if not isinstance(metadata, dict) or metadata.get("format") != "folder":
+    metadata = read_object(raw, ".eprj3 工程")
+    if metadata.get("format") != "folder":
         raise ValidationError("本版只支持 .eprj3 文件夹工程。请在 EDA 专业版另存为文件夹格式，保留 pcb 等关联目录。")
-    native_pcbs = metadata.get("profile", {}).get("pcbs", {})
+    profile = metadata.get("profile")
+    native_pcbs = profile.get("pcbs") if isinstance(profile, dict) else None
     if not isinstance(native_pcbs, dict) or not native_pcbs:
         raise ValidationError("工程内没有 PCB。请在 EDA 中创建并保存 PCB，或选择正确的工程文件。")
     def check_references(obj):
@@ -120,13 +138,12 @@ def _snapshot_project(project, run_dir):
     digest = hashlib.sha256()
     target_dir = run_dir / "project-copy"
     target_dir.mkdir()
-    for file in sorted(files, key=lambda f: f.relative_to(source.parent).as_posix()):
+    for file in files:
         relative = file.relative_to(source.parent)
         data = file.read_bytes()
-        digest.update(relative.as_posix().encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(data)
-        digest.update(b"\0")
+        if file == source and data != raw:
+            raise ValidationError("校验后工程描述文件已变化。请完成保存后再读取。")
+        _hash_member(digest, relative, data)
         target = target_dir / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -259,13 +276,55 @@ def _parse_outline(sources):
     values = []
     for i, value in enumerate(source):
         if isinstance(value, str):
-            if value != "L" or len(values) < 2 or len(values) % 2:
+            if (value != "L" or len(values) < 2 or len(values) % 2
+                    or i + 2 >= len(source) or isinstance(source[i+1], str)):
                 raise ValidationError("PCB 板框含圆弧、曲线或未支持指令。请使用单一闭合直线多段线板框。")
         else:
             values.append(_number(value, "EDA 板框坐标") * 0.0254)
     if len(values) % 2:
         raise ValidationError("EDA 板框坐标不完整。请修复板框后保存。")
     return validate_outline([values[i:i + 2] for i in range(0, len(values), 2)])
+
+
+def _validate_candidate_coverage(components, holes, coverage):
+    """Cross-check the actual drill centers, not the potentially offset pad centers."""
+    expected, actual, fills = Counter(), Counter(), Counter()
+    for component in components:
+        for pin in component["pins"]:
+            if pin.get("hole_type") != "ROUND":
+                continue
+            x, y = pin["x"], pin["y"]
+            if "hole_center_x" in pin or "hole_center_y" in pin:
+                x = _number(pin.get("hole_center_x"), "封装钻孔中心 X")
+                y = _number(pin.get("hole_center_y"), "封装钻孔中心 Y")
+            expected[(component["id"], pin["pad_number"], x, y,
+                      float(pin["diameter"]), pin["metallized"])] += 1
+    for hole in holes:
+        if hole["origin"] != "footprint":
+            continue
+        if hole["source_kind"] == "fill":
+            fills[hole["component_id"]] += 1
+        else:
+            actual[(hole["component_id"], hole["pad_number"], hole["x"], hole["y"],
+                    hole["diameter"], hole["metallized"])] += 1
+    if expected != actual:
+        raise ValidationError("封装 Pad 钻孔与圆孔候选不一致，请完整保存工程后重读。")
+    for component in components:
+        detail = component["coverage"]
+        count = detail.get("fill_hole_count", fills[component["id"]])
+        if type(count) is not int or count != fills[component["id"]]:
+            raise ValidationError("封装 FILL 定位孔计数不一致，请核对封装后重读。")
+    totals = {"component_pad_count": sum(len(c["pins"]) for c in components),
+              "footprint_circle_fill_count": sum(fills.values()),
+              "footprint_source_count": len({c["footprint_id"] for c in components})}
+    if "standalone_pad_count" in coverage:
+        count = coverage["standalone_pad_count"]
+        if type(count) is not int or count < sum(h["origin"] == "standalone" for h in holes):
+            raise ValidationError("独立 Pad 计数不一致。请重新读取工程。")
+        totals["pad_without_hole_count"] = count + totals["component_pad_count"] + sum(fills.values()) - len(holes)
+    for key, total in totals.items():
+        if key in coverage and (type(coverage[key]) is not int or coverage[key] != total):
+            raise ValidationError("封装、Pad 或圆孔扫描计数不一致。请重新读取完整工程。")
 
 
 def _validate_geometry_payload(value):
@@ -276,7 +335,7 @@ def _validate_geometry_payload(value):
     """
     def text(data, key, label, allow_empty=False):
         item = data.get(key)
-        if not isinstance(item, str) or (not allow_empty and not item):
+        if not isinstance(item, str) or (not allow_empty and not item.strip()):
             raise ValidationError(label + "缺失或无效，无法追溯原生几何。")
         return item
 
@@ -304,7 +363,7 @@ def _validate_geometry_payload(value):
         refs.add(ref)
         for key in ("x", "y", "rotation"):
             component[key] = _number(component.get(key), "元件 " + ref + " " + key)
-        if component.get("layer") != 1:
+        if type(component.get("layer")) is not int or component["layer"] != 1:
             raise ValidationError("元件 " + ref + " 不在顶面，本轮未验证底面封装镜像。")
         text(component, "footprint_id", "元件 " + ref + " 本地封装编号")
         pins = component.get("pins")
@@ -359,7 +418,7 @@ def _validate_geometry_payload(value):
         text(hole, "source_method", "圆孔读取方法")
         text(hole, "pad_number", "候选Pad编号", allow_empty=True)
         if hole["origin"] == "footprint":
-            parent = component_map.get(hole.get("component_id"))
+            parent = component_map.get(text(hole, "component_id", "封装圆孔元件ID"))
             if not parent or hole.get("component_ref") != parent["ref"] or hole.get("footprint_id") != parent["footprint_id"]:
                 raise ValidationError("封装圆孔的元件或封装来源无法关联。")
         elif hole.get("component_id") is not None:
@@ -368,6 +427,7 @@ def _validate_geometry_payload(value):
                           ("round_hole_candidate_count", len(holes))):
         if count(coverage, key, "扫描覆盖计数") != expected:
             raise ValidationError("原生扫描计数不一致，不能保证全部候选已读回。")
+    _validate_candidate_coverage(components, holes, coverage)
     sources = value.get("footprint_sources")
     if not isinstance(sources, list):
         raise ValidationError("原生封装源指纹数据缺失。")
@@ -403,6 +463,7 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
     """
     progress = progress or (lambda text: None)
     base = Path(work_dir) if work_dir is not None else Path.cwd() / "work" / "eda-runs"
+    check_destination(base, [project])
     base.mkdir(parents=True, exist_ok=True)
     run_dir = Path(tempfile.mkdtemp(prefix="read-", dir=base))
     progress("复制原生工程到独立本地快照…")
@@ -438,8 +499,10 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
         if not isinstance(value, dict) or not isinstance(value.get("pcbs"), list):
             raise ValidationError("EDA 返回的数据结构与本版适配器不一致。请使用已验证 CLI 版本或更新软件。")
         pcbs = value["pcbs"]
-        if any(not isinstance(p, dict) or not isinstance(p.get("id"), str) or not p["id"] for p in pcbs):
-            raise ValidationError("EDA 返回的 PCB 编号无效。请重新保存工程并重试。")
+        if (not pcbs or any(not isinstance(p, dict) or not isinstance(p.get("id"), str)
+                            or not p["id"].strip() for p in pcbs)
+                or len({p["id"] for p in pcbs}) != len(pcbs)):
+            raise ValidationError("EDA 返回的 PCB 编号为空、无效或重复。请重新保存工程并重试。")
         result = {"pcbs": pcbs, "pcb_id": pcb_id, "eda_version": version,
                   "source_name": source_name, "source_sha256": source_hash, "source_files": source_files,
                   "warnings": []}
@@ -462,6 +525,8 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
                 (run_dir / "cleanup-warning.txt").write_text(
                     "仅本软件创建的会话未确认关闭：" + session_id + "\n" + cleanup_error,
                     encoding="utf-8")
+    if result is not None and not project_matches_snapshot(project, {"source_files": source_files}):
+        raise ValidationError("EDA 读取期间原生工程或关联文件已变化。请完成保存后重新读取。")
     if result is not None and cleanup_error:
         result["warnings"].append("本次独立 EDA 会话未确认关闭，请检查本地诊断日志并关闭本软件创建的隐藏会话。")
     return result

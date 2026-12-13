@@ -17,7 +17,14 @@ if (!infos || !(Array.isArray(infos) ? infos.length : Object.keys(infos).length)
     throw new Error('工程树在 15 秒内未就绪，请确认完整工程可在 EDA 中打开并保存后重试。' + lastError);
 }
 const entries = Array.isArray(infos) ? infos : Object.values(infos || {});
-const pcbs = entries.map(p => ({id: p.uuid || p.pcbUuid || p.id, name: p.title || p.name || p.uuid || p.id}));
+const pcbs = entries.map(p => {
+    const id = p?.uuid || p?.pcbUuid || p?.id;
+    return {id, name: p?.title || p?.name || id};
+});
+if (!pcbs.length || pcbs.some(p => typeof p.id !== 'string' || !p.id.trim()) ||
+    new Set(pcbs.map(p => p.id)).size !== pcbs.length) {
+    throw new Error('EDA 返回的 PCB 编号缺失或重复，不能唯一确认目标。请修复工程并重新读取列表。');
+}
 if (!pcbs.some(p => p.id === selected)) throw new Error('所选 PCB 已不存在，请重新读取 PCB 列表。');
 const tab = await eda.dmt_EditorControl.openDocument(selected);
 let docReady = false;
@@ -36,7 +43,8 @@ if (components.length > 1000 || pads.length > 20000) throw new Error('PCB 超出
 // A standalone FILL is still outside this adapter's supported primitive set.
 // Footprint-local FILL is read below from the actual document's saved sources.
 const cutouts = await eda.pcb_PrimitiveFill.getAll(12);
-if (cutouts && cutouts.length) {
+if (!Array.isArray(cutouts)) throw new Error('无法完整枚举独立 MULTI 层 FILL 挖槽，请更新读取适配器。');
+if (cutouts.length) {
     throw new Error('PCB 含独立 MULTI 层 FILL 挖槽/切口。本轮仅支持 Pad 圆孔和封装源码内的整圆 FILL 定位孔；请使用支持的圆孔图元，不能忽略独立挖槽。');
 }
 const holes = [];
@@ -152,7 +160,6 @@ function readPad(pad, context) {
         source_method: context.origin === 'footprint' ? 'component-pins+local-footprint-source' : 'pcb_PrimitivePad.getAll'});
     return {pin, x, y, diameter};
 }
-const componentIds = new Set(components.map(component => component.getState_PrimitiveId()));
 const componentPins = new Map();
 const componentPinIds = new Set();
 for (const component of components) {
@@ -197,6 +204,12 @@ for (const component of components) {
     const ref = component.getState_Designator() || id;
     const footprint = component.getState_Footprint();
     if (!footprint || typeof footprint.uuid !== 'string') throw new Error('器件 ' + ref + ' 缺少本地封装绑定。');
+    if (sourceMethods.get(footprint.uuid) === 'current-project-library-source-api' &&
+        footprint.libraryUuid !== projectIdentity && footprint.libraryUuid !== 'project') {
+        // The same footprint UUID does not prove that a later component is
+        // bound to the same project library as the previously read component.
+        throw new Error('器件 ' + ref + ' 的绑定不是当前工程库，不能复用首次读取的封装源。');
+    }
     if (!sourceMap.has(footprint.uuid)) {
         // New native folder documents embed local library DOCHEAD sections in
         // SCH/PCB files. The package-export helper can return no separate .efoo
@@ -317,8 +330,9 @@ do {
     if (cursor && seenCursors.has(cursor)) throw new Error('板框层分页游标重复，无法保证读取完整。');
     if (cursor) seenCursors.add(cursor);
 } while (cursor);
-if (boardItems.length !== 1 || boardItems[0].type !== 'Polyline' ||
-    !polylines || polylines.length !== 1 ||
+if (boardItems.length !== 1 || boardItems[0]?.type !== 'Polyline' ||
+    typeof boardItems[0].primitiveId !== 'string' || !boardItems[0].primitiveId.trim() ||
+    !Array.isArray(polylines) || polylines.length !== 1 ||
     boardItems[0].primitiveId !== polylines[0].getState_PrimitiveId()) {
     throw new Error('本版仅支持板框层中的单一闭合直线多段线。请移除额外圆弧、线段、区域或文字板框图元；不要仅保留部分外形。');
 }
