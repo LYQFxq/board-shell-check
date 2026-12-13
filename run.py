@@ -31,10 +31,12 @@ def main():
     parser.add_argument("--config", type=Path, help="显式配准与配对 JSON")
     parser.add_argument("--assembly", type=Path, help="高度、侧板与接口装配参数 JSON")
     parser.add_argument("--output", type=Path, help="检查报告目录")
-    parser.add_argument("--cli", default="E:/电脑软件/lceda-pro/lceda-pro.exe")
+    parser.add_argument("--cli",help="本地嘉立创 EDA 专业版可执行文件")
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    if not args.cli and not args.cohousing_ui:
+        args.cli = "E:/电脑软件/lceda-pro/lceda-pro.exe"
     change_options = (args.change, args.window_lock, args.reserve_mm, args.max_window_mm)
     if not args.cohousing and any(v is not None for v in change_options):
         parser.error("共壳求解参数必须与 --cohousing 案例一起使用。")

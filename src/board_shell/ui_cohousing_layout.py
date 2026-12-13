@@ -116,6 +116,7 @@ def build(w):
     ttk.Label(header,text="共壳设计",style="Title.TLabel").pack(side="left")
     ttk.Label(header,text="两版 PCB　/　一款直壁壳　/　前窗试件",style="Subtitle.TLabel").pack(side="left",padx=px(14))
     _button(w,header,"返回单板",w.close,"Nav.TButton").pack(side="right")
+    _button(w,header,"基准与配对",w.bindings,"Nav.TButton").pack(side="right",padx=(0,px(8)))
     ttk.Label(header,text="本地只读工程　·　静态几何",style="Version.TLabel").pack(side="right",padx=px(14))
     foot = ttk.Frame(top,padding=(px(13),px(9)))
     foot.pack(side="bottom",fill="x")
@@ -162,11 +163,14 @@ def display(w):
         holes = d["rows"]
         heights = a["height_rows"]
         local = a.get("obstacle_check",{}).get("status","not-configured")
+        if result["local_basis"]=="confirmed-none":
+            local = "confirmed-none"
         def count(items):
             n = sum(h["passed"] for h in items)
             return f"{n} / {len(items)}", n==len(items) and bool(items)
         def state(item):
-            return {"pass":("通过",True),"fail":("异常",False),"not-configured":("未设",None)}.get(item,("待核",False))
+            return {"pass":("通过",True),"fail":("异常",False),"not-configured":("未设",None),
+                    "confirmed-none":("已声明无",None)}.get(item,("待核",False))
         cells = [count(holes),("通过",True) if d["outline_passed"] else ("越界",False),
                  count(heights),state(local),state(a["port_rows"][0]["status"]),state(d["status"])]
         for cell,(text,good) in zip(row,cells):

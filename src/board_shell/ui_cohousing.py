@@ -8,15 +8,15 @@ import os
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 
-from .cohousing import load_study, capture, analyse
+from .cohousing import load_study, capture, analyse, digest
 from .core import ValidationError
 from .input_guard import read_object
 from .shared_export import publish
-from .shared_view import interval, number
+from .shared_view import interval, number, return_hint
 from .window_icons import install_window_icons
-from .ui_cohousing_layout import build, display, draw
+from .ui_cohousing_layout import build, display
 
 
 def open_study(app, *, visible=True):
@@ -125,11 +125,36 @@ class JointWindow:
         finally:
             self.updating = False
 
+    def binding_text(self):
+        if not self.study:
+            return "请先选择有效案例。"
+        study = self.study
+        reg = study.registration
+        rows = [f"A · PCB {study.ids[0]}     B · PCB {study.ids[1]}",
+                f'板原点在壳内 ({number(reg["origin_x"])}, {number(reg["origin_y"])}) mm，板轴与壳轴同向。',
+                f'孔心容差 {number(reg["tolerance_mm"],6)} mm，板边数值容差 {number(reg["edge_tolerance_mm"],6)} mm。',
+                f'前壁最小留边 {number(study.edge)} mm，前方为 −Y。',""]
+        for i,(name,identity) in enumerate(zip(("左前","右前","左后","右后"),study.mounts)):
+            target = "对应壳体"+name+"孔"
+            if self.pair:
+                hole = self.pair.panel["holes"][i]
+                target = f'{hole["id"]}  ({number(hole["x"])}, {number(hole["y"])})'
+            rows.append(f"{name}　{identity}  →  {target}")
+        rows.extend(["","原始输入",*(str(p) for p in study.sources()),"","确认定位孔配对和装配原点后再试装。未做自动拟合。"])
+        return "\n".join(rows)
+
+    def bindings(self):
+        self.verify_current()
+        messagebox.showinfo("共用基准与孔位配对",self.binding_text(),parent=self.top)
+        self.verify_current()
+
     def choose(self,key):
         if self.busy:
             return
         if key=="folder":
             p = filedialog.askdirectory(parent=self.top,title="选择共壳导出位置，自动新建时间目录")
+            if not self.verify_current():
+                return
             if p:
                 self.output_parent = Path(p)
                 self.status.set("导出位置　"+str(self.output_parent))
@@ -138,6 +163,7 @@ class JointWindow:
         p = filedialog.askopenfilename(parent=self.top,title="选择本地文件 · "+key,
                         filetypes=[(ext.upper(),"*."+ext)],initialdir=str(self.case.parent))
         if not p:
+            self.verify_current()
             return
         if key=="case":
             self.select_case(p)
@@ -208,6 +234,15 @@ class JointWindow:
         self.sync()
         self.pending = self.top.after_idle(self.recompute)
 
+    def verify_current(self):
+        if self.pair:
+            try:
+                self.pair.verify()
+            except (ValueError,OSError) as exc:
+                self.reset(str(exc)+" 请重新读取。")
+                return False
+        return True
+
     def recompute(self):
         self.pending = None
         try:
@@ -218,10 +253,7 @@ class JointWindow:
         if self.pair is None:
             self.reset("参数已更新。读取原生工程后比较所有限制。")
             return
-        try:
-            self.pair.verify()
-        except (ValueError,OSError) as exc:
-            self.reset(str(exc)+" 请重新读取。")
+        if not self.verify_current():
             return
         try:
             self.result = analyse(self.pair,**params)
@@ -245,31 +277,26 @@ class JointWindow:
         self.recompute()
 
     def describe(self):
-        r = self.result
-        s = r["selected"]
-        ref = r["limits"]["ref"]
-        b = r["limits"]["boards"]["B"]
-        dx = b["return_dx"]
-        shift = "先检查方向和窗口" if dx is None else (
-            "无需水平回调" if abs(dx)<1e-7 else f"原窗下 B 须{'左' if dx<0 else '右'}移 {number(abs(dx),5)}")
-        self.reverse.set(f"原窗允许 X　{interval(b['anchor_x_range'])}　　Y　{interval(b['anchor_y_range'])}　　{shift} mm"
-                         if dx and abs(dx)>=1e-7 else
-                         f"原窗允许 X　{interval(b['anchor_x_range'])}　　Y　{interval(b['anchor_y_range'])}　　{shift}")
-        changes = r["changes"]
-        j = next((t for t in changes["changed"] if t["ref"]==ref),None)
-        text = "无目标位姿变更" if not j else (
-            f'{ref}　ΔX {number(j["dx_mm"],5)}　ΔY {number(j["dy_mm"],5)}　Δ角 {number(j["angle_deg"])}°')
+        result = self.result
+        selected = result["selected"]
+        ref = result["limits"]["ref"]
+        b = result["limits"]["boards"]["B"]
+        self.reverse.set(f"原窗允许 X　{interval(b['anchor_x_range'])}　　Y　{interval(b['anchor_y_range'])}　　{return_hint(b)}")
+        changes = result["changes"]
+        change = next((t for t in changes["changed"] if t["ref"]==ref),None)
+        text = "无目标位姿变更" if not change else (
+            f'{ref}　ΔX {number(change["dx_mm"],5)}　ΔY {number(change["dy_mm"],5)}　Δ角 {number(change["angle_deg"])}°')
         self.diff.set(text+f'　·　保留孔 {changes["mounts_kept"]}/4　·　引脚 {changes["pin_count"]} 个')
-        if r["status"]=="pass":
-            w = s["window"]
-            self.summary.set(f'共用窗宽 {number(s["width_mm"])} mm　·　中心偏移 {number(s["center_shift_mm"])} mm')
-            heights = r["heights"]
+        if result["status"]=="pass":
+            w = selected["window"]
+            self.summary.set(f'共用窗宽 {number(selected["width_mm"])} mm　·　中心偏移 {number(selected["center_shift_mm"])} mm')
+            heights = result["heights"]
             zone = "".join(f'　{z["id"]} 下方 {number(z["max_height_mm"])}' for z in heights["zones"])
             self.detail.set(f'开口 X　{interval([w[0],w[2]])}　　名义限高 {number(heights["nominal_lid_limit_mm"])}{zone} mm')
             self.status.set("A、B 计算通过。导出时重新读取改版网格与图纸，保留前排两个定位孔。")
         else:
-            self.summary.set("已拦截　·　"+s["name"])
-            self.detail.set("　".join(r["reasons"][:2]))
+            self.summary.set("已拦截　·　"+selected["name"])
+            self.detail.set("　".join(result["reasons"][:2]))
             self.status.set("可保存诊断。请检查所选约束，未通过时不生成试件或改版壳体。")
 
     def run(self):
@@ -292,7 +319,13 @@ class JointWindow:
         dest = self.output_parent/datetime.now().strftime("%Y%m%d-%H%M%S-%f")
         self.status.set("复核工程与壳体版本，回读本次输出…")
         self.last = None
-        self.start("save",lambda:(publish(pair,result,dest),dest))
+        def export():
+            summary = publish(pair,result,dest)
+            files = dict(summary["files"])
+            for name in ("review.json","共壳设计评审.html"):
+                files[name] = digest(dest/name)
+            return summary, dest, files
+        self.start("save",export)
 
     def start(self,action,work):
         self.busy = True
@@ -304,7 +337,13 @@ class JointWindow:
                 q.put((action,work()))
             except Exception as exc:
                 q.put(("error",str(exc) or type(exc).__name__))
-        threading.Thread(target=perform,daemon=False).start()
+        try:
+            threading.Thread(target=perform,daemon=False).start()
+        except (RuntimeError,OSError) as exc:
+            self.busy = False
+            self.meter.stop()
+            self.reset("后台任务未启动，请重试。"+str(exc))
+            return
         self.top.after(45,self.poll)
 
     def poll(self):
@@ -322,7 +361,7 @@ class JointWindow:
             if event=="read":
                 self.accept_pair(data)
             elif event=="save":
-                summary,self.last = data
+                summary,self.last,self.report_hashes = data
                 self.status.set("已回读并保存试件与两版复核。" if summary["status"]=="pass" else "已保存诊断，未生成模型。")
                 self.sync()
             else:
@@ -330,7 +369,15 @@ class JointWindow:
             return
 
     def show(self,folder=False):
-        if not self.last:
+        if not self.last or self.busy or not self.verify_current():
+            return
+        try:
+            if any(digest(self.last/name)!=h for name,h in self.report_hashes.items()):
+                raise ValidationError("评审文件或试件已改变。")
+        except (OSError,ValidationError) as exc:
+            self.last = None
+            self.status.set(str(exc)+" 请重新导出到新目录。")
+            self.sync()
             return
         try:
             os.startfile(self.last if folder else self.last/"共壳设计评审.html")
