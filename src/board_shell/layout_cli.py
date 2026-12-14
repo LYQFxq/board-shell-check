@@ -24,7 +24,7 @@ def main(argv,root):
     replay.add_argument("--review",type=Path,help="两版共壳复核目录")
     run=cmd.add_parser("run",help="校核或搜索并导出独立结果目录")
     which=run.add_mutually_exclusive_group(required=True)
-    which.add_argument("--sample",choices=["lid","seven","triad"])
+    which.add_argument("--sample",choices=["lid","seven","triad","thermal"])
     which.add_argument("--plan",type=Path)
     run.add_argument("--review",type=Path,help="两版共壳复核目录")
     run.add_argument("--library",type=Path,help="模板可指定自建元件 JSON 库，已存快照优先")
@@ -55,7 +55,7 @@ def main(argv,root):
                     raise ValidationError("扩展库编号与内置库重复，请换编号。")
                 lib.update(extra)
             source=path/(args.sample+".json") if args.sample else args.plan
-            review=args.review or (path/"dual" if args.sample in ("lid","triad") else None)
+            review=args.review or (path/"dual" if args.sample in ("lid","triad","thermal") else None)
             scene,plan=open_plan(source,lib,review)
             if review and scene["kind"]!="dual":
                 raise ValidationError("这个方案使用自由内腔，不能同时指定 --review。")
@@ -63,7 +63,7 @@ def main(argv,root):
             payload["initial_issues"]=len(before["issues"])
             if args.auto:
                 parts=catalog(plan["parts"])
-                search=solve(scene,parts,plan["placements"],plan["rules"],plan["step"])
+                search=solve(scene,parts,plan["placements"],plan["rules"],plan["step"],cooling=plan["cooling"])
                 payload["search"]=search
                 n=(args.pick or 1)-1
                 if len(search["options"])<=n:
@@ -75,6 +75,11 @@ def main(argv,root):
             r=assess(scene,plan)
             payload.update(passed=r["passed"],issues=r["issues"],reserve=r["reserve"],changes=len(r["changes"]),
                            cooling=r["cooling"],placements=r["placements"],scene=scene["kind"])
+        if args.command in ("verify","run"):
+            active=result if args.command=="verify" else r
+            payload["mechanical_passed"]=active["passed"]
+            payload["thermal_status"]=((active["cooling"] or {}).get("thermal") or {}).get("status","not_evaluated")
+            payload["physical_test"]="pending"
         print(json.dumps(payload,ensure_ascii=False,allow_nan=False))
     except (OSError,ValueError,RuntimeError) as exc:
         parser.error(str(exc))

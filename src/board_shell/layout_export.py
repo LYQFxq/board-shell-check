@@ -32,6 +32,23 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
     from .layout_report import html
     report=assess(scene,plan)
     files={"plan.json":as_bytes(plan)}
+    thermal=(report["cooling"] or {}).get("thermal")
+    if thermal and thermal["cases"]:
+        from .thermal import FLAGS
+        stream=io.StringIO()
+        out=csv.writer(stream)
+        out.writerow(["版本","热负荷_W","目标_K","进风_C","滤棉","有效面积_mm2","倍率","参考_m3h","其余参考_Pa",
+                      "所需_m3h","工作点_m3h","静压_Pa","滤棉_Pa","其余_Pa","面速_ms","温升_K","排风_C",
+                      "余量_K","所需面积_mm2","直投影_pct","图纸进风总面积_mm2","其余参考压降可用预算_Pa","估算状态","实物验证"])
+        s=thermal["settings"]
+        for r in thermal["cases"]:
+            out.writerow([r["board"],r["watts"],report["cooling"]["rise"],s["ambient_c"],thermal["media"],
+                          s["area_mm2"] if s["media"]!="none" else "",s["factor"],s["ref_m3h"],r["loss_pa"],
+                          *(r[k] for k in ("required_m3h","flow_m3h","pressure_pa","filter_pa","path_pa",
+                                            "velocity_ms","rise_k","exhaust_c","margin_k","min_area_mm2")),
+                          report["cooling"]["projection_pct"][r["board"]],report["cooling"]["opening_mm2"],
+                          r["max_ref_loss_pa"],FLAGS[r["status"]],"待测"])
+        files["散热工况.csv"]=stream.getvalue().encode("utf-8-sig")
     if (not isinstance(modes,(tuple,list)) or len(modes)>2 or
         any(m not in ("panel","frame") for m in modes) or len(modes)!=len(set(modes))):
         raise ValidationError("请指定面板小样、孔位骨架或两者。")

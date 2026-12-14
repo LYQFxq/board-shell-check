@@ -31,6 +31,7 @@ class Editor:
     def __init__(self,parent,px,shelf,saved,cancel,item=None,editing=False,dispatch=None):
         self.px,self.shelf,self.saved,self.cancel,self.dispatch=px,shelf,saved,cancel,dispatch
         self.original=item["id"] if item and editing else None
+        self.saved_curve={k:item[k] for k in ("pq","pq_source") if item and editing and k in item}
         self.features=[]
         self.frame=f=ttk.Frame(parent,style="Ground.TFrame",padding=px(10))
         f.pack(fill="both",expand=True)
@@ -240,6 +241,7 @@ class Editor:
                       source=v["source"],holes=[],cuts=[],service=[])
             if data["kind"]=="fan":
                 data["free_air_m3h"]=v["flow"]
+                data.update(self.saved_curve)
             for role,row in self.features:
                 data[{"hole":"holes","service":"service"}.get(role,"cuts")].append(row)
             self.shelf.save(pattern(data),editing=self.original)

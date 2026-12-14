@@ -16,9 +16,16 @@ def paint(w,evt=None):
     W,H=c.winfo_width(),c.winfo_height()
     if not w.scene or W<60 or H<50:
         return
+    air=w.report and w.report.get("cooling")
+    show_air=air and w.notebook.select()==str(w.air) and not w.dirty and w.show_fixed.get()
+    w.vent_refs={(h["board"],h["ref"]) for port in [air,*air["intakes"]]
+                 if w.iso or w.view_face()==port["face"] for h in port["obstructions"]} if show_air else set()
     w.legend.set("左键拖动旋转    ·    滚轮缩放    ·    右键双击复位" if w.iso else
                  "虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
     c.configure(cursor="fleur" if w.iso else "arrow")
+    if w.vent_refs:
+        w.legend.set(w.legend.get()+"    ·    橙色为风口预留区内占位" if w.iso else
+                     "橙色为风口预留区内占位   ·   虚线为改前或 B 版   ·   mm")
     if w.iso:
         _isometric(w,W,H)
         return
@@ -45,8 +52,9 @@ def paint(w,evt=None):
         for m in w.scene["fixed"]:
             prior=m["board"]=="B"
             active=m["ref"]==w.focused
-            shape(projected(m,face),RED if active else "#a59ab7" if prior else "#92aec3",
-                  "" if not active else RED_BG,2 if active else 1,(3,3) if prior else ())
+            hit=(m["board"],m["ref"]) in w.vent_refs
+            shape(projected(m,face),RED if active else "#be6009" if hit else "#a59ab7" if prior else "#92aec3",
+                  RED_BG if active else "#fff0c9" if hit else "",2 if active or hit else 1,(3,3) if prior else ())
         for m in w.scene["protected"]:
             if m["face"]==face:
                 shape(m["shape"],"#903b9b","",2)
@@ -123,7 +131,8 @@ def _isometric(w,W,H):
     wire(wall,"#7892ad",1,(4,3))
     if w.show_fixed.get():
         for t in w.scene["fixed"]:
-            wire(points(t["box"]),RED if w.focused==t["ref"] else "#a0b2c6" if t["board"]!="B" else "#b7a4bd")
+            hit=(t["board"],t["ref"]) in w.vent_refs
+            wire(points(t["box"]),RED if w.focused==t["ref"] else "#be6009" if hit else "#a0b2c6" if t["board"]!="B" else "#b7a4bd",w.px(2) if hit else 1)
     if not w.report:
         return
     failed={i["part"] for i in w.report["issues"]}|{i["against"].split("/")[0] for i in w.report["issues"] if not i["board"]}

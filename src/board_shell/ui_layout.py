@@ -18,10 +18,11 @@ from .ui_layout_plot import paint
 from .ui_layout_form import build
 from .ui_module_editor import numbers, fmt, choose
 from .orbit import orbit_angles,zoom_step
+from .thermal import FLAGS
 from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
 
 
-def open_layout(app,joint=None):
+def open_layout(app,joint=None,*,sample="lid"):
     if app.busy or getattr(app,"print_page",None) or (joint and joint.busy):
         return None
     if getattr(app,"layout_page",None):
@@ -32,7 +33,7 @@ def open_layout(app,joint=None):
         (joint.status if joint else app.status_var).set(str(exc))
         return None
     app.layout_page=w
-    w.enter()
+    w.enter(sample)
     return w
 
 
@@ -70,7 +71,7 @@ class LayoutPage(Actions):
                 v.trace_add("write",self.mark_dirty)
         self.refreshing=False
 
-    def enter(self):
+    def enter(self,sample="lid"):
         self.title=self.top.title()
         self.focus=self.top.focus_get()
         self.layout=[(w,w.pack_info()) for w in self.top.pack_slaves()]
@@ -80,7 +81,7 @@ class LayoutPage(Actions):
         self.page.pack(fill="both",expand=True)
         self.active=True
         self.refresh_library("F40")
-        self.sample("lid",self.joint.last if self.joint else None)
+        self.sample(sample,self.joint.last if self.joint else None)
 
     def confirm(self,message):
         if self.top.state()=="withdrawn":
@@ -93,7 +94,7 @@ class LayoutPage(Actions):
     def close(self):
         if self.busy or not self.active:
             return False
-        if self.editor and not self.confirm("元件编辑尚未保存，确认退出吗？"):
+        if self.editor and not self.confirm("编辑尚未保存，确认退出吗？"):
             return False
         if not self.discard():
             return False
@@ -179,6 +180,8 @@ class LayoutPage(Actions):
         self.selected=""
         self.base=(plan.get("baseline") or baseline(plan)) if plan else None
         self.set_plan(plan)
+        if self.selected_row() and self.selected_row()["part"] in self.shelf.all:
+            self.refresh_library(self.selected_row()["part"])
         self.changed=False
         self.note("当前读取的是随包离线复核，未重新启动 EDA。可先看冲突，再点自动排位。" if label=="离线共壳样件" else
                   "选择库中元件加入安装面，或拖动未锁定件。自动排位保留已锁定位置。")
@@ -195,7 +198,23 @@ class LayoutPage(Actions):
         label=("当前两版复核" if review else "离线共壳样件") if name!="seven" else "七件示例 · 自由内腔"
         def read():
             return open_plan(source,self.shelf.builtin,root)
-        self.run(read,lambda out:self.load(*out,label),"正在核对元件和来源…")
+        def loaded(out):
+            self.load(*out,label)
+            if name=="thermal":
+                self.notebook.select(self.air)
+                self.note("先自动排位，再比较三个风扇位置。点右侧「风阻与温升」调整两版负荷与外置滤棉。",BLUE)
+        self.run(read,loaded,"正在核对元件和来源…")
+
+    def open_thermal(self):
+        from .ui_thermal import ThermalPage
+        if self.editor or self.busy or not self.apply():
+            return
+        if not self.plan or not self.plan["cooling"]:
+            return self.warn("请先放置带一个风口的风扇，在通风页选中其编号。")
+        if not self.guard():
+            return
+        self.page.pack_forget()
+        self.editor=ThermalPage(self)
 
     def set_plan(self,plan):
         self.plan=plan
@@ -218,8 +237,8 @@ class LayoutPage(Actions):
         fans=[m["id"] for m in self.rows if self.parts[m["part"]]["kind"]=="fan"]
         self.fan_box.configure(values=["关闭"]+fans)
         cooling=(plan and plan.get("cooling")) or dict(fan="关闭",watts=20,rise=10,depth=12)
-        for k,n in cooling.items():
-            self.v[k].set(n)
+        for k in ("fan","watts","rise","depth"):
+            self.v[k].set(cooling[k])
         self.refreshing=False
         self.refresh_view()
 
@@ -231,6 +250,8 @@ class LayoutPage(Actions):
         self.options=[]
         self.info.configure(foreground=AMBER)
         self.summary.set("待复核  ·  图上仍为应用前的位置")
+        self.air_text.set("输入已变化。重新复核后显示风量与投影。")
+        self.air_note.configure(foreground=AMBER)
         self.note("输入已更改。请先点应用并复核。自动排位和保存也会先检查输入。",AMBER)
         self.update_buttons()
 
@@ -257,7 +278,7 @@ class LayoutPage(Actions):
         self.last=None
         self.changed=True
         self.set_plan(plan)
-        self.note("位置和当时的尺寸快照已恢复。元件库保留最近保存的版本。")
+        self.note("已恢复位置、热工况和当时的尺寸快照。元件库保留最近保存的版本。")
 
     def undo(self):
         self.restore(self.history,self.future)
@@ -307,6 +328,9 @@ class LayoutPage(Actions):
             if v["fan"]!="关闭":
                 fan=key if v["fan"]==self.selected else v["fan"]
                 cooling=dict(fan=fan,**{k:val(v[k]) for k in ("watts","rise","depth")})
+                old=self.plan and self.plan["cooling"]
+                if old and old["fan"]==v["fan"] and "system" in old:
+                    cooling["system"]=deepcopy(old["system"])
             if not rows:
                 raise ValidationError("先从元件库放入一个元件，再修改排位条件。点撤销可取消当前输入。")
             plan=make_plan(scene,self.parts,rows,{k:v[k] for k in ("gap","wall","web")},v["step"],cooling,self.base)
@@ -341,7 +365,7 @@ class LayoutPage(Actions):
             return
         scene,plan,parts=self.scene,self.plan,self.parts
         def work():
-            return solve(scene,parts,plan["placements"],plan["rules"],plan["step"],self.stop.is_set)
+            return solve(scene,parts,plan["placements"],plan["rules"],plan["step"],self.stop.is_set,plan["cooling"])
         def solved(result):
             if not self.guard():
                 return
@@ -354,6 +378,8 @@ class LayoutPage(Actions):
             self.options=result["options"]
             self.pick(0)
             extra="已按规模调粗网格。" if result["coarsened"] else ""
+            if result.get("vent_sampled"):
+                extra+="风口按候选抽样。"
             self.note(f'检查 {result["tested"]} 个候选与组合。{extra}可点击方案对比，撤销可回到排位前。',BLUE)
         self.run(work,solved,"正在排位并检查空间约束…")
 
@@ -366,9 +392,15 @@ class LayoutPage(Actions):
         self.last=None
         self.changed=True
         self.set_plan(new)
+        self.show_option(index)
+
+    def show_option(self,index):
+        option=self.options[index]
         for j,b in enumerate(self.opt_buttons):
             b.configure(style="Tint.TButton" if j==index else "Compact.TButton")
         self.choice_label.set(f'方案 {index+1}   ·   移动合计 {option["travel_mm"]:.2f} mm   ·   转向 {option["turns"]} 件')
+        if "goal" in option:
+            self.choice_label.set(f'风扇余量 {option["fan_reserve"]:.2f} mm   ·   最大遮挡 {option["projection_pct"]:.1f}%   ·   总移动 {option["travel_mm"]:.1f} mm')
 
     def update_buttons(self):
         enable(self.undo_button,bool(self.history or self.dirty))
@@ -380,6 +412,8 @@ class LayoutPage(Actions):
         for i,b in enumerate(self.opt_buttons):
             enable(b,i<len(self.options))
             b.configure(text=f'{i+1}  余量 {self.options[i]["reserve"]:.2f}' if i<len(self.options) else f"方案 {i+1}")
+            if i<len(self.options) and "goal" in self.options[i]:
+                b.configure(text=f'{i+1}  {self.options[i]["goal"]}')
         if not self.options:
             for b in self.opt_buttons:
                 b.configure(style="Compact.TButton")
@@ -422,9 +456,20 @@ class LayoutPage(Actions):
                 (f"向内投影有 {len(obstacles)} 个障碍\n"+hits if hits else "当前预留深度未见占位。")+
                 "\n\n近海平面估算，仅计通风带走的热量。实际风量、回风与温升待实测。")
             alert=obstacles or air["status"]!="unverified"
+            th=air.get("thermal")
+            if th:
+                rows=[f'{r["board"]}   {r["flow_m3h"]:.2f} m³/h   ↑{r["rise_k"]:.2f} K'
+                      if r["flow_m3h"] is not None else r["board"]+"   需补测" for r in th["cases"]]
+                blocked="   ".join(f"{k} {v:.1f}%" for k,v in air["projection_pct"].items())
+                model=next(r["part"] for r in self.rows if r["id"]==air["fan"])
+                capacity=f'进风窗 {air["opening_mm2"]:.0f} mm²' if air["intakes"] else "未绑定进风框"
+                self.air_text.set("\n".join([model+"  ·  "+FLAGS[th["status"]],*rows,"风扇投影  "+blocked,capacity,
+                    ("遇到 "+hits) if hits else "预留范围内未见占位",
+                    "上方热负荷为 A 版，B 版在详情中设置。" if self.scene["kind"]=="dual" else "仅为空气温升估算。"]))
+                alert=obstacles or th["status"]!="estimate" or any(r["over_rated"] for r in th["cases"])
             self.air_note.configure(foreground=AMBER if alert else INK)
             if alert:
-                self.summary.set(text+"   ·   通风待查")
+                self.summary.set(text+"   ·   "+(FLAGS[th["status"]] if th and th["status"]!="estimate" else "通风待查"))
         else:
             self.air_note.configure(foreground=MUTED)
             self.air_text.set("选择带单个风口的风扇。输入由通风带走的热量和可接受的空气温升。留空长度从风扇内侧起算。")
@@ -480,6 +525,7 @@ class LayoutPage(Actions):
                 self.face.set(FACES[self.selected_row()["face"]])
             return self.warn("先应用位置修改或撤销。")
         self.iso=False
+        enable(self.home_button,False)
         self.selection_drag=None
         self.view_button.configure(text="轴测")
         match=next((r["id"] for r in self.rows if r["face"]==self.view_face()),"")
@@ -505,6 +551,7 @@ class LayoutPage(Actions):
     def switch_view(self):
         self.selection_drag=None
         self.iso=not self.iso
+        enable(self.home_button,self.iso)
         self.view_button.configure(text="平面" if self.iso else "轴测")
         self.paint()
 

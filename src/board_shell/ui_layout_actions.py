@@ -13,6 +13,7 @@ from .layout_export import write_bundle
 from .module_library import KINDS
 from .ui_module_editor import Editor, numbers
 from .ui_theme import GREEN, AMBER, BLUE
+from .thermal import FLAGS
 
 
 class Actions:
@@ -276,8 +277,11 @@ class Actions:
             self.last=result["path"]
             self.changed=False
             self.update_buttons()
-            self.note(("已复核导出  " if result["passed"] else "已导出问题报告，无底图或试件  ")+str(self.last),
-                      GREEN if result["passed"] else AMBER)
+            th=(self.report["cooling"] or {}).get("thermal")
+            info=("机械复核已导出  " if result["passed"] else "已导出问题报告，无底图或试件  ")
+            if th:
+                info+="散热估算 · "+FLAGS[th["status"]]+"  "
+            self.note(info+str(self.last),GREEN if result["passed"] and not th else AMBER)
         self.run(task,done,"正在回读底图、试件与方案…")
 
     def show_folder(self):

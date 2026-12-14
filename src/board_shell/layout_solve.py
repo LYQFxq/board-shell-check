@@ -59,7 +59,7 @@ def _shortlist(rows,n):
     return kept
 
 
-def solve(scene,library,placements,rules=None,step=2,stop=None):
+def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None):
     """At most three checked alternatives. No automatic part substitution or mutation of inputs."""
     parts,rows,rules=setup(scene,library,placements,rules)
     step=val(step,"排位步长",.1,500)
@@ -128,4 +128,60 @@ def solve(scene,library,placements,rules=None,step=2,stop=None):
         if not audited["passed"]:
             raise ValidationError("排位复核不一致，请重新读取。")
         options.append(dict(placements=selected,travel_mm=travel,turns=turns,reserve=audited["reserve"]))
+    if cooling and "system" in cooling and options:
+        options=_fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick)
     return done(options)
+
+
+def _fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick):
+    """Keep the mechanical solution. Compare fan changes with all other placements held fixed."""
+    from .layout_cooling import screen
+    key=cooling["fan"]
+    original=next(p for p in rows if p["id"]==key)
+    if original["locked"]:
+        return options
+    reference=options[0]["placements"]
+    peers=[member(scene,parts[p["part"]],p) for p in reference if p["id"]!=key]
+    part=parts[original["part"]]
+    simple={k:v for k,v in cooling.items() if k!="system"}
+    valid=[]
+    for c in _candidates(scene,part,original,step,rules["wall"],stats):
+        tick()
+        m=member(scene,part,c)
+        bad,worst=inspect_one(scene,m,peers,rules,quick=True)
+        if not bad:
+            valid.append((c,worst["reserve"]))
+    # Bound exact union evaluations even when a very large wall has many legal centres.
+    stats["vent_sampled"]=len(valid)>128
+    if len(valid)>128:
+        high=max(valid,key=lambda x:x[1])
+        valid=[valid[round(i*(len(valid)-1)/126)] for i in range(127)]+[high]
+    first=next(p for p in reference if p["id"]==key)
+    _,reserve=inspect_one(scene,member(scene,part,first),peers,rules)
+    ranked=[]
+    for c,clear in [(first,reserve["reserve"])]+valid:
+        tick()
+        m=member(scene,part,c)
+        air=screen(scene,parts,dict(members=[*peers,m]),simple,inlets=False)
+        ranked.append((max(air["projection_pct"].values()),-clear,dist(c["uv"],original["uv"]),c))
+    scored=[]
+    def keep(item,goal):
+        pct,negative,_,c=item
+        chosen=[c if p["id"]==key else p for p in reference]
+        if any(chosen==o["placements"] for o in scored):
+            return
+        audit=check(scene,parts,chosen,rules)
+        if not audit["passed"]:
+            raise ValidationError("风口排位未通过机械复核，请重读方案。")
+        scored.append(dict(placements=chosen,goal=goal,projection_pct=pct,fan_reserve=-negative,
+                           reserve=audit["reserve"],travel_mm=sum(dist(a["uv"],b["uv"]) for a,b in zip(rows,chosen)),
+                           turns=sum(a["turn"]!=b["turn"] for a,b in zip(rows,chosen))))
+    keep(ranked[0],"机械优先")
+    keep(min(ranked,key=lambda r:r[:3]),"少遮挡")
+    keep(min(ranked,key=lambda r:(r[1],r[0],r[2])),"风扇余量")
+    for option in options[1:]:
+        if len(scored)==3:
+            break
+        if not any(o["placements"]==option["placements"] for o in scored):
+            scored.append(option)
+    return scored

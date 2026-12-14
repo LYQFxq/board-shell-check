@@ -192,5 +192,10 @@ def check(scene,library,placements,rules=None):
         issues.extend(problems)
         closest.append(worst)
         members.append(m)
+    # Report each collision once, but a later part can constrain an earlier one too.
+    for i,m in enumerate(members[:-1]):
+        _,later=inspect_one(scene,m,members[i+1:],settings)
+        if later["reserve"]<closest[i]["reserve"]:
+            closest[i]=later
     return dict(passed=not issues,rules=settings,placements=rows,members=members,issues=issues,
                 closest=closest,reserve=min(c["reserve"] for c in closest))

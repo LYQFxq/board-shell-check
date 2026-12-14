@@ -1,0 +1,77 @@
+{
+  "schema": "board-shell/plan-1",
+  "units": "mm",
+  "space": "dual",
+  "placements": [
+    {
+      "id": "FAN1",
+      "part": "AFB0412VA",
+      "uv": [
+        60,
+        50
+      ],
+      "face": "top"
+    },
+    {
+      "id": "LENS",
+      "part": "CAM44",
+      "uv": [
+        60,
+        50
+      ],
+      "face": "bottom",
+      "locked": true
+    },
+    {
+      "id": "POWER",
+      "part": "AUX",
+      "uv": [
+        42,
+        20
+      ],
+      "face": "front"
+    },
+    {
+      "id": "REAR",
+      "part": "INTAKE70",
+      "uv": [
+        60,
+        16
+      ],
+      "face": "back",
+      "locked": true
+    },
+    {
+      "id": "SIDE",
+      "part": "INTAKE50",
+      "uv": [
+        50,
+        16
+      ],
+      "face": "right",
+      "locked": true
+    }
+  ],
+  "rules": {
+    "gap": 1,
+    "wall": 0.25,
+    "web": 1
+  },
+  "step": 2,
+  "cooling": {
+    "fan": "FAN1",
+    "watts": 10.7,
+    "rise": 8,
+    "depth": 10,
+    "system": {
+      "ambient_c": 30,
+      "media": "350",
+      "factor": 1.0,
+      "area_mm2": 900,
+      "ref_m3h": 6,
+      "loss_pa": 6,
+      "loss_pa_b": 10,
+      "watts_b": 16.8
+    }
+  }
+}

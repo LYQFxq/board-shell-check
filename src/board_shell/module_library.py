@@ -7,7 +7,7 @@ from .core import ValidationError, _number
 from .input_guard import read_object
 
 
-KINDS={"fan":"风扇","camera":"摄像头","display":"显示屏","battery":"电池盒",
+KINDS={"fan":"风扇","intake":"进风框","camera":"摄像头","display":"显示屏","battery":"电池盒",
        "connector":"接口","switch":"开关","other":"自定义"}
 
 
@@ -67,8 +67,21 @@ def distance2(a,b):
     return math.hypot(max(dx,0),max(dy,0))+min(max(dx,dy),0)-r
 
 
+def pressure_curve(raw,free):
+    """One stable branch only. Flow in m³/h, static pressure in Pa."""
+    if not isinstance(raw,list) or not 3<=len(raw)<=256:
+        raise ValidationError("风扇曲线需要 3 至 256 个点，含堵转和自由送风两端。")
+    pts=[vec(row,2,"风扇曲线 m³/h、Pa",0,1e6) for row in raw]
+    if (pts[0][0]!=0 or pts[0][1]<=0 or pts[-1][1]!=0 or free<=0
+            or not math.isclose(pts[-1][0],free,rel_tol=1e-7,abs_tol=1e-9)):
+        raise ValidationError("核对风扇曲线单位和端点。起点为零风量，终点为已填自由风量、零静压。")
+    if any(q>=Q or p<P or p<=0 for (q,p),(Q,P) in zip(pts,pts[1:])):
+        raise ValidationError("仅支持风量严格递增、静压不回升的单支曲线。请核对重复点和失速区。")
+    return pts
+
+
 def pattern(raw):
-    fields(raw,("id","kind","size","name","source","holes","cuts","service","free_air_m3h"))
+    fields(raw,("id","kind","size","name","source","holes","cuts","service","free_air_m3h","pq","pq_source"))
     key=ident(raw.get("id"))
     name=caption(raw.get("name"))
     note=caption(raw.get("source"),"依据",410)
@@ -100,10 +113,15 @@ def pattern(raw):
                 raise ValidationError(f"{label} 与其他孔或窗相交。请核对尺寸及原点。")
             seen.append(s)
             result[group].append(s)
+    if kind=="intake" and len(result["cuts"])!=1:
+        raise ValidationError("每个进风框需要一个圆形或矩形进风窗。螺钉孔不计入进风面积。")
     if kind=="fan":
         result["free_air_m3h"]=val(raw.get("free_air_m3h",0),"自由风量",0,1e6)
-    elif "free_air_m3h" in raw:
-        raise ValidationError("仅风扇可填写自由风量。")
+        if "pq" in raw or "pq_source" in raw:
+            result["pq"]=pressure_curve(raw.get("pq"),result["free_air_m3h"])
+            result["pq_source"]=caption(raw.get("pq_source"),"风扇曲线来源",200)
+    elif any(k in raw for k in ("free_air_m3h","pq","pq_source")):
+        raise ValidationError("仅风扇可填写自由风量和风扇曲线。")
     return result
 
 

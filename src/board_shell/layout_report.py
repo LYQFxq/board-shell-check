@@ -5,6 +5,8 @@ import math
 from .layout import FACES, LABELS, plane, projection, shapes
 from .layout_dxf import projected, rect
 from .module_library import catalog
+from .thermal import FLAGS
+from .thermal_view import report_section
 
 
 def n(raw):
@@ -120,7 +122,7 @@ def html(scene,plan,doc):
     section("排布与最小余量",table("编号 元件 安装面 中心U 中心V 转角 状态 限制来源 余量mm",
         [(m["id"],lib[m["part"]]["name"],FACES[m["face"]],*map(n,m["uv"]),str(m["turn"])+"°",
           "锁定" if m["locked"] else "可调",i["board"]+" "+i["against"],n(i["reserve"])) for m,i in zip(members,r["closest"])])+
-        "<small>余量为实距减要求，按添加顺序列出与已放置项的最紧约束。零余量刚好达到设定下限。</small>")
+        "<small>余量为实距减要求。各件分别对全套装配查找最紧约束。零余量刚好达到设定下限。</small>")
     if r["changes"] or r["revisions"]:
         def show(src):
             return FACES[src["face"]]+" "+seq(src["shape"]) if src else "—"
@@ -132,10 +134,22 @@ def html(scene,plan,doc):
     if c:
         desc={"insufficient":"自由风量上限不足","unknown":"未提供自由风量","unverified":"实际工作点待实测"}[c["status"]]
         hits="、".join(f'{a["board"]} {escape(a["ref"])} 距 {n(a["distance_mm"])} mm' for a in c["obstructions"])
-        section("通风初筛　·　"+desc,
-            f'<p>{c["fan"]}　风口面积 {n(c["area_mm2"])} mm²，向内预留 {n(c["depth"])} mm。</p>'+
-            f'<p>需带走 {n(c["watts"])} W，允许温升 {n(c["rise"])} K。估算风量 3.1 × 热量 ÷ 温升 = {n(c["required_m3h"])} m³/h。自由风量 {n(c["free_air_m3h"]) if c["free_air_m3h"] else "未知"} m³/h。</p>'+
-            '<p class="notice">'+("直投影遇到 "+hits if hits else "指定范围内未见已建模障碍。")+'</p><small>'+c["limit"]+"</small>")
+        shadow="　".join(f'{k} {v:.2f}%' for k,v in c["projection_pct"].items())
+        section("风口与遮挡",
+            f'<p>{c["fan"]}　风口 {n(c["area_mm2"])} mm²，向内预留 {n(c["depth"])} mm。自由风量 {n(c["free_air_m3h"]) if c["free_air_m3h"] else "未知"} m³/h。</p>'+
+            f'<p>投影覆盖估算　{shadow}。相交区域每版只计一次。此比例不能换算为风量损失。</p>'+
+            '<p class="notice">'+("直投影遇到 "+hits if hits else "指定范围内未见已建模障碍。")+'</p>')
+        if c["intakes"]:
+            section("进风框与外贴面积",table("进风框 安装面 开窗mm² 预留区投影覆盖 最近占位",[
+                (o["id"],FACES[o["face"]],n(o["area_mm2"]),"　".join(f"{k} {v:.2f}%" for k,v in o["projection_pct"].items()),
+                 "、".join(sorted(set(i["ref"] for i in o["obstructions"]))) or "无") for o in c["intakes"]])+
+                f'<p>开窗合计 {n(c["opening_mm2"])} mm²。平贴滤棉的有效迎风面积还应扣除压边和遮挡。外部安装空间需另测。</p>')
+        if "thermal" in c:
+            section("风阻与温升　·　"+FLAGS[c["thermal"]["status"]],report_section(c,table))
+        else:
+            section("通风初筛　·　"+desc,
+                f'<p>需带走 {n(c["watts"])} W，允许温升 {n(c["rise"])} K。估算风量 3.1 × 热量 ÷ 温升 = {n(c["required_m3h"])} m³/h。</p>'+
+                '<small>'+c["limit"]+"</small>")
     if ok:
         section('孔窗坐标　/　<a href="孔窗坐标.csv">CSV 表格 ↗</a>',table("特征 面 类型 U V 尺寸mm",
             [(label,FACES[m["face"]],"安装孔" if "/H" in label else "开窗",n(h[0]),n(h[1]),("Ø" if len(h)==3 else "")+seq(h[2:]))
