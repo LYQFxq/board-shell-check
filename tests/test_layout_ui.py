@@ -50,7 +50,7 @@ class LayoutControls(unittest.TestCase):
         saved=[]
         e=Editor(self.root,self.app._px,shelf,saved.append,lambda:None)
         e.load_scan(inspect_module(SAMPLES/"camera-44.stl"))
-        e.vars["id"].set("CAM44")
+        e.vars["id"].set("MYCAM44")
         e.vars["name"].set("偏心镜头")
         e.vars["kind"].set("摄像头")
         e.save_button.invoke()
@@ -60,8 +60,8 @@ class LayoutControls(unittest.TestCase):
         e.table.selection_set("2")
         e.to_window.invoke()
         e.save_button.invoke()
-        self.assertEqual(saved,["CAM44"],e.status.get())
-        p=Shelf(SAMPLES/"modules.json").all["CAM44"]
+        self.assertEqual(saved,["MYCAM44"],e.status.get())
+        p=Shelf(SAMPLES/"modules.json").all["MYCAM44"]
         self.assertEqual(p["cuts"],[[3,0,12]])
         self.assertEqual(len(p["holes"]),4)
         e.frame.destroy()
