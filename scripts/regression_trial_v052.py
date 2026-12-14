@@ -5,6 +5,7 @@ No application modules, network, slicer, print service or remote repository are 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 import math
@@ -13,24 +14,45 @@ from pathlib import Path
 import struct
 import subprocess
 
-from regression_cohousing_v050 import read, sha, tree, verify_mesh
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text("utf-8-sig"))
+
+
+def tree(path):
+    return {p.relative_to(path).as_posix():sha(p) for p in sorted(path.rglob("*")) if p.is_file()}
 
 
 def independent_mesh(path, report):
-    info=verify_mesh(path,report["size_mm"])
-    assert abs(info["volume_mm3"]-report["volume_mm3"]) < .00001
+    data=path.read_bytes()
+    count,=struct.unpack_from("<I",data,80)
+    assert count>0 and len(data)==84+50*count
     offset=report["origin_mm"]
     triangles=[]
     neighbors={}
-    for t in struct.iter_unpack("<12fH",path.read_bytes()[84:]):
+    volumes=[]
+    for t in struct.iter_unpack("<12fH",data[84:]):
         a,b,c=t[3:6],t[6:9],t[9:12]
         u,v=tuple(i-j for i,j in zip(b,a)),tuple(i-j for i,j in zip(c,a))
         normal=tuple(u[i-2]*v[i-1]-u[i-1]*v[i-2] for i in range(3))
         assert math.hypot(*normal)>0
         assert sum(x*y for x,y in zip(t[:3],normal)) > .99998*math.hypot(*normal)
+        volumes.append(sum(p*n for p,n in zip(a,normal))/6.)
         for e in ((a,b),(b,c),(c,a)):
+            assert e not in neighbors
             neighbors[e]=len(triangles)
         triangles.append((a,b,c))
+    assert all((q,p) in neighbors for p,q in neighbors)
+    mesh_points={p for p,q in neighbors}
+    spans=[max(axis)-min(axis) for axis in zip(*mesh_points)]
+    assert math.dist(spans,report["size_mm"])<.00002
+    volume=math.fsum(volumes)
+    assert volume>0 and abs(volume-report["volume_mm3"])<.00001
+    info=dict(volume_mm3=volume,edge_pairs=len(neighbors)//2,triangles=count,vertices=len(mesh_points),
+              dimensions_mm=spans,oriented_edges_paired=True)
     todo,seen=[0],set()
     while todo:
         i=todo.pop()
