@@ -130,6 +130,8 @@ def build(w):
     c.bind("<Button-1>",w.press)
     c.bind("<B1-Motion>",w.drag)
     c.bind("<ButtonRelease-1>",w.release)
+    c.bind("<MouseWheel>",w.zoom_iso)
+    c.bind("<Double-Button-3>",w.home_iso)
     ttk.Label(center,textvariable=w.legend,style="Muted.TLabel",width=6).pack(fill="x",pady=p(3))
     tree=ttk.Frame(center)
     tree.pack(fill="x")

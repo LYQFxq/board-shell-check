@@ -9,6 +9,7 @@ from .core import ValidationError,_number
 from .stl import BASES
 from .trial import Hole
 from .trial_report import view_angles
+from .orbit import orbit_angles,zoom_step
 from .ui_theme import BLUE, FACE, RED, WHITE
 from . import ui_print_canvas as drawing
 
@@ -22,7 +23,17 @@ class CanvasActions:
     def home_view(self):
         self.center,self.zoom_scale = None,1.
         self.paint_plan()
+        self.home_mesh()
+
+    def home_mesh(self,event=None):
+        self.mesh_zoom=1.
         self.orient(None)
+
+    def zoom_mesh(self,event):
+        if self.trial and not self.drag3 and not self.busy:
+            self.mesh_zoom=zoom_step(self.mesh_zoom,event.delta)
+            self.request_mesh()
+        return "break"
 
     def zoom(self,event):
         if not self.part or not self.transform or not event.delta:
@@ -49,6 +60,7 @@ class CanvasActions:
             drawing.model(self)
 
     def orient(self,angle):
+        self.drag3=None
         self.yaw,self.pitch = view_angles(self.trial.report) if self.trial else (205,38)
         if angle is not None:
             face = self.current_side() if self.mode=="frame" and angle==0 else None
@@ -56,15 +68,18 @@ class CanvasActions:
         self.request_mesh()
 
     def start_orbit(self,event):
-        self.drag3 = (event.x,event.y,self.yaw,self.pitch)
+        self.drag3 = (event.x,event.y,self.yaw,self.pitch) if self.trial and not self.busy else None
 
     def orbit(self,event):
         if not self.drag3 or not self.trial:
             return
         x,y,yaw,pitch = self.drag3
-        self.yaw = (yaw-(event.x-x)*.6)%360
-        self.pitch = max(-90,min(90,pitch+(event.y-y)*.6))
+        self.yaw,self.pitch=orbit_angles(yaw,pitch,event.x-x,event.y-y,sense=-1,slop=self.px(3))
         self.request_mesh()
+
+    def end_orbit(self,event):
+        self.orbit(event)
+        self.drag3=None
 
     def start_pick(self,event):
         self.drag2 = None

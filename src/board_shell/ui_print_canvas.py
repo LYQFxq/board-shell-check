@@ -276,10 +276,12 @@ def model(w):
     area_w,area_h = width-px(18),height-px(65)
     scale = min(1., math.sqrt(1550000/(area_w*area_h)))
     iw,ih=int(area_w*scale),int(area_h*scale)
-    rgb = raster(w.trial.triangles,iw,ih,w.yaw,w.pitch,padding=min(px(15),iw//5,ih//5))
+    rgb = raster(w.trial.triangles,iw,ih,w.yaw,w.pitch,padding=min(px(15),iw//5,ih//5),
+                 orbit_zoom=w.mesh_zoom)
     w.photo = tk.PhotoImage(master=c,data=f"P6\n{iw} {ih}\n255\n".encode()+rgb,format="PPM")
     c.create_image(width//2,height//2+px(3),image=w.photo)
     _tag(c,px,px(14),px(12),"打印试件   /   STL 回读")
-    c.create_text(width-px(13),px(13),anchor="ne",text="拖动旋转",font=(FACE,9),fill=MUTED)
+    label="拖动旋转   滚轮缩放   " if width>=px(332) else ""
+    c.create_text(width-px(13),px(13),anchor="ne",text=label+f"{w.mesh_zoom:.0%}",font=(FACE,9),fill=MUTED)
     c.create_text(width//2,height-px(15),fill=DARK,font=(FACE,9,"bold"),
                   text=" × ".join(f"{n:.2f}" for n in w.trial.report["size_mm"])+"  mm")

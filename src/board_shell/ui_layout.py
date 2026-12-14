@@ -17,6 +17,7 @@ from .ui_layout_actions import Actions
 from .ui_layout_plot import paint
 from .ui_layout_form import build
 from .ui_module_editor import numbers, fmt, choose
+from .orbit import orbit_angles,zoom_step
 from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
 
 
@@ -52,6 +53,7 @@ class LayoutPage(Actions):
         self.selected=self.focused=self.origin_label=""
         self.rows,self.parts,self.history,self.future,self.options=[],{},[],[],[]
         self.yaw,self.pitch=32,27
+        self.iso_zoom=1.
         def s(text=""):
             return tk.StringVar(self.top,text)
         self.status,self.scene_label,self.part_label,self.count,self.pick_part=s(),s(),s(),s(),s()
@@ -167,6 +169,8 @@ class LayoutPage(Actions):
         self.top.after(24,poll)
 
     def load(self,scene,plan,label):
+        self.selection_drag=None
+        self.yaw,self.pitch,self.iso_zoom=32,27,1.
         self.scene,self.origin_label=scene,label
         self.history.clear()
         self.future.clear()
@@ -377,6 +381,8 @@ class LayoutPage(Actions):
             enable(b,i<len(self.options))
             b.configure(text=f'{i+1}  余量 {self.options[i]["reserve"]:.2f}' if i<len(self.options) else f"方案 {i+1}")
         if not self.options:
+            for b in self.opt_buttons:
+                b.configure(style="Compact.TButton")
             self.choice_label.set("自动排位最多给出三组可复核位置。")
 
     def refresh_view(self):
@@ -459,7 +465,6 @@ class LayoutPage(Actions):
             self.v["locked"].set(False)
             self.v["rotate"].set(False)
         self.refreshing=False
-        self.legend.set("虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
         self.paint()
 
     def select_row(self,event=None):
@@ -475,6 +480,7 @@ class LayoutPage(Actions):
                 self.face.set(FACES[self.selected_row()["face"]])
             return self.warn("先应用位置修改或撤销。")
         self.iso=False
+        self.selection_drag=None
         self.view_button.configure(text="轴测")
         match=next((r["id"] for r in self.rows if r["face"]==self.view_face()),"")
         self.focused=""
@@ -497,18 +503,32 @@ class LayoutPage(Actions):
         self.note(msg,RED if i["reserve"]<-1e-7 else INK)
 
     def switch_view(self):
+        self.selection_drag=None
         self.iso=not self.iso
         self.view_button.configure(text="平面" if self.iso else "轴测")
         self.paint()
 
+    def home_iso(self,event=None):
+        if self.iso:
+            self.selection_drag=None
+            self.yaw,self.pitch,self.iso_zoom=32,27,1.
+            self.paint()
+        return "break"
+
+    def zoom_iso(self,event):
+        if self.iso and not self.selection_drag and not self.busy:
+            self.iso_zoom=zoom_step(self.iso_zoom,event.delta)
+            self.paint()
+        return "break"
+
     def press(self,e):
         self.selection_drag=None
-        if self.busy or not self.report or self.dirty:
+        if self.busy:
             return
         if self.iso:
             self.selection_drag=(e.x,e.y,self.yaw,self.pitch)
             return
-        if not self.to_uv:
+        if not self.to_uv or not self.report or self.dirty:
             return
         a,b=self.to_uv(e.x,e.y)
         for key,(l,t,r,B) in reversed(self.hitboxes):
@@ -524,8 +544,7 @@ class LayoutPage(Actions):
             return
         x,y,u,v=self.selection_drag
         if self.iso:
-            self.yaw=(u+.35*(e.x-x))%360
-            self.pitch=min(85,max(-70,v+.4*(e.y-y)))
+            self.yaw,self.pitch=orbit_angles(u,v,e.x-x,e.y-y,slop=self.px(3))
             self.paint()
             return
         if self.to_uv:
@@ -537,9 +556,13 @@ class LayoutPage(Actions):
     def release(self,e):
         if not self.selection_drag:
             return
+        if self.iso:
+            self.drag(e)
+            self.selection_drag=None
+            return
         a,b,u,v=self.selection_drag
         self.selection_drag=None
-        if not self.iso and self.to_uv:
+        if self.to_uv:
             x,y=self.to_uv(e.x,e.y)
             self.canvas.delete("target")
             if math.hypot(x-a,y-b)>.005:

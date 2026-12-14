@@ -6,6 +6,7 @@ import struct
 import zlib
 
 from .ui_mesh import shade_mesh
+from .orbit import frame
 from .stl import _cross3
 
 BACKGROUND = (246, 249, 252)
@@ -21,7 +22,7 @@ def _palette(tone):
 _CHANNELS = tuple(bytes(ch) for ch in zip(*[_palette(i) for i in range(256)]))
 
 
-def raster(triangles, width, height, azimuth=24., elevation=41., padding=16):
+def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, orbit_zoom=None):
     """Orthographic view from the front-right. Z-buffer uses every triangle."""
     a, e = math.radians(azimuth), math.radians(elevation)
     co, si, ce, se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
@@ -30,12 +31,19 @@ def raster(triangles, width, height, azimuth=24., elevation=41., padding=16):
         d = x*si-y*co
         return x*co+y*si, d*se-z*ce, d*ce+z*se
     coords = {p:project(p) for t in triangles for p in t}
-    x0 = min(p[0] for p in coords.values())
-    y0 = min(p[1] for p in coords.values())
-    dx = max(p[0] for p in coords.values())-x0
-    dy = max(p[1] for p in coords.values())-y0
-    scale = min((width-padding*2)/max(dx, 1e-9), (height-padding*2)/max(dy, 1e-9))
-    left, top = (width-dx*scale)/2, (height-dy*scale)/2
+    if orbit_zoom is not None:
+        box=tuple(op(p[i] for p in coords) for op in (min,max) for i in range(3))
+        center,scale=frame(box,width,height,padding,orbit_zoom)
+        x0,y0,_=project(center)
+        left,top=width/2,height/2
+    else:
+        # Static report pictures can use their entire printable area.
+        x0 = min(p[0] for p in coords.values())
+        y0 = min(p[1] for p in coords.values())
+        dx = max(p[0] for p in coords.values())-x0
+        dy = max(p[1] for p in coords.values())-y0
+        scale = min((width-padding*2)/max(dx, 1e-9), (height-padding*2)/max(dy, 1e-9))
+        left, top = (width-dx*scale)/2, (height-dy*scale)/2
     vertices = {p:((u-x0)*scale+left, (v-y0)*scale+top, d*scale) for p,(u,v,d) in coords.items()}
     def faces():
         for t in triangles:

@@ -4,6 +4,7 @@ import math
 from .layout import FACES, projection, plane, shapes, LABELS
 from .layout_dxf import projected,rect
 from .module_library import box2
+from .orbit import frame
 from .ui_theme import INK, BLUE, BLUE_BG, GREEN, GREEN_BG, RED, RED_BG, AMBER, MUTED, WHITE, FACE
 
 
@@ -15,6 +16,9 @@ def paint(w,evt=None):
     W,H=c.winfo_width(),c.winfo_height()
     if not w.scene or W<60 or H<50:
         return
+    w.legend.set("左键拖动旋转    ·    滚轮缩放    ·    右键双击复位" if w.iso else
+                 "虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
+    c.configure(cursor="fleur" if w.iso else "arrow")
     if w.iso:
         _isometric(w,W,H)
         return
@@ -99,16 +103,16 @@ def paint(w,evt=None):
 def _isometric(w,W,H):
     c=w.canvas
     box=w.scene["box"]
+    center,unit=frame(box,W,H,w.px(18),w.iso_zoom)
     az,el=math.radians(w.yaw),math.radians(w.pitch)
     ca,sa,ce,se=math.cos(az),math.sin(az),math.cos(el),math.sin(el)
     def project(v):
-        x,y,z=(v[i]-(box[i]+box[i+3])/2 for i in range(3))
+        x,y,z=(v[i]-center[i] for i in range(3))
         depth=x*sa+y*ca
         return (x*ca-y*sa,-(depth*se+z*ce),depth*ce-z*se)
     def points(b):
         return [project(p) for p in product(*zip(b,b[3:]))]
     wall=points(box)
-    unit=max(.01,min((W-46)/(2*max(abs(p[0]) for p in wall)),(H-42)/(2*max(abs(p[1]) for p in wall))))
     def xy(pt):
         return W/2+pt[0]*unit,H/2+pt[1]*unit
     def wire(pts,hue,width=1,dash=()):
@@ -116,21 +120,56 @@ def _isometric(w,W,H):
             for j in (1,2,4):
                 if i&j==0:
                     c.create_line(*xy(pts[i]),*xy(pts[i|j]),fill=hue,width=width,dash=dash)
-    wire(wall,"#99adc3",1,(3,4))
+    wire(wall,"#7892ad",1,(4,3))
     if w.show_fixed.get():
         for t in w.scene["fixed"]:
             wire(points(t["box"]),RED if w.focused==t["ref"] else "#a0b2c6" if t["board"]!="B" else "#b7a4bd")
     if not w.report:
         return
-    failed={i["part"] for i in w.report["issues"]}
-    order=sorted(w.report["members"],key=lambda m:project(m["box"])[2],reverse=True)
+    failed={i["part"] for i in w.report["issues"]}|{i["against"].split("/")[0] for i in w.report["issues"] if not i["board"]}
+    def middle(b):
+        return [(v+V)/2 for v,V in zip(b,b[3:])]
+    order=sorted(w.report["members"],key=lambda m:project(middle(m["box"]))[2],reverse=True)
+    labels=[]
     for m in order:
         for b in m["service"]:
             wire(points(b),"#c88a24",1,(3,2))
         vertices=points(m["box"])
         color=RED if m["id"] in failed else BLUE if m["id"]==w.selected else GREEN
         wire(vertices,color,w.px(2) if m["id"]==w.selected else 1)
-        center=[(v+V)/2 for v,V in zip(m["box"],m["box"][3:])]
-        a,b=xy(project(center))
-        c.create_text(a,b,text=m["id"],fill=color,font=(FACE,9,"bold"))
-    c.create_text(8,8,text="占位包络   /   拖动旋转",font=(FACE,9),fill=INK,anchor="nw")
+        a,b=xy(project(middle(m["box"])))
+        labels.append((a,b,m["id"],color))
+    _callouts(w,W,H,labels)
+    c.create_text(w.px(10),w.px(8),text="占位包络",font=(FACE,9,"bold"),fill=INK,anchor="nw")
+    c.create_text(W-w.px(10),w.px(8),text=f"{w.iso_zoom:.0%}",font=(FACE,9,"bold"),fill=INK,anchor="ne")
+
+
+def _callouts(w,W,H,labels):
+    """Prioritise the selected part, then offset overlapping labels with leaders."""
+    c,p=w.canvas,w.px
+    occupied=[]
+    for x,y,name,color in sorted(labels,key=lambda row:row[2]!=w.selected):
+        if not (0<=x<=W and 0<=y<=H):
+            continue
+        tag=c.create_text(x,y,text=name,font=(FACE,9,"bold"),fill=color,tags="part-label")
+        a,b,A,B=c.bbox(tag)
+        rx,ry=(A-a)/2+p(5),(B-b)/2+p(2)
+        cx=min(W-rx-2,max(rx+2,x))
+        gap=2*ry+p(4)
+        for n in (0,-1,1,-2,2,-3,3,-4,4,-5,5,-6,6,-7,7):
+            cy=min(H-ry-2,max(ry+p(26),y+n*gap))
+            rect=(cx-rx,cy-ry,cx+rx,cy+ry)
+            if rect[0]<0 or rect[1]<p(24) or any(
+                rect[0]<u and rect[2]>l and rect[1]<v and rect[3]>t for l,t,u,v in occupied):
+                continue
+            occupied.append(rect)
+            if abs(cy-y)>ry:
+                leader=c.create_line(x,y,cx,cy,fill=color,tags="part-leader")
+                c.tag_lower(leader,tag)
+            c.coords(tag,cx,cy)
+            bg=c.create_rectangle(*rect,fill=WHITE,outline=color if name==w.selected else "#d8e2ed",
+                                  tags="part-badge")
+            c.tag_lower(bg,tag)
+            break
+        else:
+            c.delete(tag)

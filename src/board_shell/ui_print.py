@@ -68,6 +68,7 @@ class PrintPage(CanvasActions):
         self.busy = self.pending_scan = self.active = False
         self.updating = True
         self.yaw,self.pitch,self.zoom_scale = 205,38,1.
+        self.mesh_zoom=1.
         self.center = self.paint_id = self.drag2 = self.drag3 = self.transform = None
         self.mode,self.view,self.layout = "frame","XY","both"
         def s(text=""):
@@ -655,6 +656,8 @@ class PrintPage(CanvasActions):
 
     def ready(self,trial):
         self.trial=trial
+        self.mesh_zoom=1.
+        self.drag3=None
         self.paths=self.proof=None
         r=trial.report
         caution=bool(r["unverified"] or any(b["status"]!="within" for b in r["boards"].values())

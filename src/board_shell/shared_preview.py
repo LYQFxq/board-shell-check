@@ -20,7 +20,7 @@ def mesh_view(directory):
 RENDERER = r"""
 (()=>{
 const area=document.getElementById('mesh'),ctx=area.getContext('2d'),note=document.getElementById('meshinfo');
-let data,mouse,scale,yaw,tilt,queued=false,active;
+let data,mouse,scale,yaw,tilt,diameter,queued=false,active;
 function load(kind) {
  const raw=Uint8Array.from(atob(solids[kind]),s=>s.charCodeAt(0)),v=new DataView(raw.buffer);
  const n=v.getUint32(80,true),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -35,13 +35,14 @@ function load(kind) {
   data.push(facet);
  }
  const size=hi.map((v,j)=>v-lo[j]);
+ diameter=Math.max(1e-9,Math.hypot(...size));
  for (const facet of data) for(const p of facet) for(let j=0;j<3;j++)p[j]-=lo[j]+size[j]/2;
  note.textContent=size.map(v=>+v.toFixed(3)).join(' × ')+' mm　·　'+n+' 个三角面';
  document.querySelectorAll('[data-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===kind)));
  reset();
 }
-function look(a,b){scale=1;yaw=a;tilt=b;request()}
-function reset(){if(active==='part')look(Math.PI-.38,.62);else look(-.42,.84)}
+function look(a,b){mouse=null;yaw=a;tilt=b;request()}
+function reset(){scale=1;if(active==='part')look(Math.PI-.38,.62);else look(-.42,.84)}
 function request(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;draw()})}}
 function draw(){
  if(!area.clientWidth)return;
@@ -50,14 +51,12 @@ function draw(){
  const C=Math.cos(yaw),S=Math.sin(yaw),T=Math.sin(tilt),F=Math.cos(tilt);
  const side=C*F>.08?'前壁外侧':C*F<-.08?'前壁内侧':'沿壁面观察';
  const xdirection=C>.08?'向右':C<-.08?'向左':'近乎侧视';
- document.getElementById('orientation').textContent=side+'　·　+X 投影'+xdirection+'　·　量取窗边请以正视图为准';
- let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+ document.getElementById('orientation').textContent=side+'　·　+X 投影'+xdirection+'　·　缩放 '+Math.round(scale*100)+'%　·　量取窗边请以正视图为准';
  const tris=data.map(t=>t.map(([x,y,z])=>{
   const u=x*C-y*S,v=x*S+y*C,q=-v*T-z*F,depth=-v*F+z*T;
-  xmin=Math.min(xmin,u);xmax=Math.max(xmax,u);ymin=Math.min(ymin,q);ymax=Math.max(ymax,q);
   return [u,q,depth];
  }));
- const f=.88*scale*Math.min(w/(xmax-xmin),h/(ymax-ymin)),img=ctx.createImageData(w,h),pix=img.data;
+ const f=.94*scale*Math.min(w,h)/diameter,img=ctx.createImageData(w,h),pix=img.data;
  const zbuf=new Float32Array(w*h).fill(-Infinity);
  for(let i=0;i<pix.length;i+=4){pix[i]=242;pix[i+1]=247;pix[i+2]=251;pix[i+3]=255}
  for(const tri of tris){
@@ -66,7 +65,7 @@ function draw(){
   const n=Math.hypot(nx,ny,nz);
   if(nz>=-1e-9)continue;
   const shade=.32+.62*Math.max(0,(.33*nx+.65*ny-.68*nz)/n);
-  const [[ax,ay],[bx,by],[cx,cy]]=tri.map(([x,y])=>[(x-(xmin+xmax)/2)*f+w/2,(y-(ymin+ymax)/2)*f+h/2]);
+  const [[ax,ay],[bx,by],[cx,cy]]=tri.map(([x,y])=>[x*f+w/2,y*f+h/2]);
   const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
   const ex=Math.min(w-1,Math.ceil(Math.max(ax,bx,cx))),ey=Math.min(h-1,Math.ceil(Math.max(ay,by,cy)));
   const sx=Math.max(0,Math.floor(Math.min(ax,bx,cx))),sy=Math.max(0,Math.floor(Math.min(ay,by,cy)));
@@ -85,10 +84,14 @@ document.querySelectorAll('[data-model]').forEach(b=>b.onclick=()=>load(b.datase
 document.getElementById('home').onclick=reset;
 document.getElementById('front').onclick=()=>look(0,0);
 document.getElementById('inside').onclick=()=>look(Math.PI,.83);
-area.onpointerdown=e=>{mouse=[e.clientX,e.clientY];area.setPointerCapture(e.pointerId)};
-area.onpointermove=e=>{if(!mouse)return;yaw+=(e.clientX-mouse[0])*.011;tilt+=(e.clientY-mouse[1])*.011;mouse=[e.clientX,e.clientY];request()};
+area.onpointerdown=e=>{if(e.button!==0||mouse)return;mouse=[e.clientX,e.clientY,yaw,tilt,e.pointerId];area.setPointerCapture(e.pointerId)};
+area.onpointermove=e=>{if(!mouse||e.pointerId!==mouse[4])return;
+ const dx=e.clientX-mouse[0],dy=e.clientY-mouse[1];
+ yaw=mouse[2]+(Math.abs(dx)<=3&&Math.abs(dy)>3?0:dx)*Math.PI/400;
+ tilt=Math.max(-Math.PI/2,Math.min(Math.PI/2,mouse[3]+(Math.abs(dy)<=3&&Math.abs(dx)>3?0:dy)*Math.PI/400));
+ request()};
 area.onlostpointercapture=area.onpointercancel=area.onpointerup=()=>mouse=null;
-area.onwheel=e=>{e.preventDefault();scale=Math.max(.48,Math.min(3,scale*Math.exp(-e.deltaY*.0015)));request()};
+area.onwheel=e=>{e.preventDefault();if(mouse)return;scale=Math.max(.4,Math.min(4,scale*Math.exp(-e.deltaY*.0015)));request()};
 area.onkeydown=e=>{switch(e.key){case 'ArrowUp':tilt-=.12;break;case 'ArrowDown':tilt+=.12;break;case 'ArrowRight':yaw+=.12;break;case 'ArrowLeft':yaw-=.12;break;default:return}e.preventDefault();request()};
 load('part');new ResizeObserver(request).observe(area);window.addEventListener('beforeprint',draw);
 })();
