@@ -1,0 +1,151 @@
+"""Static, script-free assembly report with switchable evidence overlays."""
+from html import escape
+import math
+
+from .layout import FACES, LABELS, plane, projection, shapes
+from .layout_dxf import projected, rect
+from .module_library import catalog
+
+
+def n(raw):
+    return "—" if raw is None else f"{raw:.3f}".rstrip("0").rstrip(".")
+
+
+def seq(items):
+    return " × ".join(n(i) for i in items)
+
+
+def table(headers,rows):
+    def cells(tag,values):
+        return "<tr>"+"".join(f"<{tag}>{escape(str(t))}</{tag}>" for t in values)+"</tr>"
+    return ('<div class="scroll"><table><thead>'+cells("th",headers.split())+'</thead><tbody>'+
+            "".join(cells("td",row) for row in rows)+"</tbody></table></div>")
+
+
+def chart(scene,report,face):
+    view=projection(scene["box"],face)
+    x,y,X,Y=view
+    scale=min(960/(X-x),440/(Y-y))
+    u=lambda a:520+scale*(a-(x+X)/2)
+    v=lambda b:259-scale*(b-(y+Y)/2)
+    bad={i["part"] for i in report["issues"]}
+    parts=[f'<svg viewBox="0 0 1040 524" role="img" aria-label="{FACES[face]}安装图">']
+    def shape(s,style,title=""):
+        a,b=u(s[0]),v(s[1])
+        r=s[2]*scale/2
+        h=s[-1]*scale/2
+        if len(s)==3:
+            coords=f'circle cx="{a}" cy="{b}" r="{r}"'
+        else:
+            coords=f'rect x="{a-r}" y="{b-h}" width="{r*2}" height="{h*2}"'
+        parts.append(f'<{coords} class="{style}"><title>{escape(title)}</title></{coords.split()[0]}>')
+    shape(rect(view),"boundary")
+    for t in scene["fixed"]:
+        board=t["board"]
+        shape(projected(t,face),"target v"+board,board+" "+t["ref"])
+    for t in scene["protected"]:
+        if t["face"]==face:
+            shape(t["shape"],"protected",t["ref"])
+    for m in report["members"]:
+        if m["face"]!=face:
+            continue
+        for box in m["service"]:
+            shape(rect(projection(box,face)),"service",m["id"]+" 预留")
+        shape(rect(projection(m["box"],face)),"bad" if m["id"] in bad else "body",m["id"])
+        for tag,s in shapes(m):
+            shape(s,"hole" if "/H" in tag else "cut",tag+" · "+seq(s))
+        a,b=m["uv"]
+        parts.append(f'<text x="{u(a)}" y="{v(b)+5}" text-anchor="middle">{m["id"]}</text>')
+    for change in report["changes"]:
+        old=change["old"]
+        if old and old["face"]==face:
+            shape(old["shape"],"prior",change["feature"]+" 原位置")
+    parts.append(f'<text x="{u(x)}" y="511">({n(x)}, {n(y)})</text>')
+    parts.append(f'<text x="{u(X)}" y="26" text-anchor="end">({n(X)}, {n(Y)})</text></svg>')
+    return "".join(parts)
+
+
+STYLE="""
+*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:#183550;font:15px/1.65 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1130px;padding:30px 16px}header{background:#102e48;color:white;border-radius:12px;padding:28px}
+header p{color:#d1e5fa}h1,h2,p{margin:0 0 .6em}h1{font-size:28px;letter-spacing:.5px}h2{font-size:19px}
+section{margin:16px 0;background:white;padding:22px;border-radius:11px;border:1px solid #dae4ee;break-inside:avoid}
+.kicker{font-size:13px;letter-spacing:2px;font-weight:bold;color:#a1d8fc}strong{color:#75dfc3}.negative{color:#ffafac}
+p,td,small{overflow-wrap:anywhere}.chips{display:flex;gap:12px;flex-wrap:wrap}.chips b{flex:1;min-width:130px;padding:12px;background:#204664;border-radius:6px}
+a{color:#145fac;text-decoration:none;font-weight:600}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #e1eaf2;max-width:35em}
+th{background:#e9f1fa;color:#325379;white-space:nowrap}tr:nth-child(2n){background:#f8fafc}.scroll{overflow:auto}
+small,label{color:#526980;font-size:13px}label{margin-right:20px;cursor:pointer}.notice{border-left:4px solid #d4992a;background:#fff8e9;padding:12px}
+svg{display:block;width:100%;background:#f6f9fc;margin:12px auto;border-radius:9px}
+svg rect,svg circle{stroke-width:1.8;fill:none;stroke:#8a9db2}.boundary{stroke:#415a72;fill:#fff}.target{stroke-width:1;fill:#8194a715;stroke:#9faebb}.vA{stroke:#7baacc}.vB{stroke:#8b75a9;stroke-dasharray:6 4}
+.body{fill:#136bc122;stroke:#1964b1}.bad{fill:#b9213322;stroke:#b22e3c}.service,.prior{stroke-dasharray:6 4;stroke:#c6872b}.service{fill:#efa12c22}
+.hole,.cut{stroke:#166ccd;fill:#fff}.cut{stroke:#07816d;fill:#e1f6ee}.protected{stroke:#993592}.prior{stroke-width:2}
+svg text{font:600 16px 'Microsoft YaHei UI',sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4;fill:#183550}
+#a:not(:checked)~section .vA,#b:not(:checked)~section .vB,#p:not(:checked)~section .prior{display:none}
+input{accent-color:#146ec6;margin-top:22px} @media print{body{background:#fff}main{padding:0}header{color:#132e48;background:white}header p,.kicker,strong,.negative{color:#14304b}.chips b{background:#eef3f8}.scroll{overflow:visible}td,th{padding:4px;font-size:10px}tr{break-inside:avoid}}
+"""
+
+
+def html(scene,plan,doc):
+    lib=catalog(plan["parts"])
+    r=doc["result"]
+    ok=r["passed"]
+    gap=r["rules"]
+    members=r["members"]
+    text="已通过所列机械检查" if ok else f'有 {len(r["issues"])} 项需处理'
+    title="两版 PCB 共壳" if scene["kind"]=="dual" else "自由内腔"
+    size=seq([b-a for a,b in zip(scene["box"],scene["box"][3:])])
+    page=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
+          '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'">',
+          '<title>元件排布 · 机械复核</title><style>'+STYLE+'</style><main>',
+          f'<header><p class="kicker">钣金协同工作台　/　板壳校核　v{doc["version"]}</p>',
+          f'<h1>{title}　·　<strong class="{"" if ok else "negative"}">{text}</strong></h1>',
+          f'<p>内腔 {size} mm　·　{len(members)} 个元件　·　安装基准沿装配坐标正向投影</p>',
+          f'<div class="chips"><b>装配净距　{n(gap["gap"])} mm</b><b>侧壁预留　{n(gap["wall"])} mm</b>',
+          f'<b>孔窗留边　{n(gap["web"])} mm</b><b>最小余量　{n(r["reserve"])} mm</b></div></header>']
+    def section(title,body):
+        page.append("<section><h2>"+title+"</h2>"+body+"</section>")
+    if r["issues"]:
+        section("冲突清单",table("元件区域 版本 对象 问题 有符号间距 要求 Z向间距",
+            [(i["feature"],i["board"] or "通用",i["against"],LABELS[i["code"]],n(i["actual"]),n(i["required"]),n(i["dz"])) for i in r["issues"]])+
+            "<small>负值表示侵入或越界。Z 为原装配坐标高度轴。当前只保留问题记录和方案。</small>")
+    page.append('<input id="p" type="checkbox" checked><label for="p">改前孔窗 · 橙色虚线</label>')
+    if scene["kind"]=="dual":
+        page.append('<input id="a" type="checkbox" checked><label for="a">A 版占位</label><input id="b" type="checkbox" checked><label for="b">B 版占位</label>')
+    for f in FACES:
+        if not any(m["face"]==f for m in members):
+            continue
+        link=f'　<a href="{f}.dxf">取用 DXF ↗</a>' if ok else ""
+        section(FACES[f]+"　/　"+plane(f)+link,chart(scene,r,f)+
+                '<small>蓝框为元件外形，蓝圆为安装孔，绿色为开窗，琥珀色填充为预留。壁板内框供定位，投影相交需结合深度判断。</small>')
+    section("排布与最小余量",table("编号 元件 安装面 中心U 中心V 转角 状态 限制来源 余量mm",
+        [(m["id"],lib[m["part"]]["name"],FACES[m["face"]],*map(n,m["uv"]),str(m["turn"])+"°",
+          "锁定" if m["locked"] else "可调",i["board"]+" "+i["against"],n(i["reserve"])) for m,i in zip(members,r["closest"])])+
+        "<small>余量为实距减要求，按添加顺序列出与已放置项的最紧约束。零余量刚好达到设定下限。</small>")
+    if r["changes"] or r["revisions"]:
+        def show(src):
+            return FACES[src["face"]]+" "+seq(src["shape"]) if src else "—"
+        changes=table("孔窗标记 变更前 变更后 ΔU ΔV",[(c["feature"],show(c["old"]),show(c["new"]),
+                    *map(n,c["delta"] or [None,None])) for c in r["changes"]])
+        section("与基准版对比",'<p>改动元件　'+"、".join(c["id"] for c in r["revisions"])+'</p>'+changes+
+            '<small>按元件编号与孔窗次序匹配。换面或增删时不计算跨面位移。仅外形变化时请核对占位。</small>')
+    c=r["cooling"]
+    if c:
+        desc={"insufficient":"自由风量上限不足","unknown":"未提供自由风量","unverified":"实际工作点待实测"}[c["status"]]
+        hits="、".join(f'{a["board"]} {escape(a["ref"])} 距 {n(a["distance_mm"])} mm' for a in c["obstructions"])
+        section("通风初筛　·　"+desc,
+            f'<p>{c["fan"]}　风口面积 {n(c["area_mm2"])} mm²，向内预留 {n(c["depth"])} mm。</p>'+
+            f'<p>需带走 {n(c["watts"])} W，允许温升 {n(c["rise"])} K。估算风量 3.1 × 热量 ÷ 温升 = {n(c["required_m3h"])} m³/h。自由风量 {n(c["free_air_m3h"]) if c["free_air_m3h"] else "未知"} m³/h。</p>'+
+            '<p class="notice">'+("直投影遇到 "+hits if hits else "指定范围内未见已建模障碍。")+'</p><small>'+c["limit"]+"</small>")
+    if ok:
+        section('孔窗坐标　/　<a href="孔窗坐标.csv">CSV 表格 ↗</a>',table("特征 面 类型 U V 尺寸mm",
+            [(label,FACES[m["face"]],"安装孔" if "/H" in label else "开窗",n(h[0]),n(h[1]),("Ø" if len(h)==3 else "")+seq(h[2:]))
+                for m in members for label,h in shapes(m)])+
+            "<small>只用 MOUNT 和 CUTOUT 核对新增孔窗。其他图层为辅助线。DXF 为内腔投影参考，展开、镜像、加工公差与紧固方式须另核。</small>")
+    for name,trial in doc["trial"].items():
+        section(f'局部试打　/　<a href="{name}">{name} ↗</a>',
+            f'<p>{seq(trial["size_mm"])} mm　·　单一闭合件　·　{len(trial["holes"])} 个圆形，{len(trial.get("rectangles",[]))} 个矩形。实际打印待实测。</p>'+
+            '<small>'+escape(" ".join(trial["unverified"]))+"</small>")
+    section("尺寸来源与适用范围",table("编号 包络mm 依据",[(p["id"],seq(p["size"]),p["source"]) for p in lib.values()])+
+            "<p>"+escape(" ".join(scene["notes"]))+"</p><small>仅覆盖输入的包络、预留区与面板几何。装配顺序、线缆弯曲、紧固件、电气、热性能和整机实物待实测。</small>")
+    page.append('<small>工作文件　<a href="plan.json">方案</a>　<a href="layout.json">复核数据与校验值</a></small></main></html>')
+    return "".join(page)

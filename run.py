@@ -10,6 +10,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def main():
+    if sys.argv[1:2] == ["layout"]:
+        from board_shell.layout_cli import main as layout
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="strict")
+        return layout(sys.argv[2:],Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT)
     if sys.argv[1:2] == ["trial"]:
         from board_shell.trial_cli import main as trials
         for stream in (sys.stdout, sys.stderr):
@@ -18,6 +24,7 @@ def main():
         return trials(sys.argv[2:])
     parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
     parser.add_argument("--version", action="store_true")
+    parser.add_argument("--layout-ui", action="store_true",help="直接打开元件排布与元件库")
     parser.add_argument("--trial-ui", action="store_true", help="直接打开局部试打。命令行请用 trial --help")
     group = parser.add_argument_group("两版板共用壳体")
     group.add_argument("--cohousing", type=Path, help="共壳联调案例 JSON，须指定新的 --output 目录")
@@ -42,6 +49,8 @@ def main():
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    if args.layout_ui and len(sys.argv) != 2:
+        parser.error("--layout-ui 请单独启动。")
     if args.trial_ui and len(sys.argv) != 2:
         parser.error("--trial-ui 请单独启动。")
     if not args.cli and not args.cohousing_ui:
@@ -221,6 +230,9 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root)
+    if args.layout_ui:
+        from board_shell.ui_layout import open_layout
+        root.after_idle(lambda:open_layout(app))
     if args.trial_ui:
         from board_shell.ui_print import open_print
         root.after_idle(lambda:open_print(app))

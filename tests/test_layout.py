@@ -241,3 +241,120 @@ class ImportTests(unittest.TestCase):
         self.assertIn("盲孔","".join(scan["notes"]))
         with self.assertRaises(ValidationError):
             from_scan(scan,["hole"],"X","元件","other")
+
+class ProjectTests(unittest.TestCase):
+    def test_frozen_plan_reopens_with_dimensions_and_diff_even_if_library_changes(self):
+        from board_shell.layout_project import open_plan,make_plan,baseline,assess,write_plan
+        lib=read_catalog(CATALOG)
+        scene,p=open_plan(SAMPLES/"lid.json",lib,SAMPLES/"dual")
+        self.assertFalse(assess(scene,p)["passed"])
+        moved=make_plan(scene,lib,[place(uv=[50,61.75])],baseline=baseline(p),cooling=p["cooling"])
+        r=assess(scene,moved)
+        self.assertTrue(r["passed"])
+        self.assertEqual(len(r["changes"]),5)
+        for c in r["changes"]:
+            self.assertEqual(c["delta"],[-10,11.75])
+        self.assertAlmostEqual(r["cooling"]["required_m3h"],6.2)
+        with TemporaryDirectory() as temp:
+            q=Path(temp)/"my-plan.json"
+            write_plan(scene,moved,q)
+            with self.assertRaises((OSError,ValidationError)):
+                write_plan(scene,moved,q)
+            self.assertNotIn(str(SAMPLES),q.read_text("utf-8"))
+            lib["F40"]["size"][2]=20.
+            other,loaded=open_plan(q,lib,SAMPLES/"dual")
+            self.assertEqual(assess(other,loaded),r)
+            with self.assertRaises(ValidationError):
+                open_plan(q,lib)
+            modified=json.loads(q.read_bytes())
+            modified["sources"]["review.json"]="0"*64
+            q.write_text(json.dumps(modified),"utf-8")
+            with self.assertRaises(ValidationError):
+                open_plan(q,lib,SAMPLES/"dual")
+
+class CouponTests(unittest.TestCase):
+    def test_print_fan_vent_plate_and_separate_diagonal_gauge_read_back(self):
+        from board_shell.layout import review_scene,check
+        from board_shell.layout_print import trial_piece
+        scene=review_scene(SAMPLES/"dual")
+        parts=read_catalog(CATALOG)
+        with self.assertRaises(ValidationError):
+            trial_piece(check(scene,parts,[place()]),"FAN1")
+        r=check(scene,parts,[place(uv=(50,61.75))])
+        for mode,n in (("panel",5),("frame",4)):
+            with self.subTest(mode=mode):
+                trial=trial_piece(r,"FAN1",mode)
+                doc=trial.report
+                self.assertEqual(doc["face"],"top")
+                self.assertEqual(len(doc["holes"]),n)
+                self.assertLess(max(h["center_error_mm"] for h in doc["holes"]),.001)
+                self.assertEqual(doc["topology"]["status"],"topology-clean")
+                self.assertEqual(doc["topology"]["connected_surface_shells"],1)
+                self.assertEqual(doc["physical_test"],"pending")
+                self.assertEqual(doc["shape"],"X" if mode=="frame" else "pattern")
+                if mode=="panel":
+                    self.assertAlmostEqual(doc["holes"][-1]["measured_diameter_mm"],35,3)
+
+    def test_rectangular_display_aperture_is_measured_too(self):
+        from board_shell.layout import manual_scene,check
+        from board_shell.layout_print import trial_piece
+        s=manual_scene([152,108,66])
+        r=check(s,read_catalog(CATALOG),[place("DSP",(44,32),"front","SCR")])
+        trial=trial_piece(r,"SCR","panel",2)
+        self.assertEqual(trial.report["rectangles"][0]["measured_uvwh_mm"],[44,32,44,24])
+        self.assertEqual(len(trial.report["holes"]),4)
+
+class DrawingTests(unittest.TestCase):
+    def test_layers_keep_current_pattern_separate_from_original_and_prior_centres(self):
+        from board_shell.layout_project import open_plan,make_plan,baseline,assess
+        from board_shell.layout_dxf import drawings,read_features
+        lib=read_catalog(CATALOG)
+        s,p=open_plan(SAMPLES/"lid.json",lib,SAMPLES/"dual")
+        with self.assertRaises(ValidationError):
+            drawings(s,assess(s,p))
+        plan=make_plan(s,lib,[place(uv=(50,61.75))],baseline=baseline(p))
+        r=assess(s,plan)
+        d=drawings(s,r)
+        self.assertEqual(set(d),{"top"})
+        raw=d["top"]
+        self.assertIn(b"REF_A",raw)
+        self.assertIn(b"CHANGE",raw)
+        self.assertIn(b"$INSUNITS",raw)
+        self.assertEqual(read_features(raw),[("MOUNT",x) for x in r["members"][0]["holes"]]+[("CUTOUT",[50,61.75,35])])
+        with self.assertRaises(ValidationError):
+            read_features(raw.replace(b"$INSUNITS",b"$METRIC"))
+
+class BundleTests(unittest.TestCase):
+    def test_bundle_regenerates_and_rejects_changed_drawings_or_references(self):
+        from board_shell.layout_project import open_plan,make_plan,baseline
+        from board_shell.layout_export import write_bundle,replay_bundle
+        from shutil import copytree
+        lib=read_catalog(CATALOG)
+        with TemporaryDirectory() as t:
+            r=Path(t)
+            folder=r/"dual"
+            copytree(SAMPLES/"dual",folder)
+            scene,old=open_plan(SAMPLES/"lid.json",lib,folder)
+            plan=make_plan(scene,lib,[place(uv=(50,61.75))],baseline=baseline(old),cooling=old["cooling"])
+            draft=r/"conflict"
+            write_bundle(scene,old,draft)
+            self.assertFalse(any(draft.glob("*.dxf")))
+            self.assertFalse(any(draft.glob("*.stl")))
+            self.assertFalse(replay_bundle(draft,folder)["passed"])
+            out=r/"bundle"
+            write_bundle(scene,plan,out,trial_id="FAN1",modes=["panel","frame"])
+            self.assertTrue(replay_bundle(out,folder)["passed"])
+            self.assertTrue({"top.dxf","plan.json","机械复核.html","孔窗坐标.csv","panel-FAN1.stl","frame-FAN1.stl"}<={p.name for p in out.iterdir()})
+            page=(out/"机械复核.html").read_text("utf-8")
+            self.assertNotIn(str(r),page)
+            self.assertIn("待实测",page)
+            self.assertIn("FAN1/H1",page)
+            with self.assertRaises(ValidationError):
+                write_bundle(scene,plan,out)
+            (out/"top.dxf").write_bytes(b"broken")
+            with self.assertRaises(ValidationError):
+                replay_bundle(out,folder)
+            (folder/"review.json").write_bytes(b"{}")
+            with self.assertRaises(ValidationError):
+                write_bundle(scene,plan,r/"stale")
+            self.assertFalse((r/"stale").exists())

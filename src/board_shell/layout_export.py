@@ -1,0 +1,104 @@
+"""Stage new folders only. Regenerate every drawing, coupon, coordinate and report on replay."""
+from pathlib import Path
+import csv
+import hashlib
+import io
+import os
+import tempfile
+
+from . import __version__
+from .core import ValidationError
+from .input_guard import read_object
+from .layout import shapes, plane, FACES
+from .layout_dxf import drawings
+from .layout_print import trial_piece
+from .layout_project import as_bytes, assess, assert_current, open_plan
+from .module_library import val, fields, ident
+
+
+def coordinates(report):
+    stream=io.StringIO()
+    out=csv.writer(stream)
+    out.writerow(["元件","元件编号","安装面","投影","特征","图层","U_mm","V_mm","直径_mm","宽_mm","高_mm","角度_deg"])
+    for m in report["members"]:
+        for label,h in shapes(m):
+            out.writerow([m["id"],m["part"],FACES[m["face"]],plane(m["face"]),label,
+                          "MOUNT" if "/H" in label else "CUTOUT",*h[:2],
+                          *([h[2],"",""] if len(h)==3 else ["",*h[2:]]),m["turn"]])
+    return stream.getvalue().encode("utf-8-sig")
+
+
+def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
+    from .layout_report import html
+    report=assess(scene,plan)
+    files={"plan.json":as_bytes(plan)}
+    if (not isinstance(modes,(tuple,list)) or len(modes)>2 or
+        any(m not in ("panel","frame") for m in modes) or len(modes)!=len(set(modes))):
+        raise ValidationError("请指定面板小样、孔位骨架或两者。")
+    order=dict(trial_id=ident(trial_id) if modes else None,modes=list(modes),thickness=val(thickness,"试件厚度",.4,30))
+    proofs={}
+    if report["passed"]:
+        for name,raw in drawings(scene,report).items():
+            files[name+".dxf"]=raw
+        files["孔窗坐标.csv"]=coordinates(report)
+        for mode in modes:
+            sample=trial_piece(report,order["trial_id"],mode,order["thickness"])
+            name=f'{mode}-{trial_id}.stl'
+            files[name]=sample.data
+            proofs[name]=sample.report
+    elif modes:
+        raise ValidationError("存在机械冲突，只能保存问题报告和可编辑方案。")
+    doc=dict(schema="board-shell/layout-review-1",version=__version__,units="mm",physical_test="pending",
+             order=order,result=report,trial=proofs)
+    files["机械复核.html"]=html(scene,plan,doc).encode("utf-8")
+    doc["files"]={name:hashlib.sha256(data).hexdigest() for name,data in files.items()}
+    files["layout.json"]=as_bytes(doc)
+    return files,report
+
+
+def write_bundle(scene,plan,destination,trial_id=None,modes=(),thickness=2.4,guard=None):
+    target=Path(destination).absolute()
+    if os.path.lexists(target):
+        raise ValidationError("需使用新的输出目录。已有文件保持原样。")
+    assert_current(scene)
+    if guard:
+        guard()
+    files,report=_files(scene,plan,trial_id,modes,thickness)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".layout-",dir=target.parent) as folder:
+        staging=Path(folder)/"result"
+        staging.mkdir()
+        for name,data in files.items():
+            path=staging/name
+            path.write_bytes(data)
+            if path.read_bytes()!=data:
+                raise ValidationError("输出回读不一致，已停止。")
+        assert_current(scene)
+        if guard:
+            guard()
+        if os.path.lexists(target):
+            raise ValidationError("目录已被占用，请另选位置。")
+        staging.rename(target)
+    return dict(path=target,html=target/"机械复核.html",passed=report["passed"])
+
+
+def replay_bundle(folder,review=None):
+    root=Path(folder)
+    scene,plan=open_plan(root/"plan.json",{},review)
+    record=root/"layout.json"
+    if record.stat().st_size>32*1024**2:
+        raise ValidationError("复核文件超过 32 MiB。")
+    doc=read_object(record.read_bytes(),"排布复核")
+    if doc.get("version")!=__version__ or doc.get("schema")!="board-shell/layout-review-1":
+        raise ValidationError("请使用生成该文件的软件版本复验。")
+    order=doc.get("order")
+    fields(order,("trial_id","modes","thickness"))
+    files,report=_files(scene,plan,**order)
+    if {p.name for p in root.iterdir()}!=set(files):
+        raise ValidationError("输出目录的文件清单已变化。请使用独立的原始输出目录复验。")
+    for name,data in files.items():
+        p=root/name
+        if p.is_symlink() or not p.is_file() or p.stat().st_size!=len(data) or p.read_bytes()!=data:
+            raise ValidationError(f"{name} 与重新生成结果不一致，请核对版本或重新导出。")
+    assert_current(scene)
+    return report

@@ -111,7 +111,7 @@ def execute(app,review,output,work,matrix=False):
     labels=["H1","H2","H4","H3"]
     scan=call("scan",*ref)
     assert [p["label"] for p in scan["holes"]]==labels
-    trace=dict(version="0.5.2",cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
+    trace=dict(version="0.6.0",cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
                physical_test="pending",cases=[],rejections=[],matrix=[])
     cases=[
         ("01-共壳四孔立板","upright",ref,[],"X",labels),
