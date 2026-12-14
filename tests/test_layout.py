@@ -184,3 +184,60 @@ class AxisTests(unittest.TestCase):
             check(s,parts,[place(),place(name="fan1")])
         self.assertFalse(check(s,parts,[place(uv=[18,50])])["passed"])
         self.assertFalse(check(s,parts,[place()],dict(web=12))["passed"])
+
+class UserLibraryTests(unittest.TestCase):
+    def test_add_edit_clone_reopen_share_and_safe_archive_without_touching_builtin(self):
+        from board_shell.module_store import Shelf
+        with TemporaryDirectory() as t:
+            path=Path(t)/"我的元件库"
+            shelf=Shelf(CATALOG,path)
+            self.assertFalse(path.exists())
+            camera=dict(shelf.all["CAM"],id="CAM44",name="新镜头")
+            shelf.save(camera)
+            other=Shelf(CATALOG,path)
+            self.assertEqual(other.all["CAM44"],camera)
+            with self.assertRaises(ValidationError):
+                other.save(camera)
+            with self.assertRaises(ValidationError):
+                other.save(dict(camera,id="cam"))
+            shelf.save(dict(camera,size=[33,24,12]),editing="CAM44")
+            with self.assertRaises(ValidationError):
+                other.save(dict(camera,size=[33,26,12]),editing="CAM44")
+            self.assertEqual(Shelf(CATALOG,path).all["CAM44"]["size"],[33,24,12])
+            shelf.save(dict(camera,id="CAM45"))
+            bundle=Path(t)/"自建库.json"
+            shelf.export(bundle)
+            self.assertEqual(set(read_catalog(bundle)),{"CAM44","CAM45"})
+            target=Shelf(CATALOG,Path(t)/"导入库")
+            target.merge(bundle)
+            self.assertEqual(target.all,shelf.all)
+            shelf.archive("CAM44")
+            self.assertNotIn("CAM44",Shelf(CATALOG,path).all)
+            self.assertTrue(list(path.glob("历史/*.json")))
+            self.assertIn("CAM",shelf.all)
+            self.assertIn("CAM45",shelf.all)
+            self.assertEqual(shelf.all["CAM"],read_catalog(CATALOG)["CAM"])
+
+class ImportTests(unittest.TestCase):
+    def test_offset_lens_in_stl_and_dxf_not_forced_into_bolt_pattern(self):
+        from board_shell.module_import import inspect_module, from_scan
+        for ext in (".stl",".dxf"):
+            scan=inspect_module(SAMPLES/("camera-44"+ext),depth=7 if ext==".dxf" else None)
+            self.assertEqual(scan["size"],[44,26,7])
+            self.assertEqual(len(scan["circles"]),5)
+            item=from_scan(scan,["hole" if c[2]<5 else "window" for c in scan["circles"]],"MYCAM","自建", "camera")
+            self.assertEqual(item["cuts"],[[3.,0.,12.]])
+            self.assertEqual(len(item["holes"]),4)
+            self.assertEqual({tuple(h[:2]) for h in item["holes"]},{(-18,-9),(18,-9),(-18,9),(18,9)})
+            self.assertNotIn(str(SAMPLES),item["source"])
+        with self.assertRaises(ValidationError):
+            inspect_module(SAMPLES/"camera-44.dxf")
+
+    def test_blind_hole_cannot_become_a_mounting_point(self):
+        from board_shell.module_import import inspect_module,from_scan
+        scan=inspect_module(SAMPLES/"blind.stl")
+        self.assertEqual(len(scan["circles"]),4)
+        self.assertNotIn([-18,-9,2.8],scan["circles"])
+        self.assertIn("盲孔","".join(scan["notes"]))
+        with self.assertRaises(ValidationError):
+            from_scan(scan,["hole"],"X","元件","other")
