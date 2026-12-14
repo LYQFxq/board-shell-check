@@ -41,6 +41,7 @@ $runtimeDocs = Join-Path $runtimeTarget 'docs'
 New-Item -ItemType Directory -Path $runtimeDocs -Force | Out-Null
 Copy-Item -LiteralPath 'docs/共壳联调-v051.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.5.1-两版共壳操作.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.5.2-局部试打.md' -Destination $runtimeDocs -Force
 Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
 }
