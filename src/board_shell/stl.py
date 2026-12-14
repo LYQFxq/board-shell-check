@@ -134,6 +134,20 @@ def _quality(triangles, normals, bounds):
             "solid_validity": "not-claimed", "area_epsilon_mm2": area_eps}
 
 
+def mesh_issue(q):
+    """A disconnected assembly and an unprintable mesh need different remedies."""
+    keys = (("boundary_edges", "开边"), ("nonmanifold_edges", "非流形边"),
+            ("nonmanifold_vertices", "非流形点"), ("inconsistent_winding_edges", "绕序错误"),
+            ("degenerate_triangles", "退化面"), ("duplicate_triangles", "重复面"))
+    bad = "、".join(f"{label} {q[key]}" for key, label in keys if q.get(key))
+    count = q.get("connected_surface_shells")
+    if bad or q.get("status") != "topology-clean":
+        return f"STL 网格异常（{bad or '拓扑不明'}）。请修复后重新导出闭合单壳，或在「曲面试装」逐件排查。"
+    if count != 1:
+        return f"STL 含 {count} 个独立曲面壳。请用「曲面试装」分件复核，或单独导出目标零件。"
+    return ""
+
+
 def read_stl(path, units):
     """Return full immutable-source geometry in mm; units MUST be explicit.
 
@@ -271,6 +285,28 @@ def _fit_circle(points, eps, allowed):
             "source_geometry_error_mm": None}
 
 
+def _check_edges(loops, eps):
+    """Sweep exact section edges; prune only disjoint expanded bounding boxes."""
+    entries = []
+    for k, loop in enumerate(loops):
+        for i, (a,b) in enumerate(zip(loop, loop[1:]+loop[:1])):
+            entries.append((min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]),
+                            max(a[1], b[1]), k, i, a, b))
+    entries.sort()
+    for idx, (_, right, lo, hi, k, i, a, b) in enumerate(entries):
+        stop = right+eps
+        for j in range(idx+1, len(entries)):
+            left, _, low, high, l, m, c, d = entries[j]
+            if left > stop:
+                break
+            if high < lo-eps or low > hi+eps:
+                continue
+            if k == l and abs(i-m) in (1, len(loops[k])-1):
+                continue
+            if _meet(a,b,c,d,eps):
+                raise ValidationError("STL 截面轮廓自交、相交或相切，不能可靠区分内外区域。")
+
+
 def slice_stl(mesh, axis, level_mm, max_chord_error_mm=.02):
     """Cut all triangles, reject ambiguous topology, return explicit 2-D loops.
 
@@ -346,10 +382,12 @@ def slice_stl(mesh, axis, level_mm, max_chord_error_mm=.02):
     loops, remaining = [],set(edges)
     while remaining:
         a,b=min(remaining);chain=[a];previous,current=a,b
+        seen = {a}
         remaining.remove(tuple(sorted((a,b))))
         while current != chain[0]:
-            if current in chain:
+            if current in seen:
                 raise ValidationError("STL 截面轮廓重复经过节点。")
+            seen.add(current)
             chain.append(current)
             following=next(x for x in adjacency[current] if x!=previous)
             edge=tuple(sorted((current,following)))
@@ -362,15 +400,7 @@ def slice_stl(mesh, axis, level_mm, max_chord_error_mm=.02):
         loops.append(points)
     # Intersections/touching boundaries invalidate nesting, even for a mesh
     # whose edge incidence happens to be manifold.
-    for li,loop in enumerate(loops):
-        for i,(a,b) in enumerate(zip(loop,loop[1:]+loop[:1])):
-            for lj in range(li,len(loops)):
-                other=loops[lj]
-                for j,(c,d) in enumerate(zip(other,other[1:]+other[:1])):
-                    if li==lj and (j<=i or j==i+1 or (i==0 and j==len(loop)-1)):
-                        continue
-                    if _meet(a,b,c,d,eps):
-                        raise ValidationError("STL 截面轮廓自交、相交或相切，不能可靠区分内外区域。")
+    _check_edges(loops, eps)
     depth=[sum(_contains(other,loop[0]) for j,other in enumerate(loops) if i!=j)
            for i,loop in enumerate(loops)]
     outers=[_canonical(loop) for loop,d in zip(loops,depth) if d%2==0]

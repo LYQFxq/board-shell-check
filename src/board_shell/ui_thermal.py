@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 
 from .layout_project import make_plan
+from .ui_navigation import back_link, choice
 from .module_library import val
 from .thermal import (FLAGS, FILTERS, estimate, read_fan_csv, advice, comparison,
                       loss_advice, speed_advice, upper_limit)
@@ -30,8 +31,8 @@ class ThermalPage:
         root.pack(fill="both",expand=True)
         nav=ttk.Frame(root,style="Nav.TFrame",padding=(p(14),p(9)))
         nav.pack(fill="x")
-        ttk.Button(nav,text="‹  取消并返回",style="Nav.TButton",command=owner.cancel_editor).pack(side="left")
-        ttk.Label(nav,text="风阻与温升",style="Title.TLabel").pack(side="left",padx=p(15))
+        back_link(self,nav,owner.cancel_editor,p)
+        ttk.Label(nav,text="风阻与温升",style="Title.TLabel").pack(side="left",padx=(0,p(15)))
         self.save_button=ttk.Button(nav,text="应用到方案",style="Action.TButton",command=self.apply)
         self.save_button.pack(side="right")
         self.import_button=ttk.Button(nav,text="导入风扇曲线 CSV",style="Nav.TButton",command=self.import_csv)
@@ -176,12 +177,13 @@ class ThermalPage:
     def refresh(self,*args):
         self.result=self.draft=None
         for pct,btn in self.speed_buttons.items():
-            btn.configure(style="Compact.TButton")
+            choice(btn,False)
         self.size_button.state(["disabled"])
         self.save_button.state(["disabled"])
         for key,btn in self.variant_buttons.items():
             btn.state(["disabled"])
-            btn.configure(text="P15/"+key+"   —",style="Compact.TButton")
+            btn.configure(text="P15/"+key+"   —")
+            choice(btn,False)
         for title,flag,details in self.cards:
             title.configure(text="")
             flag.configure(text="")
@@ -211,7 +213,7 @@ class ThermalPage:
         flag=result["status"]
         pct=result["settings"]["speed_pct"]
         if pct in self.speed_buttons:
-            self.speed_buttons[pct].configure(style="Tint.TButton")
+            choice(self.speed_buttons[pct],True)
         tone=lambda s:RED if s=="short" else (BLUE if s=="estimate" else AMBER)
         self.verdict.configure(text=FLAGS[flag],foreground=tone(flag))
         if flag=="opening":
@@ -229,7 +231,8 @@ class ThermalPage:
             btn=self.variant_buttons[key]
             btn.state(["!disabled"])
             line="   ".join((k+" " if self.dual else "")+value(dt) for k,dt in group.items())
-            btn.configure(text=f"P15/{key}    {line}",style="Tint.TButton" if media==key else "Compact.TButton")
+            btn.configure(text=f"P15/{key}    {line}")
+            choice(btn, media==key)
         if all(r["min_area_mm2"] for r in cases):
             self.size_button.state(["!disabled"])
         for row,(headline,tag,detail) in zip(cases,self.cards):

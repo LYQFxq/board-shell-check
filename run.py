@@ -10,6 +10,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def main():
+    if sys.argv[1:2] == ["curve"]:
+        from board_shell.curve_cli import main as curve
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="strict")
+        return curve(sys.argv[2:])
     if sys.argv[1:2] == ["layout"]:
         from board_shell.layout_cli import main as layout
         for stream in (sys.stdout, sys.stderr):
@@ -24,6 +30,9 @@ def main():
         return trials(sys.argv[2:])
     parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
     parser.add_argument("--version", action="store_true")
+    parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
+    parser.add_argument("--trial-stl",type=Path,help="直接在局部试打中读取单件毫米 STL")
+    parser.add_argument("--curve-stl",type=Path,help="通过曲面试装读取指定的毫米 STL")
     parser.add_argument("--layout-ui", action="store_true",help="直接打开元件排布与元件库")
     parser.add_argument("--thermal-ui", action="store_true",help="直接打开双版散热案例")
     parser.add_argument("--trial-ui", action="store_true", help="直接打开局部试打。命令行请用 trial --help")
@@ -50,10 +59,12 @@ def main():
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    if (args.curve_ui and len(sys.argv)!=2) or (args.curve_stl and (len(sys.argv)!=3 or sys.argv[1]!="--curve-stl")):
+        parser.error("请单独使用 --curve-ui 或 --curve-stl 毫米文件路径。")
     if (args.layout_ui or args.thermal_ui) and len(sys.argv) != 2:
         parser.error("--layout-ui 和 --thermal-ui 请分别单独启动。")
-    if args.trial_ui and len(sys.argv) != 2:
-        parser.error("--trial-ui 请单独启动。")
+    if (args.trial_ui and len(sys.argv)!=2) or (args.trial_stl and (len(sys.argv)!=3 or sys.argv[1]!="--trial-stl")):
+        parser.error("请单独使用 --trial-ui 或 --trial-stl 毫米文件路径。")
     if not args.cli and not args.cohousing_ui:
         args.cli = "E:/电脑软件/lceda-pro/lceda-pro.exe"
     change_options = (args.change, args.window_lock, args.reserve_mm, args.max_window_mm)
@@ -234,9 +245,12 @@ def execute(args, parser):
     if args.layout_ui or args.thermal_ui:
         from board_shell.ui_layout import open_layout
         root.after_idle(lambda:open_layout(app,sample="thermal" if args.thermal_ui else "lid"))
-    if args.trial_ui:
+    if args.trial_ui or args.trial_stl:
         from board_shell.ui_print import open_print
-        root.after_idle(lambda:open_print(app))
+        root.after_idle(lambda:open_print(app,mm_path=args.trial_stl))
+    if args.curve_ui or args.curve_stl:
+        from board_shell.ui_curve import open_curve
+        root.after_idle(lambda:open_curve(app,args.curve_stl))
     if args.cohousing_ui:
         from board_shell.ui_cohousing import open_study
         if args.cli:

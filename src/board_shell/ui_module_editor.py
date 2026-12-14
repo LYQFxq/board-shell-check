@@ -33,7 +33,7 @@ class Editor:
         self.original=item["id"] if item and editing else None
         self.saved_curve={k:item[k] for k in ("pq","pq_source") if item and editing and k in item}
         self.features=[]
-        self.frame=f=ttk.Frame(parent,style="Ground.TFrame",padding=px(10))
+        self.frame=f=ttk.Frame(parent,style="Ground.TFrame")
         f.pack(fill="both",expand=True)
         self.vars={}
         self.status=tk.StringVar(f,"编号以英文字母开头。原点在外形中心，深度向壳内为正。DXF 请先填深度。")
@@ -48,12 +48,13 @@ class Editor:
             b=ttk.Button(host,text=label,command=method,style=style+"TButton",cursor="hand2")
             b.pack(side=side,padx=px(3))
             return b
-        button(header,"‹  返回排布",cancel)
-        ttk.Label(header,text="编辑元件" if editing else "新增元件",style="Subhead.TLabel").pack(side="left",padx=px(12))
+        from .ui_navigation import back_link
+        back_link(self,header,cancel,px)
+        ttk.Label(header,text="编辑元件" if editing else "新增元件",style="Title.TLabel").pack(side="left")
         self.save_button=button(header,"保存到我的元件库",self.save,"Action.","right")
         button(header,"识别 STEP / STL / DXF",self.open_file,"Tint.","right")
         ttk.Combobox(header,textvariable=self.axis,values=list("ZXY"),state="readonly",width=3).pack(side="right")
-        ttk.Label(header,text="识别轴  ",style="Muted.TLabel").pack(side="right")
+        ttk.Label(header,text="识别轴  ",style="Nav.TLabel").pack(side="right")
         self.message=ttk.Label(f,textvariable=self.status,style="Status.TLabel",padding=px(7),anchor="w")
         self.message.pack(side="bottom",fill="x")
         self.message.bind("<Configure>",lambda e:self.message.configure(wraplength=max(e.width-16,380)))

@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .shared import LOCKS
+from .ui_navigation import back_link, choice, row_label
 from .ui_cohousing_plot import idle, elevations, local_plot
 from .joint_clearance import joint_state
 from .ui_cohousing_split import controls
@@ -149,8 +150,9 @@ def _preview(w,body):
 def build(w):
     px = w.app._px
     top = w.page
-    header = ttk.Frame(top,style="Nav.TFrame",padding=(px(16),px(10)))
+    header = ttk.Frame(top,style="Nav.TFrame")
     header.pack(fill="x")
+    back_link(w,header,w.close,px)
     if w.app.brand is not None:
         ttk.Label(header,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,px(9)))
     ttk.Label(header,text="共壳设计",style="Title.TLabel").pack(side="left")
@@ -158,7 +160,6 @@ def build(w):
     controls(w,header,foot)
     w.subtitle = ttk.Label(header,text="两版 PCB　/　一款直壁壳　/　前窗试件",style="Subtitle.TLabel")
     w.subtitle.pack(side="left",padx=px(14))
-    _button(w,header,"返回单板",w.close,"Nav.TButton").pack(side="right")
     w.binding_button = _button(w,header,"基准与配对",w.bindings,"Nav.TButton")
     w.binding_button.pack(side="right",padx=(0,px(8)))
     w.pin_button = ttk.Button(header,text="临时置顶",command=w.toggle_pin,style="Nav.TButton",cursor="hand2")
@@ -202,7 +203,7 @@ def display(w):
     elif not w.busy:
         w.meter.pack_forget()
     for key,button in w.tabs.items():
-        button.configure(style="Active.TButton" if key==w.view else "Idle.TButton")
+        choice(button, key==w.view, "Idle.TButton")
         button.state(["disabled"] if w.busy or not result else ["!disabled"])
     if w.view=="bindings":
         w.binding_button.configure(text="返回图示")
@@ -242,8 +243,7 @@ def display(w):
         clicked = d and w.selection==index
         for cell in [w.row_names[index],*row]:
             cell.configure(cursor="hand2" if d and not w.busy else "")
-        w.row_names[index].configure(bg=BLUE_BG if clicked else WHITE,fg=BLUE if clicked else INK,
-                                     font=(FACE,10,"bold" if clicked else "normal"))
+        row_label(w.row_names[index], clicked, w.app._px)
         if not d:
             for cell in row:
                 cell.configure(text="—",fg=MUTED,bg=WHITE)

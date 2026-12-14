@@ -49,7 +49,7 @@ def run(app,review,output,work):
     assert fixture["circles"]==dxf["circles"] and fixture["size"]==dxf["size"]==[44,26,7]
     assert len(fixture["circles"])==5 and len(blind["circles"])==4 and [-18,-9,2.8] not in blind["circles"]
     cli("scan",src/"camera-44.dxf",fail=True)
-    result=dict(version="0.6.1",source_imports=False,app_sha256=before[0]["BoardShellCLI.exe"],
+    result=dict(version="0.7.0",source_imports=False,app_sha256=before[0]["BoardShellCLI.exe"],
                 review_sha256=before[1]["review.json"],scans=[fixture,dxf,blind],cases=[],physical_test="pending")
     cases=[
         ("01-共壳冲突","lid",0,None,False,0),

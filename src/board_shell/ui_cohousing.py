@@ -12,6 +12,7 @@ from tkinter import filedialog, ttk
 
 from .cohousing import load_study, capture, analyse, digest
 from .core import ValidationError
+from .ui_navigation import choice
 from .input_guard import read_object
 from .shared_export import publish
 from .shared_view import interval, number, return_hint
@@ -122,8 +123,8 @@ class JointWindow:
             self.status.set("当前窗口无法切换置顶状态。")
             return
         self.pinned = not self.pinned
-        self.pin_button.configure(text="取消置顶" if self.pinned else "临时置顶",
-                                  style="Active.TButton" if self.pinned else "Nav.TButton")
+        self.pin_button.configure(text="取消置顶" if self.pinned else "临时置顶")
+        choice(self.pin_button, self.pinned, "Nav.TButton")
 
     def close(self):
         if self.busy:

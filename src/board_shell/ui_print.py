@@ -18,6 +18,7 @@ from .trial_link import design, from_review, from_single
 from .trial_report import title, seq, STATES, SIDES as CRITICAL
 from .trial_wall import discover_wall, SIDE_NAMES
 from .ui_print_actions import CanvasActions
+from .ui_navigation import choice
 from .ui_print_canvas import contours
 from .ui_print_layout import build, TEAL, PALE
 from .ui_theme import INK, MUTED, RED, AMBER, AMBER_BG, RED_BG, WASH
@@ -25,7 +26,7 @@ from .ui_theme import INK, MUTED, RED, AMBER, AMBER_BG, RED_BG, WASH
 DEFAULTS = dict(rim="3.4",web="4.0",thickness="2.4",compensation="0.00",post_height="0",post_diameter="0")
 
 
-def open_print(app, joint=None):
+def open_print(app, joint=None, *, source=None, mm_path=None):
     if app.busy or (joint and joint.busy):
         return None
     if getattr(app, "print_page", None):
@@ -34,6 +35,8 @@ def open_print(app, joint=None):
                   not joint.last or not joint.verify_current() or not joint.report_current()):
         return None
     page = app.print_page = PrintPage(app,joint)
+    page.handoff=source
+    page.mm_path=mm_path
     page.enter()
     return page
 
@@ -99,7 +102,7 @@ class PrintPage(CanvasActions):
         self.compact=compact
         p=self.px
         for row,x,y,small in ((self.sidebar,14,12,6),(self.body,12,12,6),
-                              (self.header,16,9,5),(self.source_line,17,7,4),(self.footer,16,9,4)):
+                              (self.source_line,17,7,4),(self.footer,16,9,4)):
             row.configure(padding=(p(x),p(small if compact else y)))
         for widget,spacing in self.air:
             widget.pack_configure(pady=(1 if p(100)<95 else p(2)) if compact else spacing)
@@ -115,7 +118,12 @@ class PrintPage(CanvasActions):
         self.top.title("局部试打　·　"+self.main_title)
         self.active = True
         self.clear("正在读取模型…")
-        if self.joint:
+        if getattr(self,"handoff",None):
+            incoming,self.handoff=self.handoff,None
+            self.load_stl(*incoming[:2],handoff=incoming)
+        elif getattr(self,"mm_path",None):
+            self.load_stl(self.mm_path,"mm")
+        elif self.joint:
             self.output_parent = self.joint.output_parent/"局部试打"
             self.load_review(self.joint.last)
         elif self.app.panel_path and self.app.panel and self.app.result and not self.app.dirty:
@@ -235,11 +243,16 @@ class PrintPage(CanvasActions):
         root=Path(folder)
         self._load(lambda:from_review(root),root.name)
 
-    def load_stl(self,path,unit="mm",axis="z",level=None):
+    def load_stl(self,path,unit="mm",axis="z",level=None,*,handoff=None):
         path = Path(path)
-        self._load(lambda:inspect_part(path,unit,axis,level),path.name,(path,unit,axis,level))
+        def read():
+            part=inspect_part(path,unit,axis,level)
+            if handoff and part.mesh["source_sha256"]!=handoff[3]:
+                raise ValidationError("模型在切换页面时发生变化，请返回曲面试装复核。")
+            return part
+        self._load(read,path.name,(path,unit,axis,level),handoff)
 
-    def _load(self,read,name,stl=None):
+    def _load(self,read,name,stl=None,initial=None):
         if self.busy:
             return
         self.part = self.proof = self.transform = None
@@ -281,15 +294,22 @@ class PrintPage(CanvasActions):
             self.lighten.set(True)
             self.reset_dims()
             self.updating=False
-            self.selected = {h.label for h in part.holes} if len(part.holes)<=4 else set()
+            self.selected = set(part.suggested)
             self.center,self.zoom_scale=None,1.
             self.set_layout("both")
             self.change_mode("frame")
             self.refresh_table()
-            if self.selected:
+            if initial and initial[2] is not None:
+                self.change_mode("crop")
+                self.use_box(initial[2])
+                self.clear("已定位到曲面校核点，保留全深度。请核对三轴范围，确认后再裁切。")
+                self.sync()
+            elif self.selected and len(self.selected)<len(part.holes):
+                self.clear(part.selection_hint)
+            elif self.selected:
                 self.generate()
             else:
-                message = ("识别到超过 4 孔，请点选或框选本次要核对的 1 至 4 孔。" if part.holes else
+                message = (part.selection_hint if part.holes else
                           " ".join(part.notes) or reason or "可直接框选原件。")
                 self.clear(message)
                 self.detail.set(message)
@@ -567,7 +587,7 @@ class PrintPage(CanvasActions):
             enable(widget,ready and self.current_wall())
         for group,state in ((self.modes,self.mode),(self.views,self.view),(self.layouts,self.layout)):
             for key,button in group.items():
-                button.configure(style="Action.TButton" if key==state else "Compact.TButton")
+                choice(button, key==state)
         enable(self.scan_button,self.part or self.retry_stl)
         enable(self.remove_button,self.manual and ready and not self.upper)
         enable(self.add_button,ready and not self.upper)

@@ -59,7 +59,8 @@ def main(argv):
             if not part:
                 parser.error("scan 需要 --stl、--dxf 或 --review。")
             report = dict(axis=part.axis, level_mm=part.level, holes=[asdict(h) for h in part.holes],
-                          bounds_mm=part.bounds, notes=part.notes)
+                          bounds_mm=part.bounds, notes=part.notes, suggested=part.suggested,
+                          selection_hint=part.selection_hint)
         else:
             if make:
                 points = [Hole(f"M{i}", *values) for i,values in enumerate(args.point or (),1)]

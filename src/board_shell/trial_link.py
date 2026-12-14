@@ -218,7 +218,12 @@ def design(part, mode, selected=None, manual=(), **settings):
             raise ValidationError("手工孔不能覆盖已识别的孔号或关联来源。")
         available[h.label] = h
     if mode in ("frame","upright"):
-        labels = list(available) if selected is None else list(selected)
+        if selected is None and part and part.holes and not part.suggested:
+            raise ValidationError(part.selection_hint+" 命令行请用 --select 指定孔号。")
+        if selected is None and part and part.holes:
+            labels = list(part.suggested)+[h.label for h in manual]
+        else:
+            labels = list(available) if selected is None else list(selected)
         if any(label not in available for label in labels):
             raise ValidationError("所选孔号已失效，请重新选择。")
         points = [available[label] for label in labels]

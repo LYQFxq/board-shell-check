@@ -126,10 +126,14 @@ class App:
         self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
         self.outline_detail_var = tk.StringVar(value="板框尚未检查。")
         self._style()
+        from .ui_navigation import selection_event
+        self.root.bind("<<TreeviewSelect>>", selection_event, add="+")
         self._build()
         self.joint_window = None
         self.print_page = None
         self.layout_page = None
+        self.curve_page = None
+        self.root.bind("<F5>",self._page_shortcut)
         self.root.bind("<F6>",self._page_shortcut)
         self.root.bind("<F7>",self._page_shortcut)
         self.root.bind("<F8>",self._page_shortcut)
@@ -174,7 +178,23 @@ class App:
             elif event.keysym=="F7":
                 test.close()
             return "break"
+        curve=getattr(self,"curve_page",None)
+        if curve:
+            if not curve.busy:
+                if event.keysym=="F5":
+                    curve.close()
+                elif event.keysym=="s":
+                    curve.export_btn.invoke()
+                elif event.keysym=="Return":
+                    curve.run_btn.invoke()
+                elif event.keysym=="F7":
+                    curve.frame_btn.invoke()
+            return "break"
         page = self.joint_window
+        if event.keysym=="F5":
+            if not page or not page.active:
+                self.curve_button.invoke()
+            return "break"
         if event.keysym=="F6":
             if page and page.active:
                 page.layout_button.invoke()
@@ -889,7 +909,8 @@ class App:
         canvas.configure(cursor="")
         for button,key in ((self.mesh_button,"mesh"),(self.section_button,"section")):
             button.state(["!disabled" if self.stl_model else "disabled"])
-            button.configure(style="Tint.TButton" if mode==key else "TButton")
+            from .ui_navigation import choice
+            choice(button, mode==key, "TButton")
         self.model_import_button.configure(text="调整截面" if self.stl_model else "导入 STL")
         if not self.stl_model:
             canvas.create_text(width/2,height/2-self._px(24),text="从模型提取孔位截面",font=(FACE,15,"bold"),fill=INK)
@@ -2439,6 +2460,8 @@ class App:
                 self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")
                 return
             self.print_page.close()
+        if getattr(self,"curve_page",None) and not self.curve_page.close():
+            return
         if getattr(self,"joint_window",None) and self.joint_window.busy:
             self.joint_window.status.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
             return

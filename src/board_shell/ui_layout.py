@@ -16,6 +16,7 @@ from .module_store import Shelf
 from .ui_layout_actions import Actions
 from .ui_layout_plot import paint
 from .ui_layout_form import build
+from .ui_navigation import choice
 from .ui_module_editor import numbers, fmt, choose
 from .orbit import orbit_angles,zoom_step
 from .thermal import FLAGS
@@ -397,7 +398,7 @@ class LayoutPage(Actions):
     def show_option(self,index):
         option=self.options[index]
         for j,b in enumerate(self.opt_buttons):
-            b.configure(style="Tint.TButton" if j==index else "Compact.TButton")
+            choice(b, j==index)
         self.choice_label.set(f'方案 {index+1}   ·   移动合计 {option["travel_mm"]:.2f} mm   ·   转向 {option["turns"]} 件')
         if "goal" in option:
             self.choice_label.set(f'风扇余量 {option["fan_reserve"]:.2f} mm   ·   最大遮挡 {option["projection_pct"]:.1f}%   ·   总移动 {option["travel_mm"]:.1f} mm')
@@ -416,7 +417,7 @@ class LayoutPage(Actions):
                 b.configure(text=f'{i+1}  {self.options[i]["goal"]}')
         if not self.options:
             for b in self.opt_buttons:
-                b.configure(style="Compact.TButton")
+                choice(b, False)
             self.choice_label.set("自动排位最多给出三组可复核位置。")
 
     def refresh_view(self):

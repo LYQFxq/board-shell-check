@@ -45,7 +45,8 @@ def build(w):
         return t
     nav=ttk.Frame(root,style="Nav.TFrame",padding=(p(12),p(8)))
     nav.pack(fill="x")
-    button(nav,"‹  返回",w.close,"Nav")
+    from .ui_navigation import back_link
+    back_link(w,nav,w.close,p)
     if getattr(w.app,"brand",None):
         ttk.Label(nav,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(p(12),p(7)))
     label(nav,"元件排布","Title")

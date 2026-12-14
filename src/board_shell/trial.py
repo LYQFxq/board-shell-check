@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 from .core import ValidationError, _number
-from .stl import BASES, _cross2, read_stl, slice_stl
+from .stl import BASES, _cross2, mesh_issue, read_stl, slice_stl
 from .trial_frame import skeleton
 from .trial_clip import crop
 
@@ -48,6 +48,51 @@ class Part:
         box = self.mesh["bounds_mm"]
         return tuple(box["min"] + box["max"])
 
+    def _corners(self):
+        """Four same-bore corners around one larger, centred port. Never fit the part."""
+        if len(self.holes)!=5 or self.reference or self.mesh["format"]=="dxf":
+            return ()
+        port=max(self.holes,key=lambda h:h.diameter)
+        corners=[h for h in self.holes if h is not port]
+        if len(corners)!=4 or port.diameter-2*port.error <= max(h.diameter+2*h.error for h in corners)+.0001:
+            return ()
+        if max(h.diameter-2*h.error for h in corners)>min(h.diameter+2*h.error for h in corners)+.0001:
+            return ()
+        # Equal radii and antipodal pairs identify a rectangle in any orientation.
+        # The tolerance covers numerical/mesh error only, never PCB mounting tolerance.
+        tol=min(.03,max(.0001,2*max(h.error for h in self.holes)))
+        radii=[math.dist(port.xy,h.xy) for h in corners]
+        if max(radii)-min(radii)>tol:
+            return ()
+        for a in corners:
+            opposite=(2*port.u-a.u,2*port.v-a.v)
+            if sum(math.dist(h.xy,opposite)<=tol for h in corners if h is not a)!=1:
+                return ()
+        return tuple(h.label for h in corners)
+
+    @property
+    def suggested(self):
+        """Never guess the role of a lone optical port or mixed-size openings."""
+        if not 1 <= len(self.holes) <= 4:
+            return self._corners()
+        if not self.reference and self.mesh["format"] != "dxf":
+            # Repeated nominal diameter must be consistent with the mesh error.
+            low = max(h.diameter - 2*h.error for h in self.holes)
+            high = min(h.diameter + 2*h.error for h in self.holes)
+            if len(self.holes) == 1 or low > high + .0001:
+                return ()
+        return tuple(h.label for h in self.holes)
+
+    @property
+    def selection_hint(self):
+        if self._corners():
+            return "已预选四角同径孔，中央大孔未选。请确认用途，X 形骨架仅试孔距。"
+        if len(self.holes) > 4:
+            return "识别到超过 4 个圆口，请点选或框选本次要核对的 1 至 4 孔。"
+        if self.holes and not self.suggested:
+            return "单个或不同直径的圆口可能是镜头、接口或通风口。请手动确认用途并选孔。"
+        return "圆口按孔径和截面推荐，请核实用途。" if self.holes and not self.reference else ""
+
 
 def _levels(mesh, k):
     """Prefer the midpoint of a thin, broadly triangulated flange or floor."""
@@ -56,16 +101,6 @@ def _levels(mesh, k):
     bands = [(counts[a]+counts[b], a, b) for a, b in zip(planes, planes[1:]) if b-a > .00001]
     bands.sort(key=lambda row: (-row[0], row[1]))
     return [(a+b)/2 for _, a, b in bands[:6]]
-
-
-def _slice(mesh, axis, level):
-    k = "xyz".index(axis)
-    # Bound quadratic loop validation, especially when scanning multiple planes.
-    count = sum(min(t[0][k], t[1][k], t[2][k]) < level < max(t[0][k], t[1][k], t[2][k])
-                for t in mesh["triangles_mm"])
-    if count > 2400:
-        raise ValidationError("截面过密。请换截面或简化网格后识别，仍可直接框选。")
-    return slice_stl(mesh, axis, level)
 
 
 def _clear(triangles, k, h):
@@ -104,9 +139,9 @@ def inspect_part(path, units, axis="z", level=None):
     if not isinstance(axis, str) or axis not in BASES:
         raise ValidationError("识别轴应为 x、y 或 z。")
     mesh = read_stl(path, units)
-    q = mesh["quality"]
-    if q["status"] != "topology-clean" or q["connected_surface_shells"] != 1:
-        raise ValidationError("局部试打需要一个闭合且绕序一致的单壳。请先修复开边或单独导出要验证的零件。")
+    problem = mesh_issue(mesh["quality"])
+    if problem:
+        raise ValidationError(problem)
     k = "xyz".index(axis)
     levels = [_number(level, "截面坐标")] if level is not None else _levels(mesh, k)
     if not levels:
@@ -115,7 +150,7 @@ def inspect_part(path, units, axis="z", level=None):
     reason = "截面未找到圆孔，可换轴、指定截面或手动加点。"
     for height in levels:
         try:
-            section = _slice(mesh, axis, height)
+            section = slice_stl(mesh, axis, height)
         except ValidationError as exc:
             if level is not None:
                 raise

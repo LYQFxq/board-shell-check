@@ -6,6 +6,7 @@ from tkinter import ttk
 
 from . import __version__
 from .trial_wall import SIDE_NAMES
+from .ui_navigation import back_link
 from .ui_theme import (WHITE, GROUND, BLUE, INK, MUTED, RED, FACE, BORDER, BOLD, SMALL,
                        GREEN, GREEN_BG, WASH, fitted_label)
 
@@ -167,14 +168,15 @@ def _crop_panel(w,parent):
 
 def _source(w):
     px = w.px
-    bar = w.header = ttk.Frame(w.page,style="Nav.TFrame",padding=(px(16),px(9)))
+    bar = w.header = ttk.Frame(w.page,style="Nav.TFrame")
     bar.pack(fill="x")
+    back_link(w,bar,w.close,px)
     if getattr(w.app,"brand",None) is not None:
         ttk.Label(bar,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,px(10)))
     ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
     ttk.Label(bar,text="  /  局部试打",style="Subtitle.TLabel").pack(side="left")
     ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=px(12))
-    for label,action in (("返回共壳" if w.joint else "返回单板",w.close),("立孔样件",w.wall_sample),("示例外壳",w.demo),
+    for label,action in (("立孔样件",w.wall_sample),("示例外壳",w.demo),
                          ("关联共壳",w.choose_review),("打开 STL / DXF",w.choose_stl)):
         _button(w,bar,label,action,"Nav.TButton").pack(side="right",padx=(px(7),0))
     line=w.source_line=ttk.Frame(w.page,padding=(px(17),px(7)))
@@ -182,7 +184,7 @@ def _source(w):
     w.scan_button = _button(w,line,"重新识别",w.rescan)
     w.scan_button.pack(side="right")
     w.source_inputs=[]
-    for key,field in (("截面 mm",_entry(w,line,w.level,7)),
+    for key,field in (("截面 mm",_entry(w,line,w.level,11)),
                       ("识别轴",_combo(w,line,w.axis,("Z","X","Y"),3)),
                       ("源单位",_combo(w,line,w.units,("mm","cm","inch","m"),5))):
         field.pack(side="right",padx=(px(5),px(12)))
