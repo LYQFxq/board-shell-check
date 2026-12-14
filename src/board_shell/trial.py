@@ -1,0 +1,144 @@
+"""Local print studies. All coordinates and all internal measurements are mm."""
+from __future__ import annotations
+
+from collections import Counter
+from dataclasses import dataclass
+import math
+from pathlib import Path
+
+from .core import ValidationError, _number
+from .stl import BASES, _cross2, read_stl, slice_stl
+from .trial_frame import skeleton
+from .trial_clip import crop
+
+
+@dataclass(frozen=True)
+class Hole:
+    label: str
+    u: float
+    v: float
+    diameter: float
+    origin: str = "manual"
+    error: float = 0.
+    source_id: str = ""
+
+    @property
+    def xy(self):
+        return self.u, self.v
+
+
+@dataclass(frozen=True)
+class Part:
+    path: Path
+    mesh: dict
+    axis: str
+    level: float
+    section: dict
+    holes: tuple[Hole, ...]
+    notes: tuple[str, ...]
+    reference: object = None
+
+    @property
+    def axes(self):
+        k = "xyz".index(self.axis)
+        return (k+1) % 3, (k+2) % 3, k
+
+    @property
+    def bounds(self):
+        box = self.mesh["bounds_mm"]
+        return tuple(box["min"] + box["max"])
+
+
+def _levels(mesh, k):
+    """Prefer the midpoint of a thin, broadly triangulated flange or floor."""
+    counts = Counter(p[k] for t in mesh["triangles_mm"] for p in t)
+    planes = sorted(counts)
+    bands = [(counts[a]+counts[b], a, b) for a, b in zip(planes, planes[1:]) if b-a > .00001]
+    bands.sort(key=lambda row: (-row[0], row[1]))
+    return [(a+b)/2 for _, a, b in bands[:6]]
+
+
+def _slice(mesh, axis, level):
+    k = "xyz".index(axis)
+    # Bound quadratic loop validation, especially when scanning multiple planes.
+    count = sum(min(t[0][k], t[1][k], t[2][k]) < level < max(t[0][k], t[1][k], t[2][k])
+                for t in mesh["triangles_mm"])
+    if count > 2400:
+        raise ValidationError("截面过密。请换截面或简化网格后识别，仍可直接框选。")
+    return slice_stl(mesh, axis, level)
+
+
+def _clear(triangles, k, h):
+    """Is the interior of the inscribed disk clear along the entire projection?
+
+    Projection is intentionally conservative: a blind cap, rib or offset second
+    plate inside this disk precludes automatic use, even far from the slice.
+    """
+    u, v = (k+1) % 3, (k+2) % 3
+    x, y = h["x"], h["y"]
+    radius = h["diameter"]/2-h["approximation_mm"]-1.e-7
+    if radius <= 0:
+        return False
+    for tri in triangles:
+        if (min(tri[0][u], tri[1][u], tri[2][u]) >= x+radius or
+                max(tri[0][u], tri[1][u], tri[2][u]) <= x-radius or
+                min(tri[0][v], tri[1][v], tri[2][v]) >= y+radius or
+                max(tri[0][v], tri[1][v], tri[2][v]) <= y-radius):
+            continue
+        a, b, c = [(p[u]-x, p[v]-y) for p in tri]
+        signs = []
+        for p, q in ((a,b), (b,c), (c,a)):
+            dx, dy = q[0]-p[0], q[1]-p[1]
+            sq = dx*dx+dy*dy
+            t = min(1, max(0, -(dx*p[0]+dy*p[1])/sq)) if sq else 0
+            if (p[0]+t*dx)**2+(p[1]+t*dy)**2 < radius*radius:
+                return False
+            signs.append(_cross2(p, q, (0, 0)))
+        if min(signs) > 0 or max(signs) < 0:
+            return False
+    return True
+
+
+def inspect_part(path, units, axis="z", level=None):
+    """Read a single reference mesh. Automatic scan always names its chosen plane."""
+    if not isinstance(axis, str) or axis not in BASES:
+        raise ValidationError("识别轴应为 x、y 或 z。")
+    mesh = read_stl(path, units)
+    q = mesh["quality"]
+    if q["status"] != "topology-clean" or q["connected_surface_shells"] != 1:
+        raise ValidationError("局部试打需要一个闭合且绕序一致的单壳。请先修复开边或单独导出要验证的零件。")
+    k = "xyz".index(axis)
+    levels = [_number(level, "截面坐标")] if level is not None else _levels(mesh, k)
+    if not levels:
+        raise ValidationError("沿所选方向找不到可用截面，请核对模型单位或换轴。")
+    best = None
+    reason = "截面未找到圆孔，可换轴、指定截面或手动加点。"
+    for height in levels:
+        try:
+            section = _slice(mesh, axis, height)
+        except ValidationError as exc:
+            if level is not None:
+                raise
+            reason = str(exc)
+            continue
+        holes, notes = [], []
+        for index, h in enumerate(section["holes"], 1):
+            name = f"P{index}"
+            if h["quality"] != "fine":
+                notes.append(f"{name} 的网格近似误差超过 0.02 mm，未自动选取。")
+                continue
+            if not _clear(mesh["triangles_mm"], k, h):
+                notes.append(f"{name} 沿 {axis.upper()} 轴有遮挡，可能是盲孔或阶梯孔，未自动选取。")
+                continue
+            holes.append(Hole(name, h["x"], h["y"], h["diameter"], "mesh",
+                              h["approximation_mm"], h["id"]))
+        if section["unsupported_features"]:
+            notes.append("非圆内环未作为圆孔。")
+        if not holes:
+            notes.append("本截面未找到可用圆孔，可换轴、指定截面或手动加点。")
+        part = Part(Path(path), mesh, axis, height, section, tuple(holes), tuple(notes))
+        if best is None or len(holes) > len(best.holes):
+            best = part
+        if len(holes) >= 2:
+            break
+    return best or Part(Path(path), mesh, axis, levels[0], {}, (), (reason,))
