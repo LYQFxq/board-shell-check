@@ -117,7 +117,8 @@ def build(w):
     w.focus_label=tag(right,w.focus_title,"Strong",1)
     tag(right,w.details,"Muted",2)
     row=strip(right,y=3)
-    ttk.Checkbutton(row,text="仅需处理",command=w.filter_rows,variable=w.problems).pack(side="right")
+    w.filter_button=ttk.Checkbutton(row,text="仅需处理",command=w.filter_rows,variable=w.problems)
+    w.filter_button.pack(side="right")
     ttk.Label(row,textvariable=w.summary,style="Blue.TLabel").pack(side="left")
     wrap=ttk.Frame(right)
     wrap.pack(fill="both",expand=True,pady=(p(3),0))
@@ -135,3 +136,5 @@ def build(w):
     for key,col in PAINT.items():
         t.tag_configure(key,foreground=col)
     t.bind("<<TreeviewSelect>>",w.select)
+    from .ui_curve_preview import build_previews
+    build_previews(w,wrap)

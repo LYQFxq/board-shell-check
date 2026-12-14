@@ -12,6 +12,7 @@ from .curve_fit import STATES
 from .curve_study import analyse, read_boxes, save, manual_items
 from .parts import PartIndex, export_part
 from .ui_curve_form import build
+from .ui_curve_preview import prepare,sync_preview
 from .ui_curve_plot import paint, PAINT, center
 from .ui_navigation import choice
 from .ui_theme import RED,MUTED,GREEN
@@ -65,6 +66,7 @@ class CurvePage:
         self.active=self.busy=self.programmatic=False
         self.review=self.study=self.row=self.index=self.path=self.paths=self.seg_id=None
         self.rows,self.controls=[],[]
+        self.preview=None
         self.magnification,self.plane=1.,"XZ"
         def s(v=""):
             return tk.StringVar(self.top,v)
@@ -124,6 +126,8 @@ class CurvePage:
         self.unit_box.configure(state="readonly" if enabled else "disabled")
         self.picker.configure(state="readonly" if enabled and self.index else "disabled")
         self.text.configure(state="normal" if enabled else "disabled")
+        self.filter_button.state(["!disabled"] if enabled and self.study else ["disabled"])
+        sync_preview(self)
 
     def work(self,task,done,desc):
         if self.busy:
@@ -167,6 +171,7 @@ class CurvePage:
 
     def reset_result(self):
         self.study=self.row=self.paths=self.seg_id=None
+        self.preview_panel.place_forget()
         self.rows=[]
         self.table.delete(*self.table.get_children())
         self.focus_title.set("等待检查")
@@ -211,15 +216,29 @@ class CurvePage:
         self.editor_hint()
         self.changed()
 
-    def pick_part(self,event=None):
+    def pick_part(self,event=None,prepared=None):
         i=self.picker.current()
         if not self.index or i<0:
             return
         r=self.index.rows[i]
         size=[b-a for a,b in zip(r["bounds_mm"]["min"],r["bounds_mm"]["max"])]
         self.extent.set(" × ".join(f"{x:.2f}" for x in size)+" mm")
-        self.changed()
-        self.note("请核对单壳含义、坐标和单位。可关联两版、输入包络或选孔试打。")
+        self.preview=None
+        self.magnification=1.
+        self.reset_result()
+        def display(data):
+            self.preview=data
+            self.sync()
+            if "error" in data:
+                self.paint()
+                self.note(data["error"],RED)
+            else:
+                self.note("已载入外形。查避让请关联两版或输入包络，查孔位可直接点「选孔骨架」。")
+        if prepared is not None:
+            display(prepared)
+        else:
+            index=self.index
+            self.work(lambda:prepare(index,i+1),display,"复核所选件并提取三个中心剖面…")
 
     def import_stl(self,path,units="mm",demo=None,keep=False):
         if self.busy:
@@ -228,7 +247,7 @@ class CurvePage:
         for key,b in self.demo_buttons.items():
             choice(b,demo==key or (keep and Path(path)==self.samples/"curved"/(key+".stl")),"Nav.TButton")
         self.path=Path(path).absolute()
-        self.index=None
+        self.preview=self.index=None
         self.file_label.set(self.path.name)
         self.units.set(units)
         self.part_label.set("")
@@ -253,16 +272,17 @@ class CurvePage:
                     items=read_boxes(self.samples/"curved"/"palm.json")
                 else:
                     source=self.samples/"layout"/"dual"
-            return idx,source,items
+            return idx,source,items,prepare(idx,1) if len(idx.rows)==1 else None
         def done(values):
-            self.index,source,items=values
+            self.index,source,items,prepared=values
             rows=self.index.rows
             self.picker.configure(values=[f'{r["id"]:02}   /   {r["triangles"]:,} 面   ·   共 {len(rows)} 件' for r in rows])
             if len(rows)==1:
                 self.picker.current(0)
-                self.pick_part()
+                self.pick_part(prepared=prepared)
             else:
                 self.part_label.set(f"共 {len(rows)} 个曲面壳，请选择")
+                self.paint()
                 self.note("按严格共边分件。多壳可能是嵌套内腔，请确认目标件，未自动合并。")
             if demo:
                 self.review=source

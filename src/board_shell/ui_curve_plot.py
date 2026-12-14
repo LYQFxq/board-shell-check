@@ -27,6 +27,14 @@ def center(row):
     return row["witness_mm"] or [(x+y)/2 for x,y in zip(b,b[3:])]
 
 
+def caption_label(cv,x,y,text,color,anchor="nw"):
+    font=(FACE,9,"bold") if anchor=="nw" else (FACE,9)
+    item=cv.create_text(x,y,text=text,anchor=anchor,font=font,fill=color)
+    left,top,right,bottom=cv.bbox(item)
+    bg=cv.create_rectangle(left-3,top-2,right+3,bottom+2,fill=PAPER,outline="")
+    cv.tag_lower(bg,item)
+
+
 def paint(page):
     cv=page.canvas
     cv.delete("all")
@@ -40,7 +48,22 @@ def paint(page):
     for i in range(0,h,pad(32)):
         cv.create_line(0,i,w,i,fill="#e7eef3")
     if not row or not page.study:
-        cv.create_text(w/2,h/2,text="请载入 STL 并检查包络",font=(FACE,12,"bold"),fill=MUTED)
+        from .ui_curve_preview import visible,paint_section,paint_small
+        if visible(page):
+            paint_section(page,cv,page.plane,True)
+            paint_small(page)
+            return
+        if page.study:
+            label="当前筛选条件下没有待处理项。"
+        elif page.index and page.index.units!=page.units.get():
+            label="单位已改变，请重新分件。"
+        elif page.preview and "error" in page.preview:
+            label=page.preview["error"]
+        elif page.index:
+            label="请在左侧选择要复核的分件。" if page.picker.current()<0 else "正在准备中心剖面…"
+        else:
+            label="请打开 STL 模型。"
+        cv.create_text(w/2,h/2,text=label,font=(FACE,11,"bold"),fill=MUTED,width=w-pad(40))
         return
     u,v,k=axes=PLANE[page.plane]
     q=center(row)
@@ -84,6 +107,5 @@ def paint(page):
         cv.create_oval(x-r,y-r,x+r,y+r,fill=color,outline="white",width=pad(2))
         cv.create_oval(x-pad(2),y-pad(2),x+pad(2),y+pad(2),fill="white",outline="")
     note=f"{page.plane}   /   {'XYZ'[k]} = {q[k]:.3f} mm   /   {page.magnification:.1f}×"
-    cv.create_text(pad(12),pad(10),text=note,anchor="nw",font=(FACE,9,"bold"),fill=INK)
-    cv.create_text(w-pad(12),h-pad(9),text="壳体截线    ·    虚线为预留    ·    滚轮缩放",
-                   anchor="se",font=(FACE,9),fill=MUTED)
+    caption_label(cv,pad(12),pad(8),note,INK)
+    caption_label(cv,w-pad(12),pad(8),"虚线为预留   ·   滚轮缩放",MUTED,"ne")
