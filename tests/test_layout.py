@@ -358,3 +358,27 @@ class BundleTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 write_bundle(scene,plan,r/"stale")
             self.assertFalse((r/"stale").exists())
+
+class ThreePlaneCase(unittest.TestCase):
+    def test_imported_locked_camera_remains_fixed_when_button_blocks_j1_and_fan_hits_c4(self):
+        from board_shell.layout_project import open_plan,make_plan,assess,baseline
+        from board_shell.layout_solve import solve
+        from board_shell.layout_dxf import drawings
+        from board_shell.module_import import inspect_module
+        lib=read_catalog(CATALOG)
+        scene,p=open_plan(SAMPLES/"triad.json",lib,SAMPLES/"dual")
+        before=assess(scene,p)
+        self.assertEqual({i["board"] for i in before["issues"] if i["against"]=="J1-ACCESS"},{"A","B"})
+        self.assertEqual({i["board"] for i in before["issues"] if i["against"]=="C4"},{"A","B"})
+        model=inspect_module(SAMPLES/"camera-44.stl")
+        self.assertEqual(lib["CAM44"]["size"],model["size"])
+        self.assertEqual(sorted(lib["CAM44"]["holes"]+lib["CAM44"]["cuts"]),sorted(model["circles"]))
+        r=solve(scene,lib,p["placements"],p["rules"],p["step"])
+        for option in r["options"]:
+            p2=make_plan(scene,lib,option["placements"],p["rules"],baseline=baseline(p))
+            result=assess(scene,p2)
+            self.assertEqual(p2["placements"][1],p["placements"][1])
+            self.assertTrue(result["passed"])
+            self.assertEqual(len(result["changes"]),8)
+            self.assertEqual(set(drawings(scene,result)),{"top","front","bottom"})
+        self.assertEqual(len(r["options"]),3)

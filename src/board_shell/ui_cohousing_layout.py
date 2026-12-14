@@ -170,7 +170,8 @@ def build(w):
     w.open_button = _button(w,foot,"查看评审",w.show)
     w.dir_button = _button(w,foot,"结果目录",lambda:w.show(True))
     w.print_button = _button(w,foot,"选孔试打",w.print_study,"Tint.TButton")
-    for b in (w.save_button,w.print_button,w.open_button,w.dir_button,_button(w,foot,"导出位置",lambda:w.choose("folder"),"Ghost.TButton")):
+    w.layout_button = _button(w,foot,"元件排布",w.layout_study,"Tint.TButton")
+    for b in (w.save_button,w.print_button,w.layout_button,w.open_button,w.dir_button,_button(w,foot,"导出位置",lambda:w.choose("folder"),"Ghost.TButton")):
         b.pack(side="right",padx=(px(6),0))
     w.file_status = fitted_label(w.app,foot,w.status,style="File.TLabel",width=580)
     w.file_status.pack(side="left",fill="x",expand=True)

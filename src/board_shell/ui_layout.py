@@ -1,0 +1,548 @@
+"""Workbench page for manual and automatic placement with revision-safe local exports."""
+from copy import deepcopy
+from pathlib import Path
+import math
+import queue
+import threading
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+from .core import ValidationError
+from .layout import FACES, LABELS, manual_scene, plane, projection
+from .layout_project import assess, make_plan, baseline, assert_current, open_plan
+from .layout_solve import solve
+from .module_library import catalog, val, vec
+from .module_store import Shelf
+from .ui_layout_actions import Actions
+from .ui_layout_plot import paint
+from .ui_layout_form import build
+from .ui_module_editor import numbers, fmt, choose
+from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
+
+
+def open_layout(app,joint=None):
+    if app.busy or getattr(app,"print_page",None) or (joint and joint.busy):
+        return None
+    if getattr(app,"layout_page",None):
+        return app.layout_page
+    try:
+        w=LayoutPage(app,joint)
+    except (ValueError,OSError) as exc:
+        (joint.status if joint else app.status_var).set(str(exc))
+        return None
+    app.layout_page=w
+    w.enter()
+    return w
+
+
+def enable(b,ok):
+    b.state(["!disabled" if ok else "disabled"])
+
+
+class LayoutPage(Actions):
+    paint=paint
+    def __init__(self,app,joint):
+        self.app,self.top,self.px,self.joint=app,app.root,app._px,joint
+        self.samples=app.project_root/"samples"/"layout"
+        self.shelf=Shelf(self.samples/"modules.json")
+        self.page=ttk.Frame(self.top,style="Ground.TFrame")
+        self.busy=self.active=self.iso=self.changed=self.dirty=False
+        self.refreshing=True
+        self.last=self.scene=self.plan=self.report=self.editor=self.selection_drag=self.base=None
+        self.selected=self.focused=self.origin_label=""
+        self.rows,self.parts,self.history,self.future,self.options=[],{},[],[],[]
+        self.yaw,self.pitch=32,27
+        def s(text=""):
+            return tk.StringVar(self.top,text)
+        self.status,self.scene_label,self.part_label,self.count,self.pick_part=s(),s(),s(),s(),s()
+        self.selected_label,self.summary,self.details,self.air_text=s(),s(),s(),s()
+        self.choice_label,self.face,self.legend,self.print_mode=s(),s("顶盖"),s(),s("仅底图和报告")
+        self.show_fixed=tk.BooleanVar(self.top,True)
+        self.show_old=tk.BooleanVar(self.top,True)
+        self.v={k:s() for k in "id face turn u v region gap web wall step x y z fan watts rise depth thickness".split()}
+        self.v.update(locked=tk.BooleanVar(self.top),rotate=tk.BooleanVar(self.top))
+        self.v["thickness"].set("2.4")
+        build(self)
+        for k,v in self.v.items():
+            if k!="thickness":
+                v.trace_add("write",self.mark_dirty)
+        self.refreshing=False
+
+    def enter(self):
+        self.title=self.top.title()
+        self.focus=self.top.focus_get()
+        self.layout=[(w,w.pack_info()) for w in self.top.pack_slaves()]
+        for w,_ in self.layout:
+            w.pack_forget()
+        self.top.title("元件排布　·　"+self.title)
+        self.page.pack(fill="both",expand=True)
+        self.active=True
+        self.refresh_library("F40")
+        self.sample("lid",self.joint.last if self.joint else None)
+
+    def confirm(self,message):
+        if self.top.state()=="withdrawn":
+            return True
+        return messagebox.askyesno("元件排布",message,parent=self.top,default="no")
+
+    def discard(self):
+        return (not self.changed and not self.dirty) or self.confirm("当前排布有尚未保存的修改。放弃这些修改吗？")
+
+    def close(self):
+        if self.busy or not self.active:
+            return False
+        if self.editor and not self.confirm("元件编辑尚未保存，确认退出吗？"):
+            return False
+        if not self.discard():
+            return False
+        if self.editor:
+            self.cancel_editor()
+        self.active=False
+        self.page.destroy()
+        self.app.layout_page=None
+        for w,settings in self.layout:
+            w.pack(**settings)
+        self.top.title(self.title)
+        if self.joint and self.joint.verify_current() and self.joint.last:
+            self.joint.report_current()
+        if self.focus and self.focus.winfo_exists():
+            self.focus.focus_set()
+        else:
+            self.top.focus_set()
+        return True
+
+    def note(self,message,color=MUTED):
+        self.status.set(message)
+        self.status_label.configure(foreground=color)
+
+    def warn(self,message):
+        self.note(str(message),RED)
+
+    def run(self,fn,done,title,error=None):
+        if self.busy or not self.active:
+            return
+        self.busy=True
+        self.note(title)
+        q=queue.Queue()
+        target=self.editor.frame if self.editor else self.page
+        busy=ttk.Frame(target,padding=self.px(18),style="Wash.TFrame")
+        busy.place(relx=0,rely=0,relwidth=1,relheight=1)
+        card=ttk.Frame(busy,padding=self.px(25))
+        card.place(relx=.5,rely=.5,anchor="center")
+        ttk.Label(card,text=title,style="Section.TLabel").pack(anchor="w")
+        meter=ttk.Progressbar(card,length=self.px(240),mode="indeterminate")
+        meter.pack(fill="x",pady=self.px(10))
+        meter.start(16)
+        self.stop=threading.Event()
+        if title.startswith("正在排位"):
+            ttk.Button(card,text="停止搜索",command=self.stop.set).pack()
+        busy.focus_set()
+        def task():
+            try:
+                q.put((True,fn()))
+            except Exception as exc:
+                q.put((False,str(exc) or type(exc).__name__))
+        def poll():
+            if not self.active:
+                return
+            try:
+                ok,data=q.get_nowait()
+            except queue.Empty:
+                self.top.after(32,poll)
+                return
+            self.busy=False
+            meter.stop()
+            busy.destroy()
+            try:
+                if ok:
+                    done(data)
+                else:
+                    (error or self.warn)(data)
+            except (ValueError,OSError) as exc:
+                self.warn(exc)
+        try:
+            threading.Thread(target=task,daemon=True).start()
+        except RuntimeError as exc:
+            q.put((False,str(exc)))
+        self.top.after(24,poll)
+
+    def load(self,scene,plan,label):
+        self.scene,self.origin_label=scene,label
+        self.history.clear()
+        self.future.clear()
+        self.options=[]
+        self.last=None
+        self.selected=""
+        self.base=(plan.get("baseline") or baseline(plan)) if plan else None
+        self.set_plan(plan)
+        self.changed=False
+        self.note("当前读取的是随包离线复核，未重新启动 EDA。可先看冲突，再点自动排位。" if label=="离线共壳样件" else
+                  "选择库中元件加入安装面，或拖动未锁定件。自动排位保留已锁定位置。")
+
+    def sample(self,name,review=None):
+        if self.busy or not self.discard():
+            return
+        if not review and name!="seven" and self.joint and self.joint.last:
+            if not self.joint.verify_current() or not self.joint.report_current():
+                return self.warn("共壳来源已变化。请返回共壳页重新读取。")
+            review=self.joint.last
+        root=review or (self.samples/"dual" if name!="seven" else None)
+        source=self.samples/(name+".json")
+        label=("当前两版复核" if review else "离线共壳样件") if name!="seven" else "七件示例 · 自由内腔"
+        def read():
+            return open_plan(source,self.shelf.builtin,root)
+        self.run(read,lambda out:self.load(*out,label),"正在核对元件和来源…")
+
+    def set_plan(self,plan):
+        self.plan=plan
+        self.report=assess(self.scene,plan) if plan else None
+        self.rows=deepcopy(plan["placements"]) if plan else []
+        self.parts=catalog(plan["parts"]) if plan else {}
+        self.focused=""
+        if self.selected not in {r["id"] for r in self.rows}:
+            self.selected=self.rows[0]["id"] if self.rows else ""
+        self.refreshing=True
+        self.dirty=False
+        dims=[b-a for a,b in zip(self.scene["box"],self.scene["box"][3:])]
+        self.scene_label.set(f'{self.origin_label}   /   '+" × ".join(f"{d:g}" for d in dims)+" mm")
+        for k,n in zip("xyz",dims):
+            self.v[k].set(fmt([n]))
+        rules=plan["rules"] if plan else dict(gap=max(1,self.scene["gap_floor"]),wall=.25,web=1.)
+        for k,n in rules.items():
+            self.v[k].set(fmt([n]))
+        self.v["step"].set(fmt([plan["step"] if plan else 2]))
+        fans=[m["id"] for m in self.rows if self.parts[m["part"]]["kind"]=="fan"]
+        self.fan_box.configure(values=["关闭"]+fans)
+        cooling=(plan and plan.get("cooling")) or dict(fan="关闭",watts=20,rise=10,depth=12)
+        for k,n in cooling.items():
+            self.v[k].set(n)
+        self.refreshing=False
+        self.refresh_view()
+
+    def mark_dirty(self,*_):
+        if self.refreshing or not self.active:
+            return
+        self.dirty=True
+        self.last=None
+        self.options=[]
+        self.info.configure(foreground=AMBER)
+        self.summary.set("待复核  ·  图上仍为应用前的位置")
+        self.note("输入已更改。请先点应用并复核。自动排位和保存也会先检查输入。",AMBER)
+        self.update_buttons()
+
+    def record(self):
+        self.history.append((self.scene,self.plan,self.base,self.selected,self.origin_label))
+        self.history=self.history[-30:]
+        self.future=[]
+        self.last=None
+        self.changed=True
+        self.options=[]
+
+    def restore(self,src,dest):
+        if self.busy:
+            return
+        if self.dirty:
+            self.set_plan(self.plan)
+            self.note("已恢复上次应用的输入。")
+            return
+        if not src:
+            return
+        dest.append((self.scene,self.plan,self.base,self.selected,self.origin_label))
+        self.scene,plan,self.base,self.selected,self.origin_label=src.pop()
+        self.options=[]
+        self.last=None
+        self.changed=True
+        self.set_plan(plan)
+        self.note("位置和当时的尺寸快照已恢复。元件库保留最近保存的版本。")
+
+    def undo(self):
+        self.restore(self.history,self.future)
+
+    def redo(self):
+        self.restore(self.future,self.history)
+
+    def freeze(self):
+        if self.apply() and self.plan:
+            self.record()
+            self.base=baseline(self.plan)
+            self.set_plan(dict(self.plan,baseline=self.base))
+            self.note("已将当前元件及位置设为本次对比基准。",GREEN)
+
+    def view_face(self):
+        return choose(FACES,self.face.get())
+
+    def selected_row(self):
+        return next((r for r in self.rows if r["id"]==self.selected),None)
+
+    def apply(self):
+        if not self.scene or self.busy:
+            return False
+        if not self.dirty:
+            return True
+        try:
+            v={k:a.get() for k,a in self.v.items()}
+            scene=self.scene
+            dims=vec([v[k] for k in "xyz"],3,"内腔",1,5000)
+            if scene["kind"]=="dual":
+                if any(abs(b-a-d)>1e-5 for a,b,d in zip(scene["box"],scene["box"][3:],dims)):
+                    raise ValidationError("共壳尺寸由复核来源锁定。修改请先回到共壳设计。")
+            else:
+                scene=manual_scene(dims)
+            rows=deepcopy(self.rows)
+            key=self.selected
+            for m in rows:
+                if m["id"]==self.selected:
+                    key=v["id"].strip()
+                    m.update(id=key,face=choose(FACES,v["face"]),uv=[v["u"],v["v"]],turn=int(v["turn"]),
+                             locked=v["locked"],rotate=v["rotate"])
+                    if v["region"].strip():
+                        m["region"]=numbers(v["region"])
+                    else:
+                        m.pop("region",None)
+            cooling=None
+            if v["fan"]!="关闭":
+                fan=key if v["fan"]==self.selected else v["fan"]
+                cooling=dict(fan=fan,**{k:val(v[k]) for k in ("watts","rise","depth")})
+            if not rows:
+                raise ValidationError("先从元件库放入一个元件，再修改排位条件。点撤销可取消当前输入。")
+            plan=make_plan(scene,self.parts,rows,{k:v[k] for k in ("gap","wall","web")},v["step"],cooling,self.base)
+            self.record()
+            self.scene,self.selected=scene,key
+            self.set_plan(plan)
+            self.note("已按修改后的参数重新检查。")
+            return True
+        except (ValueError,OSError) as exc:
+            self.warn(exc)
+            return False
+
+    def replace_rows(self,rows,lib=None,selected=None):
+        prev=self.plan
+        rules,step,cooling=None,2,None
+        if prev:
+            rules,step,cooling=prev["rules"],prev["step"],prev["cooling"]
+        parts=self.parts if lib is None else lib
+        if cooling and not any(m["id"]==cooling["fan"] and parts[m["part"]]["kind"]=="fan"
+                               and len(parts[m["part"]]["cuts"])==1 for m in rows):
+            cooling=None
+        plan=make_plan(self.scene,parts,rows,rules,step,cooling,self.base) if rows else None
+        self.record()
+        if selected is not None:
+            self.selected=selected
+        self.set_plan(plan)
+
+    def search(self):
+        if not self.apply() or not self.rows:
+            return
+        if not self.guard():
+            return
+        scene,plan,parts=self.scene,self.plan,self.parts
+        def work():
+            return solve(scene,parts,plan["placements"],plan["rules"],plan["step"],self.stop.is_set)
+        def solved(result):
+            if not self.guard():
+                return
+            if not result["options"]:
+                self.options=[]
+                self.update_buttons()
+                self.warn(result["reason"])
+                return
+            self.record()
+            self.options=result["options"]
+            self.pick(0)
+            extra="已按规模调粗网格。" if result["coarsened"] else ""
+            self.note(f'检查 {result["tested"]} 个候选与组合。{extra}可点击方案对比，撤销可回到排位前。',BLUE)
+        self.run(work,solved,"正在排位并检查空间约束…")
+
+    def pick(self,index):
+        if self.busy or self.dirty or index>=len(self.options):
+            return
+        option=self.options[index]
+        p=self.plan
+        new=make_plan(self.scene,self.parts,option["placements"],p["rules"],p["step"],p["cooling"],self.base)
+        self.last=None
+        self.changed=True
+        self.set_plan(new)
+        for j,b in enumerate(self.opt_buttons):
+            b.configure(style="Tint.TButton" if j==index else "Compact.TButton")
+        self.choice_label.set(f'方案 {index+1}   ·   移动合计 {option["travel_mm"]:.2f} mm   ·   转向 {option["turns"]} 件')
+
+    def update_buttons(self):
+        enable(self.undo_button,bool(self.history or self.dirty))
+        enable(self.redo_button,bool(self.future) and not self.dirty)
+        enable(self.folder_button,self.last is not None)
+        enable(self.solve_button,bool(self.rows))
+        enable(self.export_button,bool(self.rows))
+        self.export_button.configure(text="导出问题报告" if self.report and not self.report["passed"] and not self.dirty else "导出复核包")
+        for i,b in enumerate(self.opt_buttons):
+            enable(b,i<len(self.options))
+            b.configure(text=f'{i+1}  余量 {self.options[i]["reserve"]:.2f}' if i<len(self.options) else f"方案 {i+1}")
+        if not self.options:
+            self.choice_label.set("自动排位最多给出三组可复核位置。")
+
+    def refresh_view(self):
+        self.count.set(f"{len(self.rows)} 件")
+        self.table.delete(*self.table.get_children())
+        self.results.delete(*self.results.get_children())
+        report=self.report
+        issues=report["issues"] if report else []
+        bad={i["part"] for i in issues}|{i["against"].split("/")[0] for i in issues if not i["board"]}
+        for r in self.rows:
+            key=r["id"]
+            self.table.insert("","end",iid=key,values=(key,FACES[r["face"]],"锁定" if r["locked"] else "可调"),
+                              tags=("bad" if key in bad else "neutral",))
+        self.readout=issues or (report["closest"] if report else [])
+        for j,i in enumerate(self.readout):
+            text=i["feature"]+(" · "+LABELS[i["code"]] if issues else "")
+            self.results.insert("","end",iid=str(j),values=(text,i["board"] or "—",i["against"],
+                        f'{i["actual"]:.3f}',f'{i["reserve"]:.3f}'),
+                        tags=("bad" if issues else "tight" if i["reserve"]<.1 else "ok",))
+        if not report:
+            color,text=MUTED,"选择左侧元件放入空内腔"
+        elif issues:
+            color,text=RED,f'机械冲突   ·   {len(issues)} 条   /   点击下表定位'
+        else:
+            reserve=report["reserve"]
+            tight=reserve<.1
+            color,text=(AMBER if tight else GREEN),("达限 · 余量偏小" if tight else "机械通过")+f"   ·   最小余量 {reserve:.3f} mm"
+        self.summary.set(text)
+        self.info.configure(foreground=color)
+        air=report and report["cooling"]
+        if air:
+            verdict={"insufficient":"自由风量上限不足","unverified":"需核对装机工作点","unknown":"缺少风量资料"}[air["status"]]
+            free=f'{air["free_air_m3h"]:g}' if air["free_air_m3h"] else "未知"
+            obstacles=air["obstructions"]
+            hits="、".join((x["board"]+" "+x["ref"]).strip() for x in obstacles[:5])
+            self.air_text.set(f'{verdict}\n估算 {air["required_m3h"]:.2f} m³/h   ·   上限 {free}\n风口面积 {air["area_mm2"]:.1f} mm²\n'+
+                (f"向内投影有 {len(obstacles)} 个障碍\n"+hits if hits else "当前预留深度未见占位。")+
+                "\n\n近海平面估算，仅计通风带走的热量。实际风量、回风与温升待实测。")
+            alert=obstacles or air["status"]!="unverified"
+            self.air_note.configure(foreground=AMBER if alert else INK)
+            if alert:
+                self.summary.set(text+"   ·   通风待查")
+        else:
+            self.air_note.configure(foreground=MUTED)
+            self.air_text.set("选择带单个风口的风扇。输入由通风带走的热量和可接受的空气温升。留空长度从风扇内侧起算。")
+        self.update_buttons()
+        self.select_member(self.selected)
+
+    def select_member(self,key,follow=True):
+        if self.dirty and self.selected!=key:
+            self.warn("请应用位置修改或点撤销后再切换元件。")
+            if self.selected:
+                self.table.selection_set(self.selected)
+            return
+        self.selected=key
+        m=self.selected_row()
+        self.refreshing=True
+        if m:
+            self.table.selection_set(key)
+            self.table.see(key)
+            if follow:
+                self.face.set(FACES[m["face"]])
+            data=dict(id=m["id"],u=fmt([m["uv"][0]]),v=fmt([m["uv"][1]]),face=FACES[m["face"]],turn=str(m["turn"]),
+                      region=fmt(m.get("region",[])),locked=m["locked"],rotate=m["rotate"])
+            for k,a in data.items():
+                self.v[k].set(a)
+            part=self.parts[m["part"]]
+            self.selected_label.set(key+"  ·  "+part["name"])
+            details=" × ".join(f"{n:g}" for n in part["size"])+" mm"
+            U,V=plane(m["face"])
+            self.details.set(f"包络  {details}\nU = +{U}   V = +{V}   ·   逆时针转角\n"+
+                    f'{len(part["holes"])} 孔    {len(part["cuts"])} 窗    {len(part["service"])} 接线区\n'+
+                    f'相对基准变更 {len(self.report["changes"])} 处孔窗'+
+                    ("\n与库中现版不同，保留方案快照。" if self.shelf.all.get(m["part"])!=part else ""))
+        else:
+            self.selected_label.set("尚未放置元件")
+            self.details.set("请先从元件库选择。")
+            for key in ("id","u","v","region","face","turn"):
+                self.v[key].set("")
+            self.v["locked"].set(False)
+            self.v["rotate"].set(False)
+        self.refreshing=False
+        self.legend.set("虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
+        self.paint()
+
+    def select_row(self,event=None):
+        selected=self.table.selection()
+        if selected and selected[0]!=self.selected and not self.busy:
+            self.focused=""
+            self.select_member(selected[0])
+            self.notebook.select(self.inspector)
+
+    def view_changed(self,event=None):
+        if self.dirty:
+            if self.selected_row():
+                self.face.set(FACES[self.selected_row()["face"]])
+            return self.warn("先应用位置修改或撤销。")
+        self.iso=False
+        self.view_button.configure(text="轴测")
+        match=next((r["id"] for r in self.rows if r["face"]==self.view_face()),"")
+        self.focused=""
+        if match:
+            self.select_member(match)
+        else:
+            self.paint()
+            self.note("这个面还没有元件。可从左侧加入，也可修改选中件的安装面。")
+
+    def focus_issue(self,event=None):
+        sel=self.results.selection()
+        if not sel or self.dirty:
+            return
+        i=self.readout[int(sel[0])]
+        self.focused=i["against"]
+        self.select_member(i["part"])
+        msg=f'{i["feature"]}  /  {i["board"]} {i["against"]}　实距 {i["actual"]:.3f}　要求 {i["required"]:.3f} mm'
+        if i["dz"] is not None:
+            msg+=f'　Z 向 {i["dz"]:+.3f} mm'
+        self.note(msg,RED if i["reserve"]<-1e-7 else INK)
+
+    def switch_view(self):
+        self.iso=not self.iso
+        self.view_button.configure(text="平面" if self.iso else "轴测")
+        self.paint()
+
+    def press(self,e):
+        self.selection_drag=None
+        if self.busy or not self.report or self.dirty:
+            return
+        if self.iso:
+            self.selection_drag=(e.x,e.y,self.yaw,self.pitch)
+            return
+        if not self.to_uv:
+            return
+        a,b=self.to_uv(e.x,e.y)
+        for key,(l,t,r,B) in reversed(self.hitboxes):
+            if l<=a<=r and t<=b<=B:
+                self.select_member(key)
+                if self.selected_row()["locked"]:
+                    return self.note("位置已锁定。取消勾选锁定并应用后才能拖动。",AMBER)
+                self.selection_drag=(a,b,*self.selected_row()["uv"])
+                return
+
+    def drag(self,e):
+        if not self.selection_drag:
+            return
+        x,y,u,v=self.selection_drag
+        if self.iso:
+            self.yaw=(u+.35*(e.x-x))%360
+            self.pitch=min(85,max(-70,v+.4*(e.y-y)))
+            self.paint()
+            return
+        if self.to_uv:
+            a,b=self.to_uv(e.x,e.y)
+            self.canvas.delete("target")
+            self.canvas.create_oval(e.x-5,e.y-5,e.x+5,e.y+5,outline=BLUE,width=2,tags="target")
+            self.note(f"松开设为中心 U {u+a-x:.2f}   V {v+b-y:.2f} mm，并重新复核。",BLUE)
+
+    def release(self,e):
+        if not self.selection_drag:
+            return
+        a,b,u,v=self.selection_drag
+        self.selection_drag=None
+        if not self.iso and self.to_uv:
+            x,y=self.to_uv(e.x,e.y)
+            self.canvas.delete("target")
+            if math.hypot(x-a,y-b)>.005:
+                self.v["u"].set(f"{u+x-a:.2f}")
+                self.v["v"].set(f"{v+y-b:.2f}")
+                self.apply()

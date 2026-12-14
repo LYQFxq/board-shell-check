@@ -42,6 +42,7 @@ New-Item -ItemType Directory -Path $runtimeDocs -Force | Out-Null
 Copy-Item -LiteralPath 'docs/共壳联调-v051.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.5.1-两版共壳操作.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.5.2-局部试打.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.6.0-元件排布.md' -Destination $runtimeDocs -Force
 Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
 }
@@ -49,6 +50,8 @@ $start = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳�
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动共壳设计.cmd'),$start,[Text.UTF8Encoding]::new($false))
 $startPrint = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --trial-ui')
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动局部试打.cmd'),$startPrint,[Text.UTF8Encoding]::new($false))
+$startLayout = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --layout-ui')
+[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动元件排布.cmd'),$startLayout,[Text.UTF8Encoding]::new($false))
 Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"
 } finally {
     foreach ($buildVariable in $savedBuildEnvironment.Keys) {

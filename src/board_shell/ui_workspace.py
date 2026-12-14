@@ -9,6 +9,7 @@ from .ui_theme import WHITE, INK, MUTED, WASH, FACE, brand_image
 def command_bar(app):
     from .ui_cohousing import open_study
     from .ui_print import open_print
+    from .ui_layout import open_layout
     bar=ttk.Frame(app.root, style="Nav.TFrame", padding=(16,9))
     bar.pack(fill="x")
     app.brand=brand_image(app.root,app.project_root/"assets"/"workbench.ico",app._px(32))
@@ -20,8 +21,11 @@ def command_bar(app):
     ttk.Label(bar,text="v"+__version__+"   本地预览",style="Version.TLabel").pack(side="left",padx=14)
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),
                     ("复查旧报告",app._choose_reference),("局部试打",lambda:open_print(app)),
-                    ("共壳设计",lambda:open_study(app))):
-        app._button(bar,text,fn,style="Nav.TButton").pack(side="right",padx=(8,0))
+                    ("元件排布",lambda:open_layout(app)),("共壳设计",lambda:open_study(app))):
+        btn=app._button(bar,text,fn,style="Nav.TButton")
+        btn.pack(side="right",padx=(5,0))
+        if text=="元件排布":
+            app.layout_button=btn
 
 
 def section(parent,index,caption):

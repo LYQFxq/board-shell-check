@@ -37,6 +37,7 @@ class JointWindow:
         self.page = ttk.Frame(top,style="Ground.TFrame")
         self.active = False
         self.print_after_save = False
+        self.layout_after_save = False
         self.pinned = False
         self.main_cli = app.exe_var.get()
         self.events = queue.Queue()
@@ -423,6 +424,7 @@ class JointWindow:
             self.save_button.state(["disabled"])
         if self.busy or not self.result or self.result["status"]!="pass":
             self.print_button.state(["disabled"])
+            self.layout_button.state(["disabled"])
         if not self.last or self.busy:
             self.open_button.state(["disabled"])
             self.dir_button.state(["disabled"])
@@ -560,6 +562,18 @@ class JointWindow:
         q = self.events
         self.start("read",lambda:capture(s,cli,workspace,lambda line:q.put(("status",line))))
 
+    def layout_study(self):
+        if self.busy or not self.result or self.result["status"]!="pass" or not self.verify_current():
+            return
+        if self.narrow:
+            self.toggle_size()
+        if not self.last:
+            self.layout_after_save=True
+            self.save()
+        elif self.report_current():
+            from .ui_layout import open_layout
+            open_layout(self.app,self)
+
     def print_study(self):
         if self.busy or not self.result or self.result["status"] != "pass" or not self.verify_current():
             return
@@ -605,6 +619,7 @@ class JointWindow:
             self.busy = False
             self.meter.stop()
             self.print_after_save = False
+            self.layout_after_save = False
             self.reset("后台任务未启动，请重试。"+str(exc))
             return
         self.top.after(45,self.poll)
@@ -628,10 +643,14 @@ class JointWindow:
                 summary,self.last,self.report_hashes = data
                 self.status.set("已回读并保存试件与两版复核。" if summary["status"]=="pass" else "已保存诊断，未生成模型。")
                 self.sync()
-                if self.print_after_save:
+                if self.layout_after_save:
+                    self.layout_after_save = False
+                    self.layout_study()
+                elif self.print_after_save:
                     self.print_after_save = False
                     self.print_study()
             else:
+                self.layout_after_save = False
                 self.print_after_save = False
                 self.reset(data+" 请核对输入后重新读取。")
             return

@@ -35,7 +35,7 @@ class Editor:
         self.frame=f=ttk.Frame(parent,style="Ground.TFrame",padding=px(10))
         f.pack(fill="both",expand=True)
         self.vars={}
-        self.status=tk.StringVar(f,"原点在安装外形中心。外形、安装孔和窗口随元件一起转动，深度向壳内为正。")
+        self.status=tk.StringVar(f,"编号以英文字母开头。原点在外形中心，深度向壳内为正。DXF 请先填深度。")
         self.mode=tk.StringVar(f,"安装孔")
         self.value=tk.StringVar(f)
         self.hint=tk.StringVar(f)
@@ -230,6 +230,11 @@ class Editor:
         try:
             if any(role=="pending" for role,_ in self.features):
                 raise ValidationError("还有待确认的圆形，请指定用途或移除。")
+            if self.value.get().strip():
+                sel=self.table.selection()
+                if len(sel)!=1 or self.features[int(sel[0])][0]!=choose(ROLES,self.mode.get()) or fmt(
+                        self.features[int(sel[0])][1])!=self.value.get().strip():
+                    raise ValidationError("有尺寸尚未写入特征表。请点新增或改选中行，再保存元件。")
             v={k:var.get().strip() for k,var in self.vars.items()}
             data=dict(id=v["id"],name=v["name"],kind=choose(KINDS,v["kind"]),size=[v[k] for k in "uvd"],
                       source=v["source"],holes=[],cuts=[],service=[])

@@ -129,6 +129,8 @@ class App:
         self._build()
         self.joint_window = None
         self.print_page = None
+        self.layout_page = None
+        self.root.bind("<F6>",self._page_shortcut)
         self.root.bind("<F7>",self._page_shortcut)
         self.root.bind("<F8>",self._page_shortcut)
         self.root.bind("<Control-Return>",self._page_shortcut)
@@ -148,6 +150,21 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _page_shortcut(self,event):
+        layout=getattr(self,"layout_page",None)
+        if layout:
+            if layout.busy:
+                return "break"
+            if layout.editor:
+                if event.keysym=="s":
+                    layout.editor.save_button.invoke()
+                return "break"
+            if event.keysym=="F6":
+                layout.close()
+            elif event.keysym=="s":
+                layout.save_dialog()
+            elif event.keysym=="Return":
+                layout.solve_button.invoke()
+            return "break"
         test = getattr(self,"print_page",None)
         if test:
             if event.keysym=="Return":
@@ -158,6 +175,12 @@ class App:
                 test.close()
             return "break"
         page = self.joint_window
+        if event.keysym=="F6":
+            if page and page.active:
+                page.layout_button.invoke()
+            else:
+                self.layout_button.invoke()
+            return "break"
         if event.keysym=="F7":
             if page and page.active:
                 page.print_button.invoke()
@@ -2409,6 +2432,8 @@ class App:
         return paths
 
     def close(self):
+        if getattr(self,"layout_page",None) and not self.layout_page.close():
+            return
         if getattr(self,"print_page",None):
             if self.print_page.busy:
                 self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")

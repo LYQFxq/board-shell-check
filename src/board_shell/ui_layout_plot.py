@@ -1,0 +1,136 @@
+"""Positive-axis 2D projection, hit testing and an independent, rotatable occupancy view."""
+from itertools import product
+import math
+from .layout import FACES, projection, plane, shapes, LABELS
+from .layout_dxf import projected,rect
+from .module_library import box2
+from .ui_theme import INK, BLUE, BLUE_BG, GREEN, GREEN_BG, RED, RED_BG, AMBER, MUTED, WHITE, FACE
+
+
+def paint(w,evt=None):
+    c=w.canvas
+    c.delete("all")
+    w.hitboxes=[]
+    w.to_uv=None
+    W,H=c.winfo_width(),c.winfo_height()
+    if not w.scene or W<60 or H<50:
+        return
+    if w.iso:
+        _isometric(w,W,H)
+        return
+    face=w.view_face()
+    x,y,X,Y=projection(w.scene["box"],face)
+    p=w.px
+    f=max(.001,min((W-p(62))/(X-x),(H-p(56))/(Y-y)))
+    l,t=(W-(X-x)*f)/2,(H-(Y-y)*f)/2
+    def pos(u,v):
+        return l+(u-x)*f,t+(Y-v)*f
+    w.to_uv=lambda a,b:((a-l)/f+x,Y-(b-t)/f)
+    def shape(s,border,fill="",width=1,dash=(),**kwargs):
+        a,b,A,B=box2(s)
+        fn=c.create_oval if len(s)==3 else c.create_rectangle
+        return fn(*pos(a,B),*pos(A,b),fill=fill,outline=border,width=max(p(width),1),dash=dash,**kwargs)
+    shape(rect([x,y,X,Y]),"#83a4c4",WHITE,2)
+    step=10**round(math.log10(42/f))
+    if min(W,H)>p(170):
+        for j in (0,1):
+            a,b=(x,X) if j==0 else (y,Y)
+            for k in range(math.floor(a/step)+1,math.ceil(b/step)):
+                c.create_line(*(pos(k*step,y)+pos(k*step,Y) if not j else pos(x,k*step)+pos(X,k*step)),fill="#f0f4f8")
+    if w.show_fixed.get():
+        for m in w.scene["fixed"]:
+            prior=m["board"]=="B"
+            active=m["ref"]==w.focused
+            shape(projected(m,face),RED if active else "#a59ab7" if prior else "#92aec3",
+                  "" if not active else RED_BG,2 if active else 1,(3,3) if prior else ())
+        for m in w.scene["protected"]:
+            if m["face"]==face:
+                shape(m["shape"],"#903b9b","",2)
+    report=w.report
+    if not report:
+        return
+    bad={q["part"] for q in report["issues"]}|{q["against"].split("/")[0] for q in report["issues"] if not q["board"]}
+    active=[]
+    for m in sorted(report["members"],key=lambda i:i["id"]==w.selected):
+        if m["face"]!=face:
+            if w.show_fixed.get() and w.scene["kind"]=="manual":
+                shape(rect(projection(m["box"],face)),"#c2ceda","",1,(3,4))
+            continue
+        bounds=projection(m["box"],face)
+        w.hitboxes.append((m["id"],bounds))
+        sel=m["id"]==w.selected
+        conflict=m["id"] in bad
+        color=RED if conflict else BLUE if sel else "#008982"
+        shape(rect(bounds),color,RED_BG if conflict else BLUE_BG if sel else GREEN_BG,2 if sel else 1,
+              stipple="gray50" if w.show_fixed.get() else "")
+        for b in m["service"]:
+            shape(rect(projection(b,face)),"#c37b22","#ffe0a6",1,(3,2),stipple="gray50")
+        for tag,h in shapes(m):
+            shape(h,color if "/H" in tag else GREEN,"" if w.show_fixed.get() else WHITE,2)
+            a,b=pos(*h[:2])
+            r=min(p(5),min(h[2:])*f*.28)
+            c.create_line(a-r,b,a+r,b,fill=color)
+            c.create_line(a,b-r,a,b+r,fill=color)
+        a,b=pos(*m["uv"])
+        text=m["id"]+(" · 锁" if m["locked"] else "")
+        if (bounds[2]-bounds[0])*f>=len(text)*p(7):
+            active.append((a,b,text,color))
+        if sel and "region" in m:
+            shape(rect(m["region"]),"#7d4bb8","",1,(4,2))
+    if w.show_old.get():
+        for change in report["changes"]:
+            old=change["old"]
+            if old and old["face"]==face:
+                shape(old["shape"],"#bb742c","",2,(4,3))
+                if change["delta"]:
+                    c.create_line(*pos(*old["shape"][:2]),*pos(*change["new"]["shape"][:2]),fill="#a96827",dash=(3,4),arrow="last")
+    for a,b,text,color in active:
+        tag=c.create_text(a,b,text=text,font=(FACE,9,"bold"),fill=color)
+        left,top,right,bottom=c.bbox(tag)
+        bg=c.create_rectangle(left-3,top-1,right+3,bottom+1,fill=WHITE,outline="")
+        c.tag_lower(bg,tag)
+    axes=plane(face)
+    c.create_text(W/2,t-p(12),text=f"{axes[0]}   {X-x:g} mm",font=(FACE,9),fill=MUTED)
+    c.create_text(l-p(13),H/2,text=f"{axes[1]}   {Y-y:g} mm",angle=90,font=(FACE,9),fill=MUTED)
+    c.create_text(l,t+(Y-y)*f+p(12),text=f"({x:g}, {y:g})",anchor="w",font=(FACE,9),fill=MUTED)
+    c.create_text(W-l,t+(Y-y)*f+p(12),text="+ "+axes[0]+"  →",anchor="e",font=(FACE,9),fill=MUTED)
+
+
+def _isometric(w,W,H):
+    c=w.canvas
+    box=w.scene["box"]
+    az,el=math.radians(w.yaw),math.radians(w.pitch)
+    ca,sa,ce,se=math.cos(az),math.sin(az),math.cos(el),math.sin(el)
+    def project(v):
+        x,y,z=(v[i]-(box[i]+box[i+3])/2 for i in range(3))
+        depth=x*sa+y*ca
+        return (x*ca-y*sa,-(depth*se+z*ce),depth*ce-z*se)
+    def points(b):
+        return [project(p) for p in product(*zip(b,b[3:]))]
+    wall=points(box)
+    unit=max(.01,min((W-46)/(2*max(abs(p[0]) for p in wall)),(H-42)/(2*max(abs(p[1]) for p in wall))))
+    def xy(pt):
+        return W/2+pt[0]*unit,H/2+pt[1]*unit
+    def wire(pts,hue,width=1,dash=()):
+        for i in range(8):
+            for j in (1,2,4):
+                if i&j==0:
+                    c.create_line(*xy(pts[i]),*xy(pts[i|j]),fill=hue,width=width,dash=dash)
+    wire(wall,"#99adc3",1,(3,4))
+    if w.show_fixed.get():
+        for t in w.scene["fixed"]:
+            wire(points(t["box"]),RED if w.focused==t["ref"] else "#a0b2c6" if t["board"]!="B" else "#b7a4bd")
+    if not w.report:
+        return
+    failed={i["part"] for i in w.report["issues"]}
+    order=sorted(w.report["members"],key=lambda m:project(m["box"])[2],reverse=True)
+    for m in order:
+        for b in m["service"]:
+            wire(points(b),"#c88a24",1,(3,2))
+        vertices=points(m["box"])
+        color=RED if m["id"] in failed else BLUE if m["id"]==w.selected else GREEN
+        wire(vertices,color,w.px(2) if m["id"]==w.selected else 1)
+        center=[(v+V)/2 for v,V in zip(m["box"],m["box"][3:])]
+        a,b=xy(project(center))
+        c.create_text(a,b,text=m["id"],fill=color,font=(FACE,9,"bold"))
+    c.create_text(8,8,text="占位包络   /   拖动旋转",font=(FACE,9),fill=INK,anchor="nw")
