@@ -136,7 +136,7 @@ def html(scene,plan,doc):
         hits="、".join(f'{a["board"]} {escape(a["ref"])} 距 {n(a["distance_mm"])} mm' for a in c["obstructions"])
         shadow="　".join(f'{k} {v:.2f}%' for k,v in c["projection_pct"].items())
         section("风口与遮挡",
-            f'<p>{c["fan"]}　风口 {n(c["area_mm2"])} mm²，向内预留 {n(c["depth"])} mm。自由风量 {n(c["free_air_m3h"]) if c["free_air_m3h"] else "未知"} m³/h。</p>'+
+            f'<p>{c["fan"]}　风口 {n(c["area_mm2"])} mm²，向内预留 {n(c["depth"])} mm。原曲线自由风量 {n(c["free_air_m3h"]) if c["free_air_m3h"] else "未知"} m³/h。</p>'+
             f'<p>投影覆盖估算　{shadow}。相交区域每版只计一次。此比例不能换算为风量损失。</p>'+
             '<p class="notice">'+("直投影遇到 "+hits if hits else "指定范围内未见已建模障碍。")+'</p>')
         if c["intakes"]:

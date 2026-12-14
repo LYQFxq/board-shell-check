@@ -78,7 +78,11 @@ def main(argv,root):
         if args.command in ("verify","run"):
             active=result if args.command=="verify" else r
             payload["mechanical_passed"]=active["passed"]
-            payload["thermal_status"]=((active["cooling"] or {}).get("thermal") or {}).get("status","not_evaluated")
+            thermal=(active["cooling"] or {}).get("thermal") or {}
+            payload["thermal_status"]=thermal.get("status","not_evaluated")
+            if thermal:
+                payload["speed_pct"]=thermal["settings"]["speed_pct"]
+                payload["slow_risk"]=thermal.get("slow_risk")
             payload["physical_test"]="pending"
         print(json.dumps(payload,ensure_ascii=False,allow_nan=False))
     except (OSError,ValueError,RuntimeError) as exc:

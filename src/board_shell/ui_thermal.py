@@ -6,7 +6,8 @@ from tkinter import filedialog, ttk
 
 from .layout_project import make_plan
 from .module_library import val
-from .thermal import FLAGS, FILTERS, estimate, read_fan_csv, advice, comparison, loss_advice
+from .thermal import (FLAGS, FILTERS, estimate, read_fan_csv, advice, comparison,
+                      loss_advice, speed_advice, upper_limit)
 from .thermal_view import COLORS, axes, series, value
 from .ui_theme import BLUE, MUTED, AMBER, RED, INK, WASH, BORDER, FACE, WHITE
 
@@ -33,7 +34,9 @@ class ThermalPage:
         ttk.Label(nav,text="风阻与温升",style="Title.TLabel").pack(side="left",padx=p(15))
         self.save_button=ttk.Button(nav,text="应用到方案",style="Action.TButton",command=self.apply)
         self.save_button.pack(side="right")
-        ttk.Label(nav,text=f'{fan["id"]}   /   {self.part["name"]}   ·   自由风量 {cooling["free_air_m3h"]:g} m³/h',
+        self.import_button=ttk.Button(nav,text="导入风扇曲线 CSV",style="Nav.TButton",command=self.import_csv)
+        self.import_button.pack(side="right",padx=(p(6),p(8)))
+        ttk.Label(nav,text=f'{fan["id"]}   /   {self.part["name"]}   ·   原曲线自由风量 {cooling["free_air_m3h"]:g} m³/h',
                   style="Version.TLabel").pack(side="left")
         self.status=ttk.Label(root,style="Status.TLabel",width=4)
         self.status.pack(side="bottom",fill="x",padx=p(18),pady=p(7))
@@ -54,7 +57,7 @@ class ThermalPage:
             ttk.Label(left,text=label,style="Sheet.TLabel",width=15).grid(row=row,column=0,sticky="w")
             entry=(ttk.Combobox(left,state="readonly",textvariable=var,values=[t[0] for t in FILTERS.values()],width=14)
                    if k=="media" else ttk.Entry(left,width=12,textvariable=var))
-            entry.grid(row=row,column=1,sticky="ew",pady=p(2))
+            entry.grid(row=row,column=1,sticky="ew",pady=p(1))
             self.entries[k]=entry
             row+=1
 
@@ -66,6 +69,16 @@ class ThermalPage:
             field("watts_b","B 热负荷  W",s["watts_b"])
         field("rise","允许温升  K",cooling["rise"])
         field("ambient_c","进风温度  °C",s["ambient_c"])
+        field("speed_pct","转速比  %",s.get("speed_pct",100))
+        speed=ttk.Frame(left)
+        speed.grid(row=row,columnspan=2,sticky="ew",pady=p(2))
+        self.speed_buttons={}
+        for pct,txt in [(100,"原曲线 100%"),(85,"低速试算 85%")]:
+            btn=ttk.Button(speed,text=txt,style="Compact.TButton",
+                           command=lambda n=pct:self.values["speed_pct"].set(str(n)))
+            btn.pack(side="left",expand=True,fill="x",padx=p(1))
+            self.speed_buttons[pct]=btn
+        row+=1
         heading("02    外置滤棉")
         field("media","滤材型号",FILTERS[s["media"]][0])
         field("area_mm2","有效面积  mm²",s["area_mm2"])
@@ -83,8 +96,6 @@ class ThermalPage:
         field("loss_pa","A 压降  Pa" if self.dual else "参考压降  Pa",s["loss_pa"])
         if self.dual:
             field("loss_pa_b","B 压降  Pa",s["loss_pa_b"])
-        self.import_button=ttk.Button(left,text="导入风扇曲线 CSV",style="Compact.TButton",command=self.import_csv)
-        self.import_button.grid(row=row,columnspan=2,sticky="ew",pady=(p(8),p(1)))
         self.import_button.bind("<Enter>",lambda e:self.note("CSV 表头 flow_m3h,pressure_pa，需含两端，电子表格另存为 UTF-8。导入只改变当前方案同型号风扇。"))
         self.import_button.bind("<Leave>",self.refresh)
         right=ttk.Frame(body,padding=(p(16),p(10)))
@@ -143,8 +154,8 @@ class ThermalPage:
             self.note(f"未替换原曲线。{exc}",RED)
             return
         self.part.update(pq=points,pq_source=f'用户导入的 {len(points)} 点风扇曲线。请另存型号、供电与测量依据。')
-        self.refresh()
-        self.note("曲线已载入草案。应用后只更新当前方案中同型号元件，元件库不变。",BLUE)
+        self.values["speed_pct"].set("100")
+        self.note("新曲线已载入草案，转速比重置为 100%。应用后只更新当前方案中的同型号元件。",BLUE)
 
     def use_openings(self):
         from math import floor
@@ -164,6 +175,8 @@ class ThermalPage:
 
     def refresh(self,*args):
         self.result=self.draft=None
+        for pct,btn in self.speed_buttons.items():
+            btn.configure(style="Compact.TButton")
         self.size_button.state(["disabled"])
         self.save_button.state(["disabled"])
         for key,btn in self.variant_buttons.items():
@@ -196,6 +209,9 @@ class ThermalPage:
             return
         cases=result["cases"]
         flag=result["status"]
+        pct=result["settings"]["speed_pct"]
+        if pct in self.speed_buttons:
+            self.speed_buttons[pct].configure(style="Tint.TButton")
         tone=lambda s:RED if s=="short" else (BLUE if s=="estimate" else AMBER)
         self.verdict.configure(text=FLAGS[flag],foreground=tone(flag))
         if flag=="opening":
@@ -207,6 +223,8 @@ class ThermalPage:
             self.plot()
             return
         self.save_button.state(["!disabled"])
+        if result["slow_risk"] and flag=="estimate":
+            self.verdict.configure(text="当前有余量  ·  "+"、".join(result["slow_boards"])+" 在 85% 转速超温",foreground=AMBER)
         for key,group in comparison(result,rise).items():
             btn=self.variant_buttons[key]
             btn.state(["!disabled"])
@@ -225,15 +243,22 @@ class ThermalPage:
                 v="" if media=="none" else f'   面速 {row["velocity_ms"]:.2f} m/s'+("（超标称）" if row["over_rated"] else "")
                 margin=value(abs(row["margin_k"])).lstrip("+")
                 label="超目标" if row["margin_k"]<0 else "温升余量"
+                alt=row["comparison"]
+                temp=(FLAGS[alt["status"]] if alt["status"] in ("outside","extrapolated") else
+                      f'{alt["rise_k"]:.2f} K'+("（超温）" if alt["status"]=="short" else ""))
+                capacity=("低速段需补测" if row["status"]=="extrapolated" else f'热负荷上限 {upper_limit(row["max_watts"])} W')
                 detail.configure(text=f'静压 {row["pressure_pa"]:.1f} Pa（滤棉 {row["filter_pa"]:.1f} + 其余 {row["path_pa"]:.1f}）{v}   投影 {geom:.2f}%\n'
-                                 f'排风 {row["exhaust_c"]:.1f} °C   {label} {margin} K   ·   {advice(row)}   ·   {loss_advice(row)}')
+                                 f'排风 {row["exhaust_c"]:.1f} °C   {label} {margin} K   ·   {advice(row)}   ·   {loss_advice(row)}\n'
+                                 f'{capacity}   ·   {speed_advice(row)}   ·   对照 {alt["speed_pct"]:g}% 转速 {temp}')
         ports="   ".join(f'{o["id"]} {o["area_mm2"]:.0f} mm² / 投影 {max(o["projection_pct"].values()):.1f}%' for o in self.vent["intakes"][:3])
         self.foot.configure(text=(ports or "未绑定进风框，图纸面积未核")+"   ·   投影仅作几何提示，回流与器件热点需另测。\n"+result["source"])
-        self.note("只估算混合空气温升。其余压降按流量平方变化，滤棉曲线来自公开图表。负荷、开口和风阻须按实机核对。")
+        self.note("按同风扇相似定律估算，转速比与 PWM 占空比不同。热负荷保持输入值。低转速能否稳定运行、实际风量和温升需实测。")
         if not self.owner.report["passed"]:
             self.note("当前仍有机械冲突。此处只比较热工况，返回后请先完成排位。",AMBER)
         elif any(r["status"]=="extrapolated" for r in cases):
             self.note("面速低于 0.5 m/s，图线连接到原点仅供参考，请补充低速段实测。",AMBER)
+        elif result["slow_risk"] and flag=="estimate":
+            self.note("低速对照超温。点「低速试算 85%」看工作点与热负荷上限。转速比与 PWM 占空比不同。",AMBER)
         elif flag=="border":
             self.note("剩余温升裕量不足 0.5 K。压降或功耗增加时可能超限，请提高裕量并安排实测。",AMBER)
         self.plot()
@@ -256,8 +281,8 @@ class ThermalPage:
         y=lambda pressure:B-(B-T)*pressure/Y[-1]
         text(0,p(11),"Pa","w")
         text(w-p(2),B+p(15),"m³/h","e")
-        for i,label in enumerate(["风扇静压"]+[r["board"]+" 风阻" for r in data["cases"]]):
-            text(L+p(104)*i,p(11),"●  "+label,"w",COLORS[i])
+        for i,label in enumerate([f'风扇 {data["settings"]["speed_pct"]:g}%']+[r["board"]+" 风阻" for r in data["cases"]]):
+            text(L+p(118)*i,p(11),"●  "+label,"w",COLORS[i])
         for n in X:
             c.create_line(x(n),T,x(n),B,fill=BORDER)
             text(x(n),B+p(15),f"{n:g}")

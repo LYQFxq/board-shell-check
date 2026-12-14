@@ -76,7 +76,8 @@ def screen(scene,library,report,settings,*,inlets=True):
         data["thermal"]=thermal
         if thermal["cases"]:
             data["required_m3h"]=max(r["required_m3h"] for r in thermal["cases"])
-            data["status"]="insufficient" if data["required_m3h"]>free+EPS else "unverified"
+            data["effective_free_m3h"]=thermal["curve"][-1][0]
+            data["status"]="insufficient" if data["required_m3h"]>data["effective_free_m3h"]+EPS else "unverified"
             data["limit"]=thermal["limitations"]
     return data
 

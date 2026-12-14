@@ -280,7 +280,9 @@ class Actions:
             th=(self.report["cooling"] or {}).get("thermal")
             info=("机械复核已导出  " if result["passed"] else "已导出问题报告，无底图或试件  ")
             if th:
-                info+="散热估算 · "+FLAGS[th["status"]]+"  "
+                info+=f'转速 {th["settings"]["speed_pct"]:g}% · '+FLAGS[th["status"]]+"  "
+                if th.get("slow_risk"):
+                    info+="85% 转速有超温风险  "
             self.note(info+str(self.last),GREEN if result["passed"] and not th else AMBER)
         self.run(task,done,"正在回读底图、试件与方案…")
 

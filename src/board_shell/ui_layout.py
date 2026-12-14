@@ -463,13 +463,16 @@ class LayoutPage(Actions):
                 blocked="   ".join(f"{k} {v:.1f}%" for k,v in air["projection_pct"].items())
                 model=next(r["part"] for r in self.rows if r["id"]==air["fan"])
                 capacity=f'进风窗 {air["opening_mm2"]:.0f} mm²' if air["intakes"] else "未绑定进风框"
-                self.air_text.set("\n".join([model+"  ·  "+FLAGS[th["status"]],*rows,"风扇投影  "+blocked,capacity,
+                pct=th["settings"]["speed_pct"]
+                risk=["、".join(th["slow_boards"])+" 在 85% 转速有超温风险"] if th.get("slow_risk") else []
+                self.air_text.set("\n".join([f'{model}  {pct:g}%  ·  '+FLAGS[th["status"]],*rows,*risk,"风扇投影  "+blocked,capacity,
                     ("遇到 "+hits) if hits else "预留范围内未见占位",
                     "上方热负荷为 A 版，B 版在详情中设置。" if self.scene["kind"]=="dual" else "仅为空气温升估算。"]))
-                alert=obstacles or th["status"]!="estimate" or any(r["over_rated"] for r in th["cases"])
+                alert=obstacles or risk or th["status"]!="estimate" or any(r["over_rated"] for r in th["cases"])
             self.air_note.configure(foreground=AMBER if alert else INK)
             if alert:
-                self.summary.set(text+"   ·   "+(FLAGS[th["status"]] if th and th["status"]!="estimate" else "通风待查"))
+                note="85% 转速有超温风险" if th and th.get("slow_risk") else "通风待查"
+                self.summary.set(text+"   ·   "+(FLAGS[th["status"]] if th and th["status"]!="estimate" else note))
         else:
             self.air_note.configure(foreground=MUTED)
             self.air_text.set("选择带单个风口的风扇。输入由通风带走的热量和可接受的空气温升。留空长度从风扇内侧起算。")

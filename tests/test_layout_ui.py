@@ -171,6 +171,47 @@ class LayoutControls(unittest.TestCase):
         self.assertEqual(w.plan["cooling"]["system"]["area_mm2"],2383)
         w.close()
 
+    def test_speed_warning_and_editor_reopen_do_not_compound_speed_or_reset_the_layout(self):
+        from board_shell.ui_layout import open_layout
+        w=open_layout(self.app)
+        self.wait(w)
+        w.thermal_sample.invoke()
+        self.wait(w)
+        w.solve_button.invoke()
+        self.wait(w)
+        w.opt_buttons[2].invoke()
+        w.thermal_button.invoke()
+        e=w.editor
+        e.variant_buttons["150"].invoke()
+        for k,v in dict(area_mm2=2400,factor=1.5,loss_pa_b=6).items():
+            e.values[k].set(str(v))
+        self.assertIn("85%",e.verdict.cget("text"))
+        self.assertIn("93.9%",e.cards[1][2].cget("text"))
+        e.save_button.invoke()
+        self.assertIn("85% 转速有超温风险",w.air_text.get())
+        w.thermal_button.invoke()
+        e=w.editor
+        e.values["speed_pct"].set("0")
+        self.assertTrue(e.save_button.instate(["disabled"]))
+        self.assertFalse(e.cards[1][2].cget("text"))
+        e.speed_buttons[85].invoke()
+        self.assertIn("15.04 W",e.cards[1][2].cget("text"))
+        self.assertIn("8.93",e.cards[1][0].cget("text"))
+        e.save_button.invoke()
+        self.assertEqual(len(w.options),3)
+        self.assertIn("8.93",w.air_text.get())
+        w.opt_buttons[1].invoke()
+        self.assertEqual(w.plan["cooling"]["system"]["speed_pct"],85)
+        w.thermal_button.invoke()
+        e=w.editor
+        self.assertIn("8.93",e.cards[1][0].cget("text"))
+        e.load_curve(SAMPLES/"AFB0412VA.csv")
+        self.assertEqual(e.values["speed_pct"].get(),"100")
+        self.assertIn("7.46",e.cards[1][0].cget("text"))
+        w.cancel_editor()
+        self.assertIn("8.93",w.air_text.get())
+        w.close()
+
     def test_fan_pressure_does_not_cross_models_and_cancel_has_no_side_effect(self):
         from board_shell.ui_layout import open_layout
         w=open_layout(self.app)

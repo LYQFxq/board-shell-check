@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import csv
-from math import isfinite, ceil
+from math import isfinite, ceil, floor
 from pathlib import Path
 
 from .core import ValidationError
@@ -51,14 +51,16 @@ def parameters(raw, dual):
     if dual:
         bounds.update(watts_b=("B 版热负荷 W", .01, 100000),
                       loss_pa_b=("B 版其余压降 Pa", 0, 1e5))
-    fields(raw, (*bounds, "media"))
+    fields(raw, (*bounds, "media", "speed_pct"))
     media = raw.get("media")
     if not isinstance(media, str) or media not in FILTERS:
         raise ValidationError("请选择滤棉型号或不加滤棉。")
     result = {k: val(raw.get(k), *spec) for k,spec in bounds.items()}
     if media == "none" and result["factor"] != 1:
         raise ValidationError("没有滤棉时请把压降倍率设为 1。")
-    return dict(result, media=media)
+    # The base curve is kept intact. 100 means the curve as supplied, not a PWM command.
+    speed = val(raw.get("speed_pct", 100), "转速比 %（相对原曲线）", 1, 100)
+    return dict(result, media=media, speed_pct=speed)
 
 
 def interp(points, x):
@@ -75,6 +77,52 @@ def media_curve(sys):
     values = FILTERS[sys["media"]][3]
     # Include the physical zero. A result in 0..0.5 m/s is labelled separately.
     return [(0.,0.)]+[((j+5)/10, p*sys["factor"]) for j,p in enumerate(values)] if values else []
+
+
+def at_speed(curve, percent):
+    """Fan similarity at corresponding points, same fan, density and flow regime."""
+    r = percent / 100.
+    return [[q*r, p*r*r] for q,p in curve]
+
+
+def _speed_limit(base, spec, row):
+    """Minimum *idealised* speed ratio for the required flow at this inlet.
+
+    Use the actual pressure required at the target, not the previously found
+    operating point. Do not size beyond the published range of filter data.
+    """
+    q = row["required_m3h"]
+    pa = row["loss_pa"]*(q/spec["ref_m3h"])**2
+    if spec["media"] != "none":
+        v = q/(.0036*spec["area_mm2"])
+        if not .5 <= v <= 2.5:
+            return None, "range"
+        pa += interp(media_curve(spec),v)
+    if q > base[-1][0] or interp(base,q) < pa:
+        return None, "insufficient"
+    lo,hi = q/base[-1][0],1.
+    for _ in range(48):
+        r = (lo+hi)/2.
+        available = r*r*interp(base,min(base[-1][0],q/r))
+        if available >= pa:
+            hi = r
+        else:
+            lo = r
+    return 100.*hi, "estimated"
+
+
+def speed_advice(row):
+    if row["speed_limit"] == "range":
+        return "目标面速超出资料"
+    if row["speed_limit"] == "insufficient":
+        return "原曲线也达不到目标"
+    # Round the suggestion up, so entering it does not drop just below the target.
+    return f'目标转速比 ≥ {max(1,ceil(row["min_speed_pct"]*10-1e-9)/10):g}%'
+
+
+def upper_limit(number):
+    """Upper bounds shown for re-entry must never be rounded above the exact value."""
+    return f"{floor(number*100)/100:.2f}"
 
 
 def _one(curve, sys, watts, rise, loss, key):
@@ -142,15 +190,26 @@ def estimate(part, sys, watts, rise, dual, opening=None):
     spec = parameters(sys, dual)
     if opening is not None and spec["media"]!="none" and spec["area_mm2"]>opening+1e-7:
         return dict(method=METHOD,settings=spec,status="opening",cases=[],opening_mm2=opening)
-    curve = part.get("pq")
-    if not curve:
+    base = part.get("pq")
+    if not base:
         return dict(method=METHOD, settings=spec, status="missing", cases=[])
+    curve = at_speed(base,spec["speed_pct"])
     cases = [_one(curve,spec,watts,rise,spec["loss_pa"],"A" if dual else "单机")]
     if dual:
         cases.append(_one(curve,spec,spec["watts_b"],rise,spec["loss_pa_b"],"B"))
+    compare_pct = 85. if spec["speed_pct"] == 100 else 100.
+    other = at_speed(base, compare_pct)
+    for row in cases:
+        row["min_speed_pct"],row["speed_limit"] = _speed_limit(base,spec,row)
+        alt = _one(other,spec,row["watts"],rise,row["loss_pa"],row["board"])
+        row["comparison"] = dict(speed_pct=compare_pct, status=alt["status"],
+                                 flow_m3h=alt["flow_m3h"], rise_k=alt["rise_k"])
     status = next(s for s in ("short","outside","extrapolated","border","estimate")
                   if any(row["status"] == s for row in cases))
+    affected=[r["board"] for r in cases if spec["speed_pct"]==100
+              and r["status"] in ("estimate","border") and r["comparison"]["status"]=="short"]
     return dict(method=METHOD, settings=spec, status=status, cases=cases,opening_mm2=opening,
+                slow_risk=bool(affected),slow_boards=affected,
                 rho_kg_m3=RHO, cp_j_kg_k=CP, curve=curve, source=part["pq_source"],
                 media=FILTERS[spec["media"]][0], media_curve=media_curve(spec),
                 limitations="各版单风扇独立估算。滤棉按直贴、等面速并联进风，假定无旁通。其余压降随风量平方变化。"
@@ -159,6 +218,8 @@ def estimate(part, sys, watts, rise, dual, opening=None):
 
 def advice(row):
     if row["sizing"] == "change_path":
+        if row["pressure_budget_pa"] is None:
+            return "目标超出自由风量，需减载或换风扇"
         return "先降其余风阻、减载或换风扇"
     if row["sizing"] == "below_curve":
         return "所需面速低于图线，需补测"
@@ -174,7 +235,7 @@ def loss_advice(row):
         return "目标点超出曲线"
     if limit<0:
         return "仅滤棉已超压降预算"
-    return f"其余参考压降上限 {limit:.2f} Pa"
+    return f"其余参考压降上限 {upper_limit(limit)} Pa"
 
 
 def comparison(data,rise):

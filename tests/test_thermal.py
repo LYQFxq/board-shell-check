@@ -13,7 +13,7 @@ from board_shell.layout_project import assess, open_plan
 from board_shell.layout_export import write_bundle,replay_bundle
 from board_shell.layout_solve import solve
 from board_shell.module_library import pattern, pressure_curve, read_catalog
-from board_shell.thermal import FILTERS,estimate,interp,media_curve,read_fan_csv,comparison
+from board_shell.thermal import FILTERS,estimate,interp,media_curve,read_fan_csv,comparison,speed_advice,upper_limit
 from board_shell.thermal_view import axes,series
 
 S=Path(__file__).resolve().parents[1]/"samples/layout"
@@ -55,10 +55,70 @@ class OperatingPoints(unittest.TestCase):
 
     def test_invalid_system_does_not_silently_reuse_defaults(self):
         for changes in [dict(media="bad"),dict(media=[]),dict(area_mm2=0),dict(loss_pa_b=-1),dict(ref_m3h=0),
+                        dict(speed_pct=0),dict(speed_pct=False),dict(speed_pct=101),dict(speed_pct=None),
                         dict(watts_b=False),dict(factor=.99),dict(ambient_c=math.nan),dict(media="none",factor=2),
                         dict(watt=12)]:
             with self.subTest(**changes):
                 self.assertRaises(ValidationError,model,**changes)
+
+    def test_delta_sensitivity_checks_the_curve_not_only_the_free_delivery_rating(self):
+        original=deepcopy(DELTA)
+        values=dict(media="150",factor=1.5,loss_pa_b=6,area_mm2=2400)
+        nominal=model(**values)
+        self.assertTrue(nominal["slow_risk"])
+        self.assertEqual(nominal["slow_boards"],["B"])
+        low=model(**values,speed_pct=85)
+        self.assertEqual(low["status"],"short")
+        self.assertAlmostEqual(low["curve"][-1][0],.196*60,delta=.022)
+        self.assertAlmostEqual(low["curve"][0][1],3.490*9.80665,delta=.02)
+        for (q0,p0),(q,p) in zip(nominal["curve"],low["curve"]):
+            self.assertAlmostEqual(q,.85*q0)
+            self.assertAlmostEqual(p,.85**2*p0)
+        b=low["cases"][1]
+        b0=nominal["cases"][1]
+        self.assertAlmostEqual(b["rise_k"],8.9327,places=4)
+        self.assertAlmostEqual(b["max_watts"],15.0459,places=4)
+        self.assertEqual(b["comparison"]["rise_k"],b0["rise_k"])
+        self.assertEqual(b0["comparison"]["flow_m3h"],b["flow_m3h"])
+        self.assertNotAlmostEqual(b0["flow_m3h"]*.85,b["flow_m3h"],places=3)
+        self.assertEqual(comparison(low,8)["150"]["B"],b["rise_k"])
+        self.assertEqual(DELTA,original)
+
+    def test_min_speed_and_capacity_close_the_heat_balance(self):
+        values=dict(media="150",factor=1.5,loss_pa_b=6,area_mm2=2400)
+        b=model(**values,speed_pct=85)["cases"][1]
+        speed=b["min_speed_pct"]
+        self.assertAlmostEqual(speed,93.865056,places=5)
+        self.assertIn("93.9%",speed_advice(b))
+        self.assertEqual(model(**values,speed_pct=93.8)["status"],"short")
+        self.assertEqual(model(**values,speed_pct=93.9)["status"],"border")
+        self.assertAlmostEqual(model(**values,speed_pct=speed)["cases"][1]["rise_k"],8)
+        self.assertAlmostEqual(model(**values,speed_pct=85,watts_b=b["max_watts"])["cases"][1]["rise_k"],8)
+        self.assertEqual(model(**values,speed_pct=85,watts_b=14)["status"],"estimate")
+        self.assertEqual(model(**values,speed_pct=85,watts_b=17.4)["status"],"short")
+        self.assertEqual(upper_limit(b["max_watts"]),"15.04")
+        self.assertEqual(model(**values,speed_pct=85,watts_b=15.04)["status"],"border")
+        self.assertEqual(model(**values,speed_pct=85,watts_b=15.05)["status"],"short")
+
+    def test_unsupported_or_impossible_speed_is_not_recommended(self):
+        for change in [dict(area_mm2=50),dict(area_mm2=25000)]:
+            row=model(**change)["cases"][1]
+            self.assertEqual(row["speed_limit"],"range")
+            self.assertIsNone(row["min_speed_pct"])
+        row=model(media="none",watts_b=50)["cases"][1]
+        self.assertEqual(row["speed_limit"],"insufficient")
+        self.assertIsNone(row["min_speed_pct"])
+        free=model(media="none",loss_pa_b=0,speed_pct=85)["cases"][1]
+        self.assertAlmostEqual(free["min_speed_pct"],100*free["required_m3h"]/13.86)
+        self.assertAlmostEqual(free["flow_m3h"],.85*13.86)
+
+    def test_fan_law_with_quadratic_loss_only_and_no_filter(self):
+        nominal=model(media="none")["cases"][1]
+        for rate in (1,50,85,93.8,100):
+            b=model(media="none",speed_pct=rate)["cases"][1]
+            self.assertAlmostEqual(b["flow_m3h"],nominal["flow_m3h"]*rate/100)
+            self.assertAlmostEqual(b["pressure_pa"],nominal["pressure_pa"]*(rate/100)**2)
+            self.assertAlmostEqual(b["rise_k"],nominal["rise_k"]*100/rate)
 
     def test_published_filter_ratings_and_limit_flags(self):
         for key,rating in [("150",2),("350",1.5),("500",1)]:
@@ -212,5 +272,29 @@ class LinkedThermal(unittest.TestCase):
                 records=list(csv.reader(stream))
                 self.assertEqual(len(records),3)
                 self.assertEqual(records[2][-2],"风量不足")
+                self.assertIn("对照温升_K",records[0])
+                self.assertIn("热负荷上限_W",records[0])
+                self.assertIn("转速敏感性",text)
             path.write_bytes(b"modified")
             self.assertRaises(ValidationError,replay_bundle,folder,S/"dual")
+
+    def test_lower_speed_is_preserved_by_export_and_does_not_move_a_hole(self):
+        p=dict(deepcopy(self.plan),placements=self.choices[2]["placements"])
+        p["cooling"]["system"].update(media="150",area_mm2=2400,factor=1.5,loss_pa_b=6)
+        with TemporaryDirectory() as d:
+            full,low=Path(d)/"标称",Path(d)/"低速"
+            write_bundle(self.scene,p,full)
+            self.assertIn("85% 转速假设下超温",(full/"机械复核.html").read_text("utf-8"))
+            p["cooling"]["system"]["speed_pct"]=85
+            write_bundle(self.scene,p,low)
+            c=replay_bundle(low,S/"dual")["cooling"]
+            self.assertEqual(c["thermal"]["status"],"short")
+            self.assertAlmostEqual(c["effective_free_m3h"],11.781)
+            self.assertEqual(c["free_air_m3h"],13.86)
+            for f in [*full.glob("*.dxf"),full/"孔窗坐标.csv"]:
+                self.assertEqual(f.read_bytes(),(low/f.name).read_bytes())
+            with (low/"散热工况.csv").open(encoding="utf-8-sig") as h:
+                b=list(csv.DictReader(h))[1]
+            self.assertEqual(float(b["转速比_pct"]),85)
+            self.assertAlmostEqual(float(b["热负荷上限_W"]),15.0459,places=4)
+            self.assertEqual(float(b["对照转速比_pct"]),100)
