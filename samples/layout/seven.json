@@ -1,0 +1,96 @@
+{
+  "schema": "board-shell/plan-1",
+  "units": "mm",
+  "space": [
+    152,
+    108,
+    66
+  ],
+  "placements": [
+    {
+      "id": "SCREEN",
+      "part": "DSP",
+      "uv": [
+        44,
+        32
+      ],
+      "face": "front",
+      "locked": true
+    },
+    {
+      "id": "POWER",
+      "part": "BAT",
+      "uv": [
+        75,
+        50
+      ],
+      "face": "bottom",
+      "locked": true
+    },
+    {
+      "id": "CAM1",
+      "part": "CAM",
+      "uv": [
+        62,
+        34
+      ],
+      "face": "front",
+      "region": [
+        74,
+        26,
+        107,
+        46
+      ],
+      "rotate": true
+    },
+    {
+      "id": "K1",
+      "part": "SW",
+      "uv": [
+        131,
+        31
+      ],
+      "face": "front"
+    },
+    {
+      "id": "USB1",
+      "part": "USB",
+      "uv": [
+        16,
+        30
+      ],
+      "face": "left",
+      "rotate": true
+    },
+    {
+      "id": "LAN",
+      "part": "RJ",
+      "uv": [
+        25,
+        29
+      ],
+      "face": "right"
+    },
+    {
+      "id": "FAN1",
+      "part": "F40",
+      "uv": [
+        100,
+        57
+      ],
+      "face": "top"
+    }
+  ],
+  "rules": {
+    "gap": 1,
+    "wall": 0.25,
+    "web": 1
+  },
+  "step": 5,
+  "cooling": {
+    "fan": "FAN1",
+    "watts": 20,
+    "rise": 10,
+    "depth": 12
+  }
+}

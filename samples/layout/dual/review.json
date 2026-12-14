@@ -1,0 +1,745 @@
+{
+  "status": "pass",
+  "lock": "free",
+  "limits": {
+    "ref": "J1",
+    "base_mm": 0.5,
+    "reserve_mm": 0.2,
+    "required_mm": 0.7,
+    "edge_mm": 1.0,
+    "max_width_mm": null,
+    "original": [
+      32.96,
+      7.6,
+      47.12,
+      25.4
+    ],
+    "boards": {
+      "A": {
+        "port": {
+          "id": "J1",
+          "ref": "J1",
+          "wall_id": "front",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+            "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+          },
+          "status": "pass",
+          "passed": true,
+          "envelope_uz_mm": [
+            34.96000056,
+            9.6,
+            45.120000559999994,
+            23.4
+          ],
+          "opening_uz_mm": [
+            32.96,
+            7.6,
+            47.12,
+            25.4
+          ],
+          "opening_id": "LWPOLYLINE:101",
+          "margins_mm": {
+            "left": 2.0000005599999966,
+            "right": 1.9999994400000034,
+            "bottom": 2.0,
+            "top": 2.0
+          },
+          "required_clearance_mm": 0.7,
+          "recess_mm": 9.39999886,
+          "recess_limits_mm": [
+            0.0,
+            12.0
+          ],
+          "orientation_passed": true,
+          "recess_passed": true,
+          "fit_passed": true,
+          "front_xy_mm": [
+            40.040000559999996,
+            27.39999886
+          ],
+          "message": "接口包络投影通过"
+        },
+        "anchor": [
+          20.04000056,
+          11.99999886
+        ],
+        "anchor_x_range": [
+          18.74,
+          21.34
+        ],
+        "anchor_y_range": [
+          2.6,
+          14.6
+        ],
+        "return_dx": 0.0,
+        "return_dy": 0.0,
+        "height_ok": true,
+        "blockers": []
+      },
+      "B": {
+        "port": {
+          "id": "J1",
+          "ref": "J1",
+          "wall_id": "front",
+          "source": {
+            "kind": "assembly_spec",
+            "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+            "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+            "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+          },
+          "status": "fail",
+          "passed": false,
+          "envelope_uz_mm": [
+            37.95999964,
+            9.6,
+            48.119999639999996,
+            23.4
+          ],
+          "opening_uz_mm": [
+            32.96,
+            7.6,
+            47.12,
+            25.4
+          ],
+          "opening_id": "LWPOLYLINE:101",
+          "margins_mm": {
+            "left": 4.999999639999999,
+            "right": -0.9999996399999986,
+            "bottom": 2.0,
+            "top": 2.0
+          },
+          "required_clearance_mm": 0.7,
+          "recess_mm": 9.39999886,
+          "recess_limits_mm": [
+            0.0,
+            12.0
+          ],
+          "orientation_passed": true,
+          "recess_passed": true,
+          "fit_passed": false,
+          "front_xy_mm": [
+            43.03999964,
+            27.39999886
+          ],
+          "message": "开口包络、接口朝向或凹入深度不符合设置"
+        },
+        "anchor": [
+          23.039999639999998,
+          11.99999886
+        ],
+        "anchor_x_range": [
+          18.74,
+          21.34
+        ],
+        "anchor_y_range": [
+          2.6,
+          14.6
+        ],
+        "return_dx": -1.69999964,
+        "return_dy": 0.0,
+        "height_ok": true,
+        "blockers": []
+      }
+    },
+    "solutions": {
+      "free": {
+        "name": "两边可调",
+        "feasible": true,
+        "reasons": [],
+        "window": [
+          34.26,
+          7.6,
+          48.82,
+          25.4
+        ],
+        "width_mm": 14.56,
+        "center_shift_mm": 1.5
+      },
+      "left": {
+        "name": "左边固定",
+        "feasible": true,
+        "reasons": [],
+        "window": [
+          32.96,
+          7.6,
+          48.82,
+          25.4
+        ],
+        "width_mm": 15.86,
+        "center_shift_mm": 0.85
+      },
+      "center": {
+        "name": "中心固定",
+        "feasible": true,
+        "reasons": [],
+        "window": [
+          31.26,
+          7.6,
+          48.82,
+          25.4
+        ],
+        "width_mm": 17.56,
+        "center_shift_mm": 0.0
+      },
+      "translate": {
+        "name": "只平移",
+        "feasible": false,
+        "reasons": [
+          "只平移无法覆盖两版端子及左右净距。"
+        ],
+        "window": null,
+        "width_mm": 14.16,
+        "center_shift_mm": null
+      },
+      "fixed": {
+        "name": "原窗固定",
+        "feasible": false,
+        "reasons": [
+          "原窗固定无法覆盖两版端子及左右净距。"
+        ],
+        "window": null,
+        "width_mm": 14.16,
+        "center_shift_mm": null
+      }
+    }
+  },
+  "selected": {
+    "name": "两边可调",
+    "feasible": true,
+    "reasons": [],
+    "window": [
+      34.26,
+      7.6,
+      48.82,
+      25.4
+    ],
+    "width_mm": 14.56,
+    "center_shift_mm": 1.5
+  },
+  "reasons": [],
+  "changes": {
+    "supported": true,
+    "issues": [],
+    "changed": [
+      {
+        "ref": "J1",
+        "dx_mm": 2.9999990799999985,
+        "dy_mm": 0.0,
+        "angle_deg": 0.0,
+        "moved_pins": [
+          "1",
+          "2"
+        ]
+      }
+    ],
+    "outline_kept": true,
+    "mounts_kept": 4,
+    "pins_preserved": true,
+    "unchanged_parts": 12,
+    "part_count": 13,
+    "pin_count": 33
+  },
+  "local_basis": "modelled",
+  "heights": {
+    "nominal_lid_limit_mm": 21.4,
+    "board_top_mm": 9.6,
+    "zones": [
+      {
+        "id": "RIB1",
+        "board_xy": [
+          [
+            56.5,
+            32.0
+          ],
+          [
+            60.5,
+            32.0
+          ],
+          [
+            60.5,
+            48.0
+          ],
+          [
+            56.5,
+            48.0
+          ]
+        ],
+        "max_height_mm": 18.4
+      }
+    ],
+    "scope": "只在元件投影与指定上方实心障碍相交时使用该处高度限值，邻近边缘仍须按空间净距复核。"
+  },
+  "schema": "board-shell-cohousing-report/1",
+  "version": "0.5.2",
+  "units": "mm",
+  "case_sha256": "70fc780f68feef4d81bfe2beb434a60c7db4210fdaaa60334b6dee69e1f6cfc7",
+  "variant": "offset",
+  "source_shell": {
+    "base": [
+      0.0,
+      0.0,
+      120.0,
+      100.0
+    ],
+    "inside": [
+      18.0,
+      18.0,
+      102.0,
+      82.0
+    ],
+    "floor": 1.5,
+    "wall": 1.5,
+    "height": 32.0,
+    "window": [
+      32.96,
+      7.6,
+      47.12,
+      25.4
+    ],
+    "holes": [
+      [
+        25.0,
+        25.0
+      ],
+      [
+        95.0,
+        25.0
+      ],
+      [
+        25.0,
+        75.0
+      ],
+      [
+        95.0,
+        75.0
+      ]
+    ],
+    "diameter": 3.2
+  },
+  "shell_sha256": "7d2d90719c686bb662fc67e0a37de210d95131853b17eb66210bec32213b4252",
+  "assembly_files": {
+    "assembly-rib-clear.json": "bebf345076b8a29ce6c85f900779c7783f4dcd0f1f9fd9985544a45f189f110a",
+    "side-front.dxf": "753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d"
+  },
+  "physical_test": "not-performed",
+  "registration": {
+    "origin_x": 20.0,
+    "origin_y": 20.0,
+    "rotation_deg": 0.0,
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01
+  },
+  "assembly_limits": "单前窗、同基准、局部静态几何。无插拔、实打或电气结论。",
+  "boards": {
+    "A": {
+      "sha256": "1e44395708d1ff986b9e7f8bb0667499bcc8aaedd7b9a151792e30b3e52c4192",
+      "eda": "4.1.126.e878aa07",
+      "id": "8e37378d72ac93fc",
+      "warnings": [
+        "已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。"
+      ]
+    },
+    "B": {
+      "sha256": "30e6f6f745086bc9e8fb0545a899aed9dcb498d147901233ebd3d9fc1a569e67",
+      "eda": "4.1.126.e878aa07",
+      "id": "8e37378d72ac93fc",
+      "warnings": [
+        "已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。"
+      ]
+    }
+  },
+  "print": {
+    "origin_mm": [
+      20.0,
+      16.5,
+      -1.5
+    ],
+    "measured_window_mm": [
+      34.260000228881836,
+      7.600000381469727,
+      48.81999969482422,
+      25.399999618530273
+    ],
+    "datum_holes_mm": [
+      [
+        25.0,
+        25.0
+      ],
+      [
+        95.0,
+        25.0
+      ]
+    ],
+    "measured_datum_holes_mm": [
+      [
+        25.00000000688869,
+        24.999999983449435
+      ],
+      [
+        95.0,
+        24.9999999834495
+      ]
+    ],
+    "diameters_mm": [
+      3.199999989938085,
+      3.200000569381942
+    ],
+    "print_size_mm": [
+      80.0,
+      14.5,
+      33.5
+    ],
+    "wall_mm": 1.5,
+    "floor_mm": 1.5,
+    "max_deviation_mm": 5.693819420393709e-07,
+    "readback_tolerance_mm": 2e-05,
+    "source_sha256": "e0af61835884c537d803c4d0cacb738e12ae8c095d7660015f1a30b58b7751e1",
+    "quality": {
+      "status": "topology-clean",
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "nonmanifold_vertices": 0,
+      "inconsistent_winding_edges": 0,
+      "degenerate_triangles": 0,
+      "duplicate_triangles": 0,
+      "stored_normal_mismatches": 0,
+      "connected_surface_shells": 1,
+      "vertex_count": 384,
+      "edge_count": 1164,
+      "welding": "none",
+      "self_intersection_check": "not-performed",
+      "solid_validity": "not-claimed",
+      "area_epsilon_mm2": 6.4e-11
+    },
+    "scope": "仅为数字网格回读。孔径为截面拟合值，未验证实际打印尺寸或工艺公差。"
+  },
+  "trial": {
+    "coupon_mm3": 5167.159334304147,
+    "tray_mm3": 32059.070576703638,
+    "fraction": 0.1611762050912033,
+    "critical": {
+      "A": {
+        "side": "left",
+        "margin_mm": 0.7000005599999994
+      },
+      "B": {
+        "side": "right",
+        "margin_mm": 0.7000003600000042
+      }
+    },
+    "standoff_mm": 8,
+    "scope": "仅为本次两个已复核 STL 的几何体积比，未切片或实打。"
+  },
+  "post_constraints": {
+    "A": {
+      "port": {
+        "id": "J1",
+        "ref": "J1",
+        "wall_id": "front",
+        "source": {
+          "kind": "assembly_spec",
+          "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+          "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+          "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+        },
+        "status": "pass",
+        "passed": true,
+        "envelope_uz_mm": [
+          34.96000056,
+          9.6,
+          45.120000559999994,
+          23.4
+        ],
+        "opening_uz_mm": [
+          34.26,
+          7.6,
+          48.82,
+          25.4
+        ],
+        "opening_id": "LWPOLYLINE:101",
+        "margins_mm": {
+          "left": 0.7000005599999994,
+          "right": 3.6999994400000062,
+          "bottom": 2.0,
+          "top": 2.0
+        },
+        "required_clearance_mm": 0.7,
+        "recess_mm": 9.39999886,
+        "recess_limits_mm": [
+          0.0,
+          12.0
+        ],
+        "orientation_passed": true,
+        "recess_passed": true,
+        "fit_passed": true,
+        "front_xy_mm": [
+          40.040000559999996,
+          27.39999886
+        ],
+        "message": "接口包络投影通过"
+      },
+      "anchor": [
+        20.04000056,
+        11.99999886
+      ],
+      "anchor_x_range": [
+        20.04,
+        23.04
+      ],
+      "anchor_y_range": [
+        2.6,
+        14.6
+      ],
+      "return_dx": 0.0,
+      "return_dy": 0.0,
+      "height_ok": true,
+      "blockers": []
+    },
+    "B": {
+      "port": {
+        "id": "J1",
+        "ref": "J1",
+        "wall_id": "front",
+        "source": {
+          "kind": "assembly_spec",
+          "title": "Phoenix1715721名义正面包络＋本样件服务开口条件",
+          "url": "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf",
+          "notes": "真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。"
+        },
+        "status": "pass",
+        "passed": true,
+        "envelope_uz_mm": [
+          37.95999964,
+          9.6,
+          48.119999639999996,
+          23.4
+        ],
+        "opening_uz_mm": [
+          34.26,
+          7.6,
+          48.82,
+          25.4
+        ],
+        "opening_id": "LWPOLYLINE:101",
+        "margins_mm": {
+          "left": 3.6999996400000015,
+          "right": 0.7000003600000042,
+          "bottom": 2.0,
+          "top": 2.0
+        },
+        "required_clearance_mm": 0.7,
+        "recess_mm": 9.39999886,
+        "recess_limits_mm": [
+          0.0,
+          12.0
+        ],
+        "orientation_passed": true,
+        "recess_passed": true,
+        "fit_passed": true,
+        "front_xy_mm": [
+          43.03999964,
+          27.39999886
+        ],
+        "message": "接口包络投影通过"
+      },
+      "anchor": [
+        23.039999639999998,
+        11.99999886
+      ],
+      "anchor_x_range": [
+        20.04,
+        23.04
+      ],
+      "anchor_y_range": [
+        2.6,
+        14.6
+      ],
+      "return_dx": 0.0,
+      "return_dy": 0.0,
+      "height_ok": true,
+      "blockers": []
+    }
+  },
+  "guide_layers": [
+    "A_BEFORE_ANCHOR",
+    "B_BEFORE_ANCHOR",
+    "A_AFTER_ANCHOR",
+    "B_AFTER_ANCHOR",
+    "TOP_ZONE_1"
+  ],
+  "revised_shell": {
+    "base": [
+      0.0,
+      0.0,
+      120.0,
+      100.0
+    ],
+    "inside": [
+      18.0,
+      18.0,
+      102.0,
+      82.0
+    ],
+    "floor": 1.5,
+    "wall": 1.5,
+    "height": 32.0,
+    "window": [
+      34.26,
+      7.6,
+      48.82,
+      25.4
+    ],
+    "holes": [
+      [
+        25.0,
+        25.0
+      ],
+      [
+        95.0,
+        25.0
+      ],
+      [
+        25.0,
+        75.0
+      ],
+      [
+        95.0,
+        75.0
+      ]
+    ],
+    "diameter": 3.2
+  },
+  "revised_sha256": "8b171cf9942fa479e56af2e211824208ed7cd526af616efc5a095677d4ad136b",
+  "review": {
+    "before": {
+      "A": {
+        "status": "pass",
+        "joint_status": "pass",
+        "critical_pair": {
+          "ref": "C4",
+          "obstacle_id": "RIB1",
+          "message": "通过",
+          "status": "pass",
+          "kind": "clear",
+          "same_class_both": true,
+          "required_mm": 1.0,
+          "clearance_mm": 1.2000000000000028,
+          "xy_overlap": true,
+          "z_overlap_mm": 0.0,
+          "upper_limit": {
+            "top_mm": 27.799999999999997,
+            "base_mm": 29.0,
+            "required_base_mm": 28.799999999999997,
+            "excess_mm": 0.20000000000000284
+          }
+        },
+        "holes_ok": 4,
+        "outline": true,
+        "heights_ok": 13,
+        "local": "pass",
+        "port": "pass"
+      },
+      "B": {
+        "status": "fail",
+        "joint_status": "fail",
+        "critical_pair": {
+          "ref": "C4",
+          "obstacle_id": "RIB1",
+          "message": "通过",
+          "status": "pass",
+          "kind": "clear",
+          "same_class_both": true,
+          "required_mm": 1.0,
+          "clearance_mm": 1.2000000000000028,
+          "xy_overlap": true,
+          "z_overlap_mm": 0.0,
+          "upper_limit": {
+            "top_mm": 27.799999999999997,
+            "base_mm": 29.0,
+            "required_base_mm": 28.799999999999997,
+            "excess_mm": 0.20000000000000284
+          }
+        },
+        "holes_ok": 4,
+        "outline": true,
+        "heights_ok": 13,
+        "local": "pass",
+        "port": "fail"
+      }
+    },
+    "after": {
+      "A": {
+        "status": "pass",
+        "joint_status": "pass",
+        "critical_pair": {
+          "ref": "C4",
+          "obstacle_id": "RIB1",
+          "message": "通过",
+          "status": "pass",
+          "kind": "clear",
+          "same_class_both": true,
+          "required_mm": 1.0,
+          "clearance_mm": 1.2000000000000028,
+          "xy_overlap": true,
+          "z_overlap_mm": 0.0,
+          "upper_limit": {
+            "top_mm": 27.799999999999997,
+            "base_mm": 29.0,
+            "required_base_mm": 28.799999999999997,
+            "excess_mm": 0.20000000000000284
+          }
+        },
+        "holes_ok": 4,
+        "outline": true,
+        "heights_ok": 13,
+        "local": "pass",
+        "port": "pass"
+      },
+      "B": {
+        "status": "pass",
+        "joint_status": "pass",
+        "critical_pair": {
+          "ref": "C4",
+          "obstacle_id": "RIB1",
+          "message": "通过",
+          "status": "pass",
+          "kind": "clear",
+          "same_class_both": true,
+          "required_mm": 1.0,
+          "clearance_mm": 1.2000000000000028,
+          "xy_overlap": true,
+          "z_overlap_mm": 0.0,
+          "upper_limit": {
+            "top_mm": 27.799999999999997,
+            "base_mm": 29.0,
+            "required_base_mm": 28.799999999999997,
+            "excess_mm": 0.20000000000000284
+          }
+        },
+        "holes_ok": 4,
+        "outline": true,
+        "heights_ok": 13,
+        "local": "pass",
+        "port": "pass"
+      }
+    }
+  },
+  "files": {
+    "after-A/检查报告.html": "bbcf7476e6d1ce52c2b3b42aeafe705f36d7561d7bc236c1ed9051e60cc2219c",
+    "after-A/检查结果.json": "631c8fea4d2fbb7ef6cd65cd0b776d776846d0e19cd8b8bf81e9e025910f6119",
+    "after-B/检查报告.html": "2907b2eddd6996c4e242a8fa84ac0a02393d3e6ad5012a194c05a259ef69b851",
+    "after-B/检查结果.json": "25b5c72cef14cd4424bee3122bdda634492623775e3be28c67537bfa9b027dce",
+    "before-A/检查报告.html": "1aab0d94f5f5d7275d682a114ec7d8ea82c6e8d2f17a1003542dc27fba129201",
+    "before-A/检查结果.json": "9f251e482051ada5b6c01a0919860ebbe9dc57fe85ac25b7ea1456c9f8b5b695",
+    "before-B/检查报告.html": "bbe20d728193fc8ddce5d28800079a668fe29a36b4eca0b5e5bb6233f77e3773",
+    "before-B/检查结果.json": "d93f6eabaf87c8e54d00cb1449740dbabb115dca49567f8b0ffeb3c5373e3e32",
+    "front-coupon.stl": "e0af61835884c537d803c4d0cacb738e12ae8c095d7660015f1a30b58b7751e1",
+    "layout-reference.dxf": "5e7c329de0cb439d70f0e82d578fc33dde7e85f0fd9fe52ccc3582bc08ddf0e7",
+    "revised-assembly.json": "b901d09e69105fa8bd6930d50dbed685da2f75e511435b0f835953dee339b8e2",
+    "revised-front.dxf": "ea91b1e1f29cd8bc32e0ff3ef60d5018ef1f71cdaf18efed351afc92e49b9b1e",
+    "revised-tray.stl": "8b171cf9942fa479e56af2e211824208ed7cd526af616efc5a095677d4ad136b"
+  }
+}

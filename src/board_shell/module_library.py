@@ -1,0 +1,131 @@
+"""User-confirmed, rigid installation patterns. Local origin is the centre of the mounting box."""
+from pathlib import Path
+import math
+import re
+
+from .core import ValidationError, _number
+from .input_guard import read_object
+
+
+KINDS={"fan":"风扇","camera":"摄像头","display":"显示屏","battery":"电池盒",
+       "connector":"接口","switch":"开关","other":"自定义"}
+
+
+def val(raw,label="尺寸",lo=-10000,hi=10000):
+    n=_number(raw,label)
+    if not lo<=n<=hi:
+        raise ValidationError(f"{label}需在 {lo:g} 至 {hi:g} 之间。")
+    return n
+
+
+def vec(raw,n,label="尺寸",lo=-10000,hi=10000):
+    if not isinstance(raw,(list,tuple)) or len(raw)!=n:
+        raise ValidationError(f"{label}需要 {n} 个数值。")
+    return [val(x,label,lo,hi) for x in raw]
+
+
+def block(raw,label="占位范围"):
+    box=vec(raw,6,label)
+    if any(a>=b for a,b in zip(box,box[3:])):
+        raise ValidationError(f"{label}的起点必须小于终点。")
+    return box
+
+
+def ident(raw):
+    if not isinstance(raw,str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,23}",raw):
+        raise ValidationError("编号需英文开头，限 24 个英文字母、数字、横线或下划线。")
+    return raw
+
+
+def caption(value,name="名称",limit=60):
+    if (not isinstance(value,str) or not value.strip() or len(value)>limit or
+            any(not c.isprintable() and c!="　" for c in value)):
+        raise ValidationError(f"{name}需为一行非空文字，最多 {limit} 字。")
+    return value.strip()
+
+
+def fields(raw,names):
+    if not isinstance(raw,dict) or any(k not in names for k in raw):
+        raise ValidationError("字段不完整或名称不受支持，请使用本版模板。")
+
+
+def box2(shape):
+    x,y,a,b=shape[0],shape[1],shape[2]/2,shape[-1]/2
+    return (x-a,y-b,x+a,y+b)
+
+
+def distance2(a,b):
+    """Signed edge gap of disks and axis-aligned windows, in mm."""
+    dx,dy=abs(a[0]-b[0]),abs(a[1]-b[1])
+    r=0.
+    for s in (a,b):
+        if len(s)==3:
+            r+=s[2]/2
+        else:
+            dx-=s[2]/2
+            dy-=s[3]/2
+    return math.hypot(max(dx,0),max(dy,0))+min(max(dx,dy),0)-r
+
+
+def pattern(raw):
+    fields(raw,("id","kind","size","name","source","holes","cuts","service","free_air_m3h"))
+    key=ident(raw.get("id"))
+    name=caption(raw.get("name"))
+    note=caption(raw.get("source"),"依据",410)
+    kind=raw.get("kind")
+    if not isinstance(kind,str) or kind not in KINDS:
+        raise ValidationError(f"{key} 的元件类型不受支持。")
+    w,h,d=vec(raw.get("size"),3,key+" 外形",.05,5000)
+    result=dict(id=key,name=name,kind=kind,source=note,size=[w,h,d])
+    seen=[]
+    for group in ("holes","cuts","service"):
+        items=raw.get(group,[])
+        if not isinstance(items,list) or len(items)>80:
+            raise ValidationError(f"{key} 的 {group} 需要不超过 80 项的列表。")
+        result[group]=[]
+        for i,item in enumerate(items,1):
+            label=f"{key} {group} #{i}"
+            if group=="service":
+                box=block(item,label)
+                if box[2]<0:
+                    raise ValidationError(f"{label} 需在面板内表面以内。")
+                result[group].append(box)
+                continue
+            n=4 if group=="cuts" and isinstance(item,(list,tuple)) and len(item)==4 else 3
+            s=vec(item,n,label)
+            x0,y0,x1,y1=box2(s)
+            if min(s[2:])<.05 or max(abs(x0),abs(x1))>w/2+1e-6 or max(abs(y0),abs(y1))>h/2+1e-6:
+                raise ValidationError(f"{label} 超出安装外形或尺寸无效，请核对基准。")
+            if any(distance2(s,b)<1.e-5 for b in seen):
+                raise ValidationError(f"{label} 与其他孔或窗相交。请核对尺寸及原点。")
+            seen.append(s)
+            result[group].append(s)
+    if kind=="fan":
+        result["free_air_m3h"]=val(raw.get("free_air_m3h",0),"自由风量",0,1e6)
+    elif "free_air_m3h" in raw:
+        raise ValidationError("仅风扇可填写自由风量。")
+    return result
+
+
+def catalog(doc):
+    fields(doc,("schema","units","parts"))
+    if doc.get("schema")!="board-shell/modules-1" or doc.get("units")!="mm":
+        raise ValidationError("请选择毫米版元件库文件。")
+    if not isinstance(doc.get("parts"),list) or not 1<=len(doc["parts"])<=500:
+        raise ValidationError("每份元件库需有 1 至 500 项。")
+    parts={}
+    seen=set()
+    for raw in doc["parts"]:
+        p=pattern(raw)
+        if p["id"].upper() in seen:
+            raise ValidationError("元件库编号重复，请使用不同编号。")
+        seen.add(p["id"].upper())
+        parts[p["id"]]=p
+    return parts
+
+
+def read_catalog(path):
+    path=Path(path)
+    if path.stat().st_size>8*1024**2:
+        raise ValidationError("元件库超过 8 MiB，请拆分。")
+    return catalog(read_object(path.read_bytes(),"元件库"))

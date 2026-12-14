@@ -1,0 +1,28 @@
+{
+  "schema": "board-shell/plan-1",
+  "units": "mm",
+  "space": "dual",
+  "placements": [
+    {
+      "id": "FAN1",
+      "part": "F40",
+      "uv": [
+        60,
+        50
+      ],
+      "face": "top"
+    }
+  ],
+  "rules": {
+    "gap": 1,
+    "wall": 0.25,
+    "web": 1
+  },
+  "step": 2,
+  "cooling": {
+    "fan": "FAN1",
+    "watts": 20,
+    "rise": 10,
+    "depth": 12
+  }
+}
