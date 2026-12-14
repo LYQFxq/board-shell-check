@@ -78,10 +78,24 @@ def report_html(trial, filename):
         pieces.append(f'<p>立板高 {fmt(w["height_mm"])} mm，壁厚 {fmt(w["wall_mm"])} mm。'
                       f'连接孔环 {_e("、".join(w["hole_tabs"]))}。打印底面向上 {fmt(w["print_datum_z_mm"])} mm'
                       ' 为装配基准面，窗口相对该面的高度保持不变。</p>')
+        if w["post_count"]:
+            pieces.append(f'<p>一体支柱 {w["post_count"]} 根，高 {fmt(w["post_height_mm"])} mm。'
+                          f'网格回读端面外径范围 {fmt(min(p["diameter_mm"] for p in w["posts"]))} 至 '
+                          f'{fmt(max(p["diameter_mm"] for p in w["posts"]))} mm。柱孔同轴贯通，未检查板底元件与支柱的完整干涉。</p>')
+        if w["measured_bores"]:
+            pieces.append(_table(["立板圆孔","回读中心 X, Y, Z","相对底面高度","原始 Ø","回读 Ø"],
+                 [(h["label"],seq(h["measured_xyz_mm"],", "),fmt(h["height_from_floor_mm"]),
+                   fmt(h["diameter_mm"]),fmt(h["measured_diameter_mm"],4)) for h in w["measured_bores"]]))
+            pieces.append("<h2>底孔至立板孔　<small>底板上表面孔心至立板厚度中面孔心 · mm</small></h2>")
+            pieces.append(_table(["测量对","坐标差 X, Y, Z","目标空间距","回读空间距"],
+                 [(a["a"]+" — "+a["b"],seq(a["delta_xyz_mm"],", "),fmt(a["target_mm"],4),
+                   fmt(a["measured_mm"],4)) for a in w["cross_pairs"]]))
+        if w["omitted"]:
+            pieces.append("<p>未保留的立板圆孔　"+_e("、".join(w["omitted"]))+"</p>")
     if r["holes"]:
-        pieces.append("<h2>孔径与中心　<small>源坐标系 "+plane+" · mm</small></h2>")
+        pieces.append("<h2>底孔直径与中心　<small>源坐标系 "+plane+" · mm</small></h2>")
         pieces.append(_table(["孔号","来源","原孔心 "+plane,"原始 Ø","目标 Ø","回读 Ø","孔心偏差"],
-            [(row["label"], "识别" if row["origin"] == "mesh" else "手工",
+            [(row["label"], "手工" if row["origin"] == "manual" else "识别",
               seq(row["uv_mm"], ", "), fmt(row["diameter_mm"]), fmt(row["target_mm"]),
               fmt(row["measured_diameter_mm"],4), fmt(row["center_error_mm"],6)) for row in r["holes"]]))
     if r["pairs"]:
@@ -90,7 +104,8 @@ def report_html(trial, filename):
              [(p["a"]+" — "+p["b"], "对角线" if p["diagonal"] else "中心距", fmt(p["target_mm"],4),
                fmt(p["measured_mm"],4), fmt(p["delta_mm"],6), "____________") for p in r["pairs"]]))
     for key, board in r["boards"].items():
-        pieces.append(f'<h2>{_e(key)} 版　{STATES[board["status"]]}'
+        heading = "单板 PCB" if key=="PCB" else _e(key)+" 版"
+        pieces.append(f'<h2>{heading}　{STATES[board["status"]]}'
                       f'<small>　孔心公差 {fmt(board["tolerance_mm"])} mm</small></h2>')
         if board["rows"]:
             pieces.append(_table(["孔号","PCB − 试件 Δ"+basis["u"],"Δ"+basis["v"],"中心偏差","误差裕量","结论"],
@@ -107,6 +122,9 @@ def report_html(trial, filename):
             [(k+" 版",SIDES[s["critical"]],fmt(s["gap_mm"],5),fmt(s["required_mm"],5),
               "范围内" if s["within"] else "复核") for k,s in w["boards"].items()]))
     notices = list(r["unverified"]) + ((source or {}).get("notes") or [])
+    if any(b["status"]=="outside" for b in r["boards"].values()) or any(
+            not row["within"] for row in r.get("front",{}).get("boards",{}).values()):
+        pieces.insert(0,'<aside style="background:#ffe7e2;color:#ad1e22"><b>存在超限项</b>　请按下表检查孔心位置或窗口净距。此件仅用于定位问题。</aside>')
     if not r["boards"]:
         notices.append("当前试件未关联 PCB。只核对所选数字几何。")
     if "upright" in r:
@@ -119,7 +137,7 @@ def report_html(trial, filename):
     if source:
         proof.append("源文件 SHA-256　"+source["sha256"])
     for k,board in r["boards"].items():
-        proof.append(k+" 版 PCB SHA-256　"+board["sha256"])
+        proof.append(("单板" if k=="PCB" else k+" 版")+" PCB SHA-256　"+board["sha256"])
     return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{name} · 局部试打核验单</title><style>

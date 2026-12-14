@@ -128,6 +128,8 @@ class App:
         self._style()
         self._build()
         self.joint_window = None
+        self.print_page = None
+        self.root.bind("<F7>",self._page_shortcut)
         self.root.bind("<F8>",self._page_shortcut)
         self.root.bind("<Control-Return>",self._page_shortcut)
         self.root.bind("<F9>",self._page_shortcut)
@@ -146,7 +148,23 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _page_shortcut(self,event):
+        test = getattr(self,"print_page",None)
+        if test:
+            if event.keysym=="Return":
+                test.generate_button.invoke()
+            elif event.keysym=="s":
+                test.export_button.invoke()
+            elif event.keysym=="F7":
+                test.close()
+            return "break"
         page = self.joint_window
+        if event.keysym=="F7":
+            if page and page.active:
+                page.print_button.invoke()
+            else:
+                from .ui_print import open_print
+                open_print(self)
+            return "break"
         if page is not None and page.active:
             if event.keysym=="F8":
                 page.next_problem()
@@ -2391,6 +2409,11 @@ class App:
         return paths
 
     def close(self):
+        if getattr(self,"print_page",None):
+            if self.print_page.busy:
+                self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")
+                return
+            self.print_page.close()
         if getattr(self,"joint_window",None) and self.joint_window.busy:
             self.joint_window.status.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
             return

@@ -4,7 +4,7 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 
-from .trial import Hole, inspect_part
+from .trial import Hole, inspect_part, inspect_dxf
 from .trial_export import save, replay
 from .trial_link import from_review, design
 from .trial_wall import SIDES
@@ -15,6 +15,7 @@ def main(argv):
     parser.add_argument("mode", choices=("scan","frame","upright","crop","replay"))
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--stl", type=Path)
+    source.add_argument("--dxf", type=Path)
     source.add_argument("--review", type=Path, help="通过复核的共壳导出目录")
     parser.add_argument("--units", choices=("mm","cm","inch","m"))
     parser.add_argument("--axis", choices=("x","y","z"))
@@ -23,7 +24,10 @@ def main(argv):
     parser.add_argument("--point", action="append", type=float, nargs=3, metavar=("U","V","D"))
     parser.add_argument("--side", choices=SIDES)
     parser.add_argument("--span", type=float, nargs=2)
+    parser.add_argument("--post-height", type=float)
+    parser.add_argument("--post-diameter", type=float)
     parser.add_argument("--solid-wall", action="store_true")
+    parser.add_argument("--wall-holes", nargs="*", help="仅保留指定立板圆孔，例如 V2。不写此项时保留全部")
     parser.add_argument("--box", type=float, nargs=6, metavar=("X0","Y0","Z0","X1","Y1","Z1"))
     parser.add_argument("--allow-split", action="store_true")
     for name in ("rim","web","thickness","compensation"):
@@ -37,7 +41,8 @@ def main(argv):
         parser.error("读取 STL 必须显式指定 --units，关联共壳时使用已复核截面与单位。")
     if not make and (args.select or args.point or settings):
         parser.error("孔号、手工孔和骨架尺寸仅用于 frame 或 upright。")
-    if args.mode != "upright" and (args.side or args.span or args.solid_wall):
+    if args.mode != "upright" and (args.side or args.span or args.solid_wall or args.wall_holes is not None
+                                   or args.post_height is not None or args.post_diameter is not None):
         parser.error("立板选项仅适用于 upright。")
     if (args.mode=="crop") != bool(args.box) or (args.allow_split and not args.box):
         parser.error("crop 需要 --box 指定 6 个坐标，剖开孔需明确 --allow-split。")
@@ -48,18 +53,22 @@ def main(argv):
     if args.mode=="scan" and args.output:
         parser.error("scan 在控制台显示识别信息，不写文件。")
     try:
-        part = (from_review(args.review) if args.review else
+        part = (from_review(args.review) if args.review else inspect_dxf(args.dxf) if args.dxf else
                 inspect_part(args.stl, args.units, args.axis or "z", args.level) if args.stl else None)
         if args.mode=="scan":
             if not part:
-                parser.error("scan 需要 --stl 或 --review。")
+                parser.error("scan 需要 --stl、--dxf 或 --review。")
             report = dict(axis=part.axis, level_mm=part.level, holes=[asdict(h) for h in part.holes],
                           bounds_mm=part.bounds, notes=part.notes)
         else:
             if make:
                 points = [Hole(f"M{i}", *values) for i,values in enumerate(args.point or (),1)]
                 if args.mode=="upright":
-                    settings.update(side=args.side or "front", span=args.span, lighten=not args.solid_wall)
+                    settings.update(side=args.side or "front", span=args.span, lighten=not args.solid_wall,
+                                  wall_holes=args.wall_holes)
+                    for key in ("post_height","post_diameter"):
+                        if getattr(args,key) is not None:
+                            settings[key]=getattr(args,key)
                 trial = design(part, args.mode, args.select, points, **settings)
             elif args.mode=="crop":
                 trial = design(part, "crop", box=args.box, allow_split=args.allow_split)

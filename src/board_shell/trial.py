@@ -142,3 +142,25 @@ def inspect_part(path, units, axis="z", level=None):
         if len(holes) >= 2:
             break
     return best or Part(Path(path), mesh, axis, levels[0], {}, (), (reason,))
+
+
+def inspect_dxf(path):
+    """A flat DXF supports hole gauges only. Never synthesize a case around it."""
+    import re
+    from .core import read_dxf
+    panel=read_dxf(path)
+    names=Counter(h["layer"] for h in panel["holes"])
+    holes=[]
+    points=[p for area in panel["areas"] for p in area["points"]]
+    for i,h in enumerate(panel["holes"],1):
+        x,y,d=h["x"],h["y"],h["diameter"]
+        layer=h["layer"]
+        name=layer if names[layer]==1 and re.fullmatch(r"H[0-9]{1,4}",layer) else f"P{i}"
+        holes.append(Hole(name,x,y,d,"dxf",0.,h["id"]))
+        h["points"]=[(x+d/2*math.cos(j*math.pi/16),y+d/2*math.sin(j*math.pi/16)) for j in range(32)]
+        points.extend(h["points"])
+    x,y=zip(*points)
+    panel["unsupported_features"]=[]
+    data=dict(format="dxf", declared_units="mm", bounds_mm=dict(min=[min(x),min(y),0.],max=[max(x),max(y),0.]),
+              source_sha256=panel["source_sha256"],triangles_mm=[])
+    return Part(Path(path),data,"z",0.,panel,tuple(holes),("DXF 仅用于平面孔位试件。",))

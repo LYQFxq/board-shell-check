@@ -94,3 +94,17 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(trial.report["topology"]["nonmanifold_edges"], 0)
         # 80 x 60 flange, four regular 64-sided cutouts, extruded 1.5 mm.
         self.assertAlmostEqual(trial.report["volume_mm3"], 7151.8225, delta=.02)
+
+    def test_2d_dxf_fallback_is_the_loaded_panel_and_cannot_be_confused_with_a_3d_shell(self):
+        from board_shell.trial import inspect_dxf
+        from board_shell.trial_link import design
+        p = inspect_dxf(SAMPLES/"panels/normal.dxf")
+        self.assertEqual([h.label for h in p.holes],["H1","H2","H3","H4"])
+        trial=design(p,"frame",["H1","H3"])
+        self.assertAlmostEqual(trial.report["pairs"][0]["measured_mm"],58.30952,4)
+        self.assertEqual(trial.report["source"]["format"],"dxf")
+        self.assertNotIn("source_volume_mm3",trial.report)
+        with self.assertRaises(ValidationError):
+            design(p,"upright")
+        with self.assertRaises(ValidationError):
+            design(p,"crop",box=[0,0,-1,70,40,1])

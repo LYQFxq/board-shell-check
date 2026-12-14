@@ -4,7 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from .core import ValidationError, _number, _rectangle, _signed_area
-from .stl import _cross3, slice_stl
+from .stl import _cross3, _fit_circle, slice_stl
+from .trial import Hole
 from .trial_clip import _clip
 from .trial_output import encode, volume
 
@@ -35,6 +36,16 @@ class Wall:
     @property
     def plane(self):
         return (self.inner+self.outer)/2
+
+    @property
+    def bores(self):
+        found=[]
+        for i,ring in enumerate(self.openings):
+            row=_fit_circle(list(ring),1e-6,.02)
+            if row and row["quality"]=="fine":
+                found.append((row["x"],row["y"],row["diameter"],row["approximation_mm"],i))
+        return tuple(Hole(f"V{n}",x,z,d,"wall",err,str(i))
+                     for n,(x,z,d,err,i) in enumerate(sorted(found),1))
 
     @property
     def span(self):

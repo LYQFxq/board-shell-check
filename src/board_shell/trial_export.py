@@ -44,6 +44,8 @@ def save(part, trial, destination, guard=None):
     sources = [part.path] if part else []
     if part and part.reference:
         sources.extend(path for path,_ in part.reference.files)
+        if part.reference.project:
+            sources.append(part.reference.project[0])
     check_destination(target, sources)
     if os.path.lexists(target):
         raise ValidationError("请指定全新的输出目录，未替换已有试件。")

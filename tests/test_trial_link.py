@@ -116,3 +116,69 @@ class LinkedStudyTests(unittest.TestCase):
             self.assertIn("upright",out["stl"].name)
             self.assertIn("立板",out["html"].read_text("utf-8"))
             self.assertEqual(replay(part,out["json"]).data,t.data)
+
+    def test_a_shifted_H3_stays_outside_after_generation_and_unchecked_points_never_pass(self):
+        from board_shell.trial_link import from_single
+        from board_shell.trial import inspect_part
+        doc=json.loads((ROOT/"evidence/v0.2-native-regression/01-normal/检查结果.json").read_text("utf-8"))
+        p=inspect_part(ROOT/"samples/stl-original/h3-plus2x-binary.stl","mm")
+        c=doc["config"].copy()
+        c.pop("assembly")
+        c.update(area_id=p.section["areas"][0]["id"],
+                 pairs={h["id"]:"STL:HOLE:S"+str({"H1":1,"H2":2,"H4":3,"H3":4}[h["name"]])
+                        for h in doc["pcb"]["holes"] if h["id"] in c["selected_hole_ids"]},
+                 mechanical_input=dict(mode="stl",units="mm",axis="z",level_mm=p.level,max_chord_error_mm=.02))
+        board=ROOT/"samples/control-board-family/normal/ControlInterface5V.eprj3"
+        ref=from_single(p,doc["pcb"],p.section,c,board)
+        two=design(ref,"frame",["H1","H3"]).report
+        row=two["boards"]["PCB"]
+        self.assertEqual(row["status"],"outside")
+        self.assertAlmostEqual(row["rows"][1]["delta_uv_mm"][0],-1.99888,4)
+        good=design(ref,"frame",["H1","H2"]).report
+        self.assertEqual(good["boards"]["PCB"]["status"],"within")
+        self.assertIn("H3",good["omitted"])
+        self.assertEqual(good["boards"]["PCB"]["original_status"],"fail")
+
+    def test_support_height_uses_assembly_stack_and_moves_port_margins_with_the_board(self):
+        from board_shell.stl import read_stl,slice_stl
+        part=from_review(self.review)
+        t=design(part,"upright",["H1","H2"])
+        self.assertEqual(t.report["upright"]["post_height_mm"],8)
+        self.assertEqual(t.report["upright"]["post_count"],2)
+        with TemporaryDirectory() as d:
+            path=Path(d)/"post.stl"
+            path.write_bytes(t.data)
+            mesh=read_stl(path,"mm")
+            low=slice_stl(mesh,"z",10.39)
+            high=slice_stl(mesh,"z",10.41)
+            self.assertEqual(len(low["holes"]),2)
+            self.assertEqual(len(high["holes"]),0)
+            # The other outlines are separated by the front cutout and lattice.
+            self.assertEqual(sum(len(a["points"])==64 for a in low["areas"]),2)
+            self.assertFalse(any(len(a["points"])==64 for a in high["areas"]))
+        too_high=design(part,"upright",["H1","H2"],post_height=12.)
+        for board in too_high.report["front"]["boards"].values():
+            self.assertAlmostEqual(board["gap_mm"],-2.,4)
+            self.assertFalse(board["within"])
+            self.assertEqual(board["critical"],"top")
+        manual=design(part,"upright",["H1","H2"],post_height=0.)
+        self.assertEqual(manual.report["upright"]["post_count"],0)
+        self.assertEqual(manual.report["upright"]["external_spacer_mm"],8)
+        self.assertIn("隔柱","".join(manual.report["unverified"]))
+
+    def test_review_does_not_allow_silent_change_of_board_height_or_clearance(self):
+        from shutil import copytree
+        with TemporaryDirectory() as tmp:
+            changed=copytree(self.review,Path(tmp)/"copy")
+            meta=changed/"review.json"
+            for key in ("height","gap","window"):
+                record=json.loads((self.review/"review.json").read_text("utf-8"))
+                if key=="height":
+                    record["trial"]["standoff_mm"]+=4
+                elif key=="gap":
+                    record["post_constraints"]["B"]["port"]["required_clearance_mm"]=0
+                else:
+                    record["revised_shell"]["window"][1]+=1
+                meta.write_text(json.dumps(record),"utf-8")
+                with self.subTest(key=key), self.assertRaisesRegex(ValidationError,"前窗|柱高"):
+                    from_review(changed)

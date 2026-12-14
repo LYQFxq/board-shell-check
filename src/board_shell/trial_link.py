@@ -22,6 +22,8 @@ class Reference:
     window: tuple = ()
     front_y: float = 0.
     preset: tuple = ()
+    project: tuple = ()
+    standoff: float | None = None
 
 
 def verify(part):
@@ -30,6 +32,10 @@ def verify(part):
     files = [(part.path, part.mesh["source_sha256"])]
     if part.reference:
         files.extend(part.reference.files)
+        if part.reference.project:
+            from .eda import project_matches_snapshot
+            if not project_matches_snapshot(*part.reference.project):
+                raise ValidationError("原生 PCB 或关联文件已经变化，请回到单板页重新读取。")
     if any(not path.is_file() or digest(path) != sha for path, sha in files):
         raise ValidationError("原模型或关联复核资料已改变，请重新读取后再生成。")
 
@@ -64,6 +70,24 @@ def _with_reference(part, reference):
     return replace(part, holes=tuple(named), reference=reference)
 
 
+def from_single(part, pcb, panel, config, project):
+    """Re-evaluate the current single board without fitting the selected points."""
+    from .core import check_geometry
+    from .eda import project_matches_snapshot
+    if not project_matches_snapshot(project,pcb) or panel.get("source_sha256")!=part.mesh["source_sha256"]:
+        raise ValidationError("单板与机械输入版本不一致，请重新执行单板校核。")
+    result=check_geometry(pcb,panel,config)
+    data=dict(rows=result["rows"],tolerance_mm=result["tolerance_mm"],sha256=pcb["source_sha256"],
+              level=part.level,original_status=result["status"])
+    matched = {row["panel_id"] for row in result["rows"]}
+    selected = tuple(h for h in part.holes if h.source_id in matched)
+    if not selected:
+        raise ValidationError("单板中配对的孔均不满足试打识别条件，请核对孔型与截面。")
+    note = () if len(selected)==len(part.holes)==len(matched) else ("只显示已配对且可识别的孔。",)
+    return _with_reference(replace(part,holes=selected,notes=part.notes+note),
+                           Reference((),{"PCB":data},project=(Path(project),pcb)))
+
+
 def from_review(folder):
     """Load just the fixed A/B proof paths. Never follow paths from the JSON."""
     root = Path(folder)
@@ -92,9 +116,18 @@ def from_review(folder):
             tol = _number(checked["tolerance_mm"], "孔位公差")
             if tol < 0 or tol != doc["config"]["tolerance_mm"] or tol != meta["registration"]["tolerance_mm"]:
                 raise ValidationError(f"{key} 版公差不一致。")
+            assembly = checked["assembly"]
+            port = meta["post_constraints"][key]["port"]
+            stack = assembly["stack"]
+            if (assembly["passed"] is not True or assembly["port_rows"] != [port]
+                    or port["passed"] is not True or port["wall_id"] != "front"
+                    or port["opening_uz_mm"] != meta["revised_shell"]["window"]
+                    or stack["standoff_mm"] != meta["trial"]["standoff_mm"]
+                    or stack["standoff_mm"] != doc["config"]["assembly"]["stack"]["standoff_mm"]):
+                raise ValidationError(f"{key} 版前窗或柱高与装配复核不一致，请重新导出。")
             boards[key] = dict(rows=checked["rows"], tolerance_mm=tol,
                                sha256=pcb["source_sha256"], level=section["level_mm"],
-                               port=meta["post_constraints"][key]["port"])
+                               port=port)
         if boards["A"]["level"] != boards["B"]["level"]:
             raise ValidationError("A 版和 B 版使用了不同的截面。")
         part = inspect_part(root/"revised-tray.stl", "mm", "z", boards["A"]["level"])
@@ -104,7 +137,8 @@ def from_review(folder):
         y = shell["inside"][1]-shell["wall"]/2
         start = meta["print"]["origin_mm"]
         preset = tuple(start+[a+s for a, s in zip(start, meta["print"]["print_size_mm"])])
-        return _with_reference(part, Reference(tuple(files), boards, tuple(shell["window"]), y, preset))
+        return _with_reference(part, Reference(tuple(files), boards, tuple(shell["window"]), y, preset,
+                                              standoff=_number(meta["trial"]["standoff_mm"],"PCB 隔柱高")))
     except (TypeError, KeyError, IndexError) as exc:
         raise ValidationError("共壳复核资料不完整，请重新导出共壳结果。") from exc
 
@@ -113,7 +147,7 @@ def _compare(rows, source):
     checks = []
     limit = source["tolerance_mm"]
     for row in rows:
-        if row["origin"] != "mesh":
+        if row["origin"] not in ("mesh","dxf"):
             continue
         matches = [s for s in source["rows"] if s["panel_id"] == row["source_id"]]
         if len(matches) != 1:
@@ -128,7 +162,8 @@ def _compare(rows, source):
                            measured_diameter_mm=row["measured_diameter_mm"]))
     status = ("outside" if any(not c["within"] for c in checks) else
               "partial" if len(checks) != len(rows) else "within" if checks else "none")
-    return dict(rows=checks, status=status, tolerance_mm=limit, sha256=source["sha256"])
+    return dict(rows=checks, status=status, tolerance_mm=limit, sha256=source["sha256"],
+                original_status=source.get("original_status","pass"))
 
 
 def _check_front(trial, reference):
@@ -158,6 +193,10 @@ def _check_front(trial, reference):
     for label, board in reference.boards.items():
         port = board["port"]
         a, d, c, f = port["envelope_uz_mm"]
+        height=report.get("upright",{}).get("post_height_mm")
+        if height and reference.standoff is not None:
+            d += height-reference.standoff
+            f += height-reference.standoff
         gaps = dict(left=a-L, right=R-c, bottom=d-B, top=T-f)
         required = port["required_clearance_mm"]
         gap = min(gaps.values())
@@ -170,6 +209,8 @@ def _check_front(trial, reference):
 def design(part, mode, selected=None, manual=(), **settings):
     """Build from the explicit selection. A manual point never inherits a source match."""
     verify(part)
+    if part and part.mesh["format"]=="dxf" and mode!="frame":
+        raise ValidationError("DXF 只提供平面孔位，立板与裁切需导入原件 STL。")
     available = {h.label:h for h in part.holes} if part else {}
     all_points = list(available)
     for h in manual:
@@ -185,7 +226,17 @@ def design(part, mode, selected=None, manual=(), **settings):
             from .trial_upright import upright
             if not part:
                 raise ValidationError("一体立板需要载入带直壁的 STL。")
+            ref_height=part.reference.standoff if part.reference else None
+            if ref_height is not None:
+                settings.setdefault("post_height",ref_height)
             trial = upright(part, points, **settings)
+            post=trial.report["upright"]["post_height_mm"]
+            if ref_height is not None and post!=ref_height:
+                if not post:
+                    trial.report["upright"]["external_spacer_mm"]=ref_height
+                    trial.report["unverified"].append(f"试装另配 {ref_height:g} mm 隔柱，接口复核按该高度计算。")
+                else:
+                    trial.report["unverified"].append("柱高与原设计不同，按新高度复查前窗，整壳高度与其他避让需另核。")
         else:
             trial = skeleton(points, **settings)
     elif mode == "crop" and part is not None:
@@ -201,11 +252,15 @@ def design(part, mode, selected=None, manual=(), **settings):
     if part:
         source = report["source"] = dict(sha256=part.mesh["source_sha256"], units=part.mesh["declared_units"],
             axis=part.axis, level_mm=part.level, notes=list(part.notes), detected=all_points)
-        report["source_volume_mm3"] = abs(volume(part.mesh["triangles_mm"]))
+        source["format"]=part.mesh["format"]
+        if part.mesh["triangles_mm"]:
+            report["source_volume_mm3"] = abs(volume(part.mesh["triangles_mm"]))
         if part.reference:
             source["proofs"] = [sha for _, sha in part.reference.files]
             for key, board in part.reference.boards.items():
                 report["boards"][key] = _compare(report["holes"], board)
+                if board.get("original_status","pass")!="pass":
+                    report["unverified"].append("原单板校核未通过，本次选孔结果不能改变原结论。")
             if (mode == "crop" or trial.report.get("upright",{}).get("side") == "front") and part.reference.window:
                 _check_front(trial, part.reference)
     if any(row["origin"] == "manual" for row in report["holes"]):
