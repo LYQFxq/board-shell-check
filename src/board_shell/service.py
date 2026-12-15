@@ -122,7 +122,7 @@ def _window(rows):
     return dims
 
 
-def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.), reserve=0., move_b=0.):
+def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.), reserve=0., move_b=0., extra=(0.,0.)):
     """Assess alternate boards independently. A shared manual obstacle applies to both."""
     study.verify()
     ref = caption(ref,"位号")
@@ -136,7 +136,7 @@ def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.)
     k = "XYZ".index(direction[1])
     u,v = [i for i in range(3) if i!=k]
     axes = (u,v,k,1 if direction[0]=="+" else -1)
-    settings = dict(direction=direction,kind=kind,size=size,offset=offset,
+    settings = dict(direction=direction,kind=kind,size=size,offset=offset,extra=vec(extra,2,"窗口总加宽与加高",0.,100.),
                     reserve=val(reserve,"开口单边预留",0.,100.), move_b=val(move_b,"B 版试移",-1000,1000))
     targets = study.report["rows"]
     items = [r for r in targets if r["ref"] == ref]
@@ -180,6 +180,10 @@ def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.)
                 row["fixed_range_mm"] = [lo,hi]
         rows.append(row)
     window = _window(rows)
+    from .shared import _snap
+    for i,a in enumerate(settings["extra"]):
+        window[i] = _snap(window[i]-a/2,up=False)
+        window[i+2] = _snap(window[i+2]+a/2,up=True)
     study.verify()
     return dict(axes="XYZ".replace(direction[1],""), rows=rows, window_mm=window,
                 ref=ref,settings=settings,static_counts=dict(+counts),hypothesis=bool(move))

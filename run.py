@@ -10,6 +10,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def main():
+    if sys.argv[1:2] == ["service"]:
+        from board_shell.service_cli import main as service
+        for stream in (sys.stdout,sys.stderr):
+            if stream is not None and hasattr(stream,"reconfigure"):
+                stream.reconfigure(encoding="utf-8",errors="strict")
+        return service(sys.argv[2:])
     if sys.argv[1:2] == ["curve"]:
         from board_shell.curve_cli import main as curve
         for stream in (sys.stdout, sys.stderr):

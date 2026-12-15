@@ -23,6 +23,7 @@ class Window:
     data: bytes
     blade_mm: list
     removed_mm3: float
+    removed_bounds: dict
 
     @property
     def proof(self):
@@ -88,7 +89,7 @@ def _cut(study,box,k):
                 source_sha256=hashlib.sha256(data).hexdigest(),format="binary-stl",quality=quality,part_id=1,
                 part_count=1,bounds_mm=final,counts={"triangles":len(decoded),"vertices":quality["vertex_count"]},
                 warnings=["开窗几何副本，未核定壁厚、强度和实际装配。"])
-    return data,mesh,delta
+    return data,mesh,delta,bounds(removed)
 
 
 def open_window(study, assessment):
@@ -98,11 +99,11 @@ def open_window(study, assessment):
     if not any(r["shell"] in ("blocked","tight") for r in assessment["rows"]):
         raise ValidationError("没有需要切除的壳体遮挡，请核对邻件或保留原壳。")
     box,k = _blade(study,assessment)
-    data,mesh,volume_removed = _cut(study,box,k)
+    data,mesh,volume_removed,removed_bounds = _cut(study,box,k)
     items = [dict(board=r["board"],ref=r["ref"],box=r["box"]) for r in study.report["rows"]]
     report = dict(study.report)
     report.update(fit(mesh,items,report["required_mm"]))
-    window = Window(study,mesh,report,data,box,volume_removed)
+    window = Window(study,mesh,report,data,box,volume_removed,removed_bounds)
     after = assess(window,assessment["ref"],**assessment["settings"])
     if any(r["shell"]!="clear" for r in after["rows"]):
         raise ValidationError("开窗后通道仍受阻或贴面，请增加预留或调整操作方向。")

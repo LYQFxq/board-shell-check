@@ -1,0 +1,80 @@
+"""Run real, re-readable STL crops in assembly coordinates."""
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from board_shell.curve_study import analyse
+from board_shell.service_project import plan, demo_zones
+from board_shell.trial import inspect_part
+from board_shell.trial_export import replay
+from board_shell.core import ValidationError
+
+ROOT = Path(__file__).resolve().parents[1]
+DUAL = ROOT / "samples/layout/dual"
+MODELS = ROOT / "samples/curved"
+
+
+class ImpactTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.work = Path(tmp.name)
+
+    def test_from_closed_to_open_only_one_of_five_prints_is_different(self):
+        s = analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        job = plan(s,"J1",self.work,open_copy=True,zones=demo_zones(MODELS))
+        self.assertEqual(job.report["counts"], {"same":4,"reprint":1})
+        self.assertEqual([r["label"] for r in job.report["zones"] if r["action"]=="reprint"], ["J1 前窗"])
+        self.assertEqual(job.report["physical_test"],"pending")
+        self.assertEqual(len(job.trials),5)
+        self.assertEqual(job.report["before"]["rows"][1]["shell"],"blocked")
+        self.assertEqual(job.report["after"]["rows"][1]["shell"],"clear")
+        self.assertEqual(list(self.work.iterdir()),[])
+        self.assertAlmostEqual(job.report["removed_mm3"],633.77,places=2)
+        self.assertEqual(job.report["source_sha256"],hashlib.sha256(s.path.read_bytes()).hexdigest())
+
+    def test_baseline_from_disk_and_changed_geometry_export_only_relevant_sections(self):
+        zones = demo_zones(MODELS)
+        s = analyse(MODELS/"dome-rib.stl","mm",review=DUAL)
+        old = self.work/"baseline.stl"
+        old.write_bytes((MODELS/"dome.stl").read_bytes())
+        job = plan(s,"J1",self.work,baseline=old,zones=zones)
+        self.assertEqual(job.report["counts"],{"reprint":1,"same":4})
+        self.assertEqual(job.report["zones"][0]["action"],"reprint")
+        self.assertEqual(job.report["zones"][0]["label"],"J1 上方内筋")
+        old.write_bytes(DUAL.joinpath("revised-tray.stl").read_bytes())
+        self.assertRaises(ValidationError,job.verify)
+        original = plan(s,"J1",self.work,zones=[zones[0]])
+        self.assertEqual(original.report["counts"],{"new":1})
+        self.assertIsNone(original.report["zones"][0]["previous"])
+
+    def test_out_of_model_region_not_reported_as_unchanged(self):
+        s = analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        z = demo_zones(MODELS)
+        invalid = dict(label="越界",box=[700,0,0,750,100,10])
+        job = plan(s,"J1",self.work,zones=[invalid,z[0]])
+        self.assertEqual(job.report["counts"],{"review":1,"new":1})
+        self.assertIn("Z02",job.trials)
+        self.assertNotIn("Z01",job.trials)
+        self.assertTrue(job.report["zones"][0]["reason"])
+        self.assertRaises(ValidationError,plan,s,"J1",self.work,zones=[z[0],z[0]])
+
+    def test_one_changed_region_export_replays_and_rejects_tampering(self):
+        from board_shell.service_export import save,replay as repeat
+        from board_shell.core import read_dxf
+        s = analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        job = plan(s,"J1",self.work,open_copy=True,zones=demo_zones(MODELS))
+        folder = self.work/"改版"
+        files = save(job,folder,changed_only=True)
+        self.assertEqual(len(list(folder.rglob("*.stl"))),2)
+        self.assertEqual(files["shell"].read_bytes(),job.shell)
+        trial = replay(inspect_part(files["shell"],"mm"), folder/"trials/Z05/trial.json")
+        self.assertEqual(trial.data, (folder/"trials/Z05/source-crop.stl").read_bytes())
+        self.assertIn("PCB",files["html"].read_text("utf8"))
+        poly = read_dxf(files["dxf"],require_holes=False)["areas"][0]["points"]
+        self.assertEqual([*poly[0],*poly[2]],[34.26,7.60,48.82,25.40])
+        self.assertEqual(repeat(s.path,files["record"],self.work,review=DUAL).stamp,job.stamp)
+        self.assertRaises(ValidationError,save,job,folder)
+        files["dxf"].write_bytes(b"edited")
+        self.assertRaises(ValidationError,repeat,s.path,files["record"],self.work,review=DUAL)
