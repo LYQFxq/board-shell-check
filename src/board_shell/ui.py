@@ -65,7 +65,7 @@ def row_status(row):
 
 
 class App:
-    def __init__(self, root: tk.Tk, project_root):
+    def __init__(self, root: tk.Tk, project_root, *, eda_cli=None):
         self.root, self.project_root = root, Path(project_root)
         self.runtime_dir = self.project_root / ".runtime"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
@@ -145,6 +145,9 @@ class App:
         self.summary_var.trace_add("write", self._refresh_scope_summary)
         scale_widget_spacing(self.root, self.display["scale"])
         self._load_preferences()
+        # Startup options belong to the initial state. Later reader edits still invalidate results.
+        if eda_cli:
+            self.exe_var.set(str(eda_cli))
         if self.sample_manifest_error:
             self.status_var.set(self.sample_manifest_error)
         self.pcb_var.trace_add("write", self._pcb_changed)

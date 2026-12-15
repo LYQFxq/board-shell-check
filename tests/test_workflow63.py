@@ -13,6 +13,40 @@ from board_shell.core import read_dxf
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class StartupTests(unittest.TestCase):
+    def test_acceptance_cli_path_is_initial_configuration_not_an_engineering_edit(self):
+        import importlib.util
+        import tempfile
+        import tkinter as tk
+        import sys
+        from board_shell.ui_acceptance import AcceptanceDriver
+        spec=importlib.util.spec_from_file_location("desktop_entry",ROOT/"run.py")
+        entry=importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(entry)
+        root=tk.Tk()
+        root.withdraw()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                entry.ROOT=Path(tmp)
+                cli=str(entry.ROOT/"isolated"/"lceda-pro.exe")
+                argv=["run.py","--ui-acceptance-output",str(entry.ROOT/"checks"),"--cli",cli]
+                with patch.object(sys,"argv",argv), patch.object(tk,"Tk",return_value=root), \
+                     patch.object(root,"mainloop"), patch.object(AcceptanceDriver,"start",autospec=True) as start:
+                    entry.main()
+                app=start.call_args.args[0].app
+                self.assertEqual(app.exe_var.get(),cli)
+                self.assertEqual(app.input_mode,"empty")
+                self.assertIsNone(app.loaded_sample_id)
+                self.assertTrue(app.export_button.instate(["disabled"]))
+                self.assertIn("尚未载入",app.input_state_var.get())
+                self.assertNotIn("已修改",app.status_var.get())
+                self.assertFalse(app.outline_violation_table.get_children())
+                root.after_cancel(app._poll_id)
+        finally:
+            root.update_idletasks()
+            root.destroy()
+
+
 class WorkflowTests(unittest.TestCase):
     setUp = fixtures.HiddenStateTests.setUp
 

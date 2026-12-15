@@ -74,7 +74,7 @@ def main():
         parser.error("--layout-ui 和 --thermal-ui 请分别单独启动。")
     if (args.trial_ui and len(sys.argv)!=2) or (args.trial_stl and (len(sys.argv)!=3 or sys.argv[1]!="--trial-stl")):
         parser.error("请单独使用 --trial-ui 或 --trial-stl 毫米文件路径。")
-    if not args.cli and not args.cohousing_ui:
+    if not args.cli and (args.project or args.cohousing or args.ui_acceptance_output):
         args.cli = "E:/电脑软件/lceda-pro/lceda-pro.exe"
     change_options = (args.change, args.window_lock, args.reserve_mm, args.max_window_mm)
     if not args.cohousing and any(v is not None for v in change_options):
@@ -250,7 +250,7 @@ def execute(args, parser):
     import tkinter as tk
     from board_shell.ui import App
     root = tk.Tk()
-    app = App(root, app_root)
+    app = App(root, app_root, eda_cli=args.cli)
     if args.layout_ui or args.thermal_ui:
         from board_shell.ui_layout import open_layout
         root.after_idle(lambda:open_layout(app,sample="thermal" if args.thermal_ui else "lid"))
@@ -265,13 +265,10 @@ def execute(args, parser):
         root.after_idle(lambda:open_curve(app,args.curve_stl))
     if args.cohousing_ui:
         from board_shell.ui_cohousing import open_study
-        if args.cli:
-            app.exe_var.set(args.cli)
         app.joint_runtime = args.workspace or runtime / "cohousing"
         root.after_idle(lambda:open_study(app))
     if args.ui_acceptance_output:
         from board_shell.ui_acceptance import AcceptanceDriver
-        app.exe_var.set(args.cli)
         # Keep the driver alive for callbacks, without replacing any App reader.
         app.acceptance_driver = AcceptanceDriver(app, args.ui_acceptance_output)
         app.acceptance_driver.start()
