@@ -42,6 +42,22 @@ class InputOutlineWidgetTests(unittest.TestCase):
     install = ui_test_fixtures.HiddenStateTests.install
     compute = ui_test_fixtures.HiddenStateTests.compute
 
+    def test_refresh_does_not_leave_plot_work_for_a_hidden_or_destroyed_window(self):
+        self.install()
+        self.app.pcb = self.pcb
+        self.app._build_pairs()
+        config = self.app._make_config()
+        self.root.update_idletasks()
+        before = set(self.root.tk.call("after", "info"))
+        # A rerun can be followed by a window close before Tk is idle.
+        self.app._on_geometry(self.pcb, config)
+        self.app._on_geometry(self.pcb, config)
+        self.assertTrue(self.app.result)
+        self.assertFalse(self.root.winfo_ismapped())
+        added = set(self.root.tk.call("after", "info")) - before
+        orphaned = [self.root.tk.call("after", "info", timer) for timer in added]
+        self.assertFalse([job for job in orphaned if job[1] == "idle"])
+
     def test_fresh_notch_auto_focus_detail_can_expand_and_expires_on_edit(self):
         from board_shell import ui_acceptance
         self.panel["areas"][0]["points"]=[[-1,-1],[3,-1],[3,3],[1.5,3],[1.5,.5],[.5,.5],[.5,3],[-1,3],[-1,-1]]

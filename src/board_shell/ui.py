@@ -2137,7 +2137,9 @@ class App:
                 tags=(("alternate",) if idx%2 else ()) if row_status(row)=="pass" else (row_status(row),))
         self.selected_hole = None
         self._populate_outline_violations()
-        self.root.after_idle(self._resize_plot_split)
+        # Mapped panes already have a size. Hidden panes get a Configure
+        # event on display, so no idle callback can outlive their window.
+        self._resize_plot_split()
         self.edge_label.configure(foreground=RED if result.get("outline_passed") is False else INK)
         self.detail_var.set("选择孔位行或 B 编号越界项查看计算依据；坐标与数值均为毫米。")
         self.status_var.set("本地检查完成；原始工程未写入。可点选孔位 / B 编号越界项，或导出可复算报告。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))
