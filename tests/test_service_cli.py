@@ -20,6 +20,14 @@ class ServiceCommand(unittest.TestCase):
         self.assertEqual(p.returncode,0,p.stderr)
         return json.loads(p.stdout)
 
+    def test_desktop_self_test_requires_a_new_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=subprocess.run([sys.executable,"-B","-X","utf8",str(ROOT/"run.py"),
+                              "--service-self-test",tmp],cwd=ROOT,capture_output=True,encoding="utf8",timeout=40)
+            self.assertNotEqual(p.returncode,0)
+            self.assertIn("输出目录已存在",p.stderr)
+            self.assertFalse(list(Path(tmp).iterdir()))
+
     def test_projection_only_without_files_and_full_replay(self):
         raw=["check","--stl","samples/curved/palm.stl","--units","mm","--boxes","samples/curved/palm.json",
              "--direction=+X","--ref","侧键 SW1"]

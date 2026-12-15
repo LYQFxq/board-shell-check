@@ -43,6 +43,24 @@ class ServiceUI(unittest.TestCase):
         self.assertIsNotNone(p.result,p.status.get())
         return p
 
+    def test_offline_self_check_reopens_gui_exports_and_leaves_no_mock_measurement(self):
+        from board_shell.service_acceptance import exercise
+        from board_shell.service_export import load_record
+        folder=self.dest/"独立自检"
+        data=exercise(self.app,folder)
+        self.assertTrue(data["passed"])
+        self.assertFalse(data["physical_test"])
+        self.assertFalse(data["live_eda"])
+        self.assertEqual(data["samples"],51)
+        self.assertEqual(data["stages"][-1],"重开原方案")
+        first,second=(load_record(folder/name) for name in data["records"])
+        self.assertEqual(first["exported"],["Z05"])
+        self.assertEqual(data["cropped_sha256"],first["files"]["trials/Z05/source-crop.stl"])
+        self.assertEqual(first["sweep"],[-3,2,.1])
+        self.assertEqual(second["result"]["after"]["rows"][1]["body_conflicts"][0]["ref"],"D2")
+        self.assertFalse(list(folder.rglob("fit-*.json")))
+        self.assertRaises(FileExistsError,exercise,self.app,folder)
+
     def test_a_change_of_object_or_dimensions_revokes_display_and_export(self):
         p=self.start()
         self.assertEqual(p.result["ref"],"J1")
