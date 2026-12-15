@@ -205,6 +205,11 @@ class _CLI:
             if isinstance(detail, dict):
                 detail = detail.get("message") or detail.get("code") or str(detail)
             detail = str(detail or error or "未提供错误原因")
+            message_text=detail.casefold()
+            if "render-process-gone: oom" in message_text or "out of memory" in message_text:
+                detail="内存不足，EDA 渲染会话已中断。请先保存工作，待系统内存可用后再读取。本次未生成检查结论。"
+            elif "invoke timed out" in message_text:
+                detail="读取超时，未取得完整 PCB 信息。请确认系统资源充足，工程可正常打开并已保存，再重新读取。"
             # Keep exception concise; raw output remains inside local run_dir.
             failure = ValidationError("EDA CLI 读取失败：" + detail[:600])
             failure._cli_error_code = code

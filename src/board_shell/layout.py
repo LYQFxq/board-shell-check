@@ -91,11 +91,19 @@ def member(scene,part,row):
                 cuts=[shape(h) for h in part["cuts"]],service=[volume(b) for b in part["service"]])
 
 
-def separation(a,b,disk=None):
+def separation(a,b,disk=None,rim=None):
     """Exact product distance for orthogonal boxes and vertical cylinders. Negative means overlap."""
     x,y,z,X,Y,Z=a
     l,f,d,r,B,D=b
-    if disk:
+    if rim:
+        from .obstacles import _rectangle_polygon
+        from .footprint import intersection
+        overlaps,xy=_rectangle_polygon([(x,y),(X,y),(X,Y),(x,Y)],rim)
+        if overlaps:
+            _,p=intersection(rim,a)
+            if p:
+                xy=-min(p[2]-p[0],p[3]-p[1])
+    elif disk:
         u,v,diam=disk
         dx,dy=max(x-u,u-X),max(y-v,v-Y)
         xy=hypot(max(dx,0),max(dy,0))+min(max(dx,dy),0)-diam*.5
@@ -151,7 +159,7 @@ def inspect_one(scene,m,others,rules,quick=False):
             if record(name,tag,"outside" if dist < -EPS else "wall",dist,req):
                 return issues,best
         for t in scene["fixed"]:
-            gap,xy,dz=separation(a,t["box"],t.get("disk"))
+            gap,xy,dz=separation(a,t["box"],t.get("disk"),t.get("outline_mm"))
             if record(name,t["ref"],"overlap" if gap < -EPS else "gap",gap,max(rules["gap"],t["gap"]),
                       t["board"],xy,dz):
                 return issues,best

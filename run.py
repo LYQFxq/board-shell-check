@@ -39,6 +39,7 @@ def main():
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
     parser.add_argument("--service-self-test",type=Path,metavar="DIR",help="离线联动界面自检，指定新输出目录")
     parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
+    parser.add_argument("--irregular-ui",action="store_true",help="直接打开斜肩壳和异形板干涉案例")
     parser.add_argument("--trial-stl",type=Path,help="直接在局部试打中读取单件毫米 STL")
     parser.add_argument("--curve-stl",type=Path,help="通过曲面试装读取指定的毫米 STL")
     parser.add_argument("--layout-ui", action="store_true",help="直接打开元件排布与元件库")
@@ -80,8 +81,8 @@ def main():
             parser.error(str(exc))
     if args.service_ui and len(sys.argv)!=2:
         parser.error("请单独使用 --service-ui。")
-    if (args.curve_ui and len(sys.argv)!=2) or (args.curve_stl and (len(sys.argv)!=3 or sys.argv[1]!="--curve-stl")):
-        parser.error("请单独使用 --curve-ui 或 --curve-stl 毫米文件路径。")
+    if ((args.curve_ui or args.irregular_ui) and len(sys.argv)!=2) or (args.curve_stl and (len(sys.argv)!=3 or sys.argv[1]!="--curve-stl")):
+        parser.error("请单独使用 --irregular-ui、--curve-ui 或 --curve-stl 毫米文件路径。")
     if (args.layout_ui or args.thermal_ui) and len(sys.argv) != 2:
         parser.error("--layout-ui 和 --thermal-ui 请分别单独启动。")
     if (args.trial_ui and len(sys.argv)!=2) or (args.trial_stl and (len(sys.argv)!=3 or sys.argv[1]!="--trial-stl")):
@@ -272,9 +273,9 @@ def execute(args, parser):
     if args.service_ui:
         from board_shell.ui_service import open_service
         root.after_idle(lambda:open_service(app))
-    if args.curve_ui or args.curve_stl:
+    if args.curve_ui or args.curve_stl or args.irregular_ui:
         from board_shell.ui_curve import open_curve
-        root.after_idle(lambda:open_curve(app,args.curve_stl))
+        root.after_idle(lambda:open_curve(app,args.curve_stl,example="visor-hit" if args.irregular_ui else None))
     if args.cohousing_ui:
         from board_shell.ui_cohousing import open_study
         app.joint_runtime = args.workspace or runtime / "cohousing"

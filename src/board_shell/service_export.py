@@ -52,7 +52,9 @@ def _generate(job,folder,changed_only,sweep=None):
         fresh=repeat_crop(part,loc/"trial.json")
         if fresh.data!=(loc/"source-crop.stl").read_bytes():
             raise ValidationError("试件与联动复算不一致，未导出。")
-        (loc/"试打核验单.html").write_text(report_html(fresh,"source-crop.stl"),"utf8",newline="\n")
+        # replay() has checked every field and rebuilt the same bytes. Keep
+        # the file's original version footer when proving an older package.
+        (loc/"试打核验单.html").write_text(report_html(trial,"source-crop.stl"),"utf8",newline="\n")
         saved.append(key)
     areas=[dict(label=r["label"],box=r["box"]) for r in report["zones"]]
     _write(folder/"zones.json",dict(schema="board-shell/service-zones-1",units="mm",zones=areas))
@@ -130,6 +132,25 @@ def verify_saved(job,record,expected=None):
     return m
 
 
+def _previous_record(job):
+    """Recreate v0.8.0 metadata from freshly recomputed geometry only.
+
+    No bytes from the saved JSON are used to replace current geometry or
+    results. The caller still compares every hash, including the HTML.
+    """
+    from dataclasses import replace
+    from copy import deepcopy
+    if any(r.get("outline_mm") for r in job.study.report["rows"]):
+        raise ValidationError("旧联动记录没有保留异形板框。请重新生成并核对新结论。")
+    trials={key:replace(t,report=dict(t.report,version="0.8.0")) for key,t in job.trials.items()}
+    result=deepcopy(job.report)
+    result["version"]="0.8.0"
+    for row in result["zones"]:
+        if row["current"]:
+            row["record_sha256"]=fingerprint(trials[row["key"]].report)
+    return replace(job,report=result,trials=trials,stamp=fingerprint(result))
+
+
 def replay(stl,record,workspace,*,review=None,baseline=None):
     path=Path(record)
     data=load_record(path)
@@ -144,6 +165,8 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
         job=plan(s,r["before"]["ref"],workspace,zones=None if r["auto_zone"] else areas,
                  open_copy=r["opened"],baseline=baseline,**options)
+        if r.get("version")=="0.8.0" and job.report["version"]=="0.8.1":
+            job=_previous_record(job)
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
             _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))
         verify_saved(job,path,expected)

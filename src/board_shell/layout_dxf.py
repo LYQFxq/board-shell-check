@@ -17,6 +17,8 @@ def rect(bounds):
 
 
 def projected(target,face):
+    if target.get("outline_mm") and AXES[face][2]==2:
+        return {"rim":target["outline_mm"]}
     return target.get("disk") if target.get("disk") and AXES[face][2]==2 else rect(projection(target["box"],face))
 
 
@@ -41,6 +43,12 @@ def _draw(scene,report,face):
         handle+=1
         emit(0,kind,5,f"{handle:X}",100,"AcDbEntity",8,layer,100,tag)
     def shape(layer,s):
+        if isinstance(s,dict):
+            entity("LWPOLYLINE",layer,"AcDbPolyline")
+            emit(90,len(s["rim"]),70,1)
+            for x,y in s["rim"]:
+                emit(10,x,20,y)
+            return
         if len(s)==3:
             entity("CIRCLE",layer,"AcDbCircle")
             emit(10,s[0],20,s[1],30,0,40,s[2]*.5)

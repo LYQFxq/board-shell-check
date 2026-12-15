@@ -167,6 +167,9 @@ class Range:
             msg.append("通道遇到 "+"、".join(row["peers"])+" "+LABEL[row["peer"]])
         if row["mounting"] in ("overhang","outside"):
             msg.append("核对板边")
+        for board in row.get("board_fit",()):
+            if board["state"]!="clear":
+                msg.append("板框"+STATES[board["state"]])
         margin=[]
         for name,key in (("旧窗","original"),("共壳窗","reference")):
             n=row[key+"_margin"]

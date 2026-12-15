@@ -66,8 +66,21 @@ def _blade(study, assessment):
 
 
 def _cut(study,box,k):
+    # Early cap diagonals can collapse only after the final float32 STL
+    # round trip. Retry identical planes in the other order, including
+    # connectivity, volume and readback checks. Never enlarge the window.
+    try:
+        return _validated_cut(study,box,k,False)
+    except ValidationError as first:
+        try:
+            return _validated_cut(study,box,k,True)
+        except ValidationError:
+            raise first from None
+
+
+def _validated_cut(study,box,k,reverse):
     original = study.mesh["triangles_mm"]
-    result,removed,caps = subtract(original,box,k)
+    result,removed,caps = subtract(original,box,k,reverse)
     # One isolated piece, and only four lateral cut faces. Axial caps signal
     # stopping inside material. Do not silently carve an internal pocket.
     q = _quality(removed,[_cross3(*t) for t in removed],bounds(removed))
@@ -100,7 +113,8 @@ def open_window(study, assessment):
         raise ValidationError("没有需要切除的壳体遮挡，请核对邻件或保留原壳。")
     box,k = _blade(study,assessment)
     data,mesh,volume_removed,removed_bounds = _cut(study,box,k)
-    items = [dict(board=r["board"],ref=r["ref"],box=r["box"]) for r in study.report["rows"]]
+    items = [{k:r[k] for k in ("board","ref","box","outline_mm") if k in r}
+             for r in study.report["rows"]]
     report = dict(study.report)
     report.update(fit(mesh,items,report["required_mm"]))
     window = Window(study,mesh,report,data,box,volume_removed,removed_bounds)

@@ -7,6 +7,7 @@ separately from the six-face packaging reserve on the original target.
 from __future__ import annotations
 
 from .core import ValidationError
+from . import footprint
 from .curve_fit import _facets, _row, _trim
 from .module_library import caption, val, vec
 from collections import Counter
@@ -47,7 +48,35 @@ def _shell(facets, bounds, box, pad, k, sign, start):
     return state, d, p
 
 
-def _neighbors(rows, me, box, k, sign, start):
+def _vertical_board(facets,bounds,box,rim,pad,sign,start):
+    """The actual straight Z extraction sweep, padded only in XY."""
+    hit=_row(facets,bounds,box,0,rim)
+    state={"hit":"blocked","inside":"blocked","touch":"touch","unknown":"unknown"}.get(hit["state"],"clear")
+    extra=max(0.,pad-GUARD) if state=="clear" else 0.
+    if not extra and state=="clear":
+        return state,None,None
+    regions=[]
+    for cell in footprint.cells(rim):
+        xs,ys=zip(*cell)
+        regions.append(([min(xs)-extra,min(ys)-extra,box[2],max(xs)+extra,max(ys)+extra,box[5]],cell))
+    best=None
+    for x,y,z,X,Y,Z,tri in facets:
+        if (z>box[5] or Z<box[2] or x>box[3]+extra or X<box[0]-extra or
+                y>box[4]+extra or Y<box[1]-extra):
+            continue
+        for b,cell in regions:
+            if x>b[3] or y>b[4] or X<b[0] or Y<b[1]:
+                continue
+            for p in footprint._trim_cell(_trim(tri,b,(0,1,2)),cell,extra):
+                t=max(0.,(p[2]-start)*sign)
+                if best is None or t<best[0]:
+                    best=t,list(p)
+    if best is None:
+        return state,None,None
+    return ("tight" if extra else state),best[0],best[1]
+
+
+def _neighbors(rows, me, box, k, sign, start, sweep_rim=None):
     hits = []
     for other in rows:
         if other is me or (me["board"] and other["board"] not in ("",me["board"])):
@@ -56,7 +85,22 @@ def _neighbors(rows, me, box, k, sign, start):
         widths = [min(b[i+3],box[i+3])-max(b[i],box[i]) for i in range(3)]
         if min(widths) < -1e-7:
             continue
-        travel = max(0.,(b[k if sign>0 else k+3]-start)*sign)
+        near = b[k if sign>0 else k+3]
+        if sweep_rim:
+            area, patch=footprint.intersection(sweep_rim,b)
+            if patch is None:
+                continue
+            if area<=1e-12:
+                widths[0]=0.
+        if other.get("outline_mm"):
+            area, patch = footprint.intersection(other["outline_mm"],box)
+            if patch is None:
+                continue
+            if k < 2:
+                near = patch[k if sign>0 else k+2]
+            if area <= 1e-12:
+                widths[0] = 0.
+        travel = max(0.,(near-start)*sign)
         hits.append(dict(board=other["board"],ref=other["ref"],state="blocked" if min(widths)>1e-7 else "touch",
                          travel_mm=travel))
     return sorted(hits, key=lambda x:(x["travel_mm"],x["ref"]))
@@ -72,7 +116,9 @@ def _body_contacts(targets,item):
             continue
         b=other["box"]
         overlap=[min(b[j+3],box[j+3])-max(b[j],box[j]) for j in range(3)]
-        if item["board"] and other["board"]==item["board"] and other["ref"]=="PCB":
+        if other.get("outline_mm") and other["board"] in ("",item["board"]):
+            mount = footprint.mounting(other["outline_mm"],box)
+        elif item["board"] and other["board"]==item["board"] and other["ref"]=="PCB":
             mount=("outside" if min(overlap[:2])<=1e-7 else
                    "overhang" if any(box[i]<b[i]-1e-7 or box[i+3]>b[i+3]+1e-7 for i in (0,1))
                    else "within")
@@ -80,8 +126,18 @@ def _body_contacts(targets,item):
         # beyond STL precision is a body conflict there. Lateral tangency needs review.
         support="PCB" in (item["ref"],other["ref"]) and abs(overlap[2])<=GUARD
         if min(overlap)>=-GUARD and not support:
+            rim = other.get("outline_mm") or item.get("outline_mm")
+            if rim:
+                area, bounds = footprint.intersection(rim,box if other.get("outline_mm") else b)
+                if bounds is None:
+                    continue
+                overlap[:2] = [bounds[2]-bounds[0],bounds[3]-bounds[1]]
+                if area <= 1e-12:
+                    overlap[0] = 0.
             conflicts.append(dict(board=other["board"],ref=other["ref"],overlap_mm=overlap,box_mm=b,
                                   state="blocked" if min(overlap)>GUARD else "touch"))
+            if rim:
+                conflicts[-1]["overlap_xy_mm2"] = area
     return conflicts,mount
 
 
@@ -121,21 +177,35 @@ def _route(study, facets, dimensions, targets, item, axes, settings):
     if settings["kind"]!="extract":
         box[k if sign>0 else k+3] = start
     pad = max(floor, settings["reserve"])
-    shell,dist,pt = _shell(facets,bounds,box,pad,k,sign,start)
-    near = _neighbors(targets,item,box,k,sign,start)
+    sweep_rim=item.get("outline_mm") if settings["kind"]=="extract" and k==2 else None
+    if sweep_rim:
+        shell,dist,pt=_vertical_board(facets,bounds,box,sweep_rim,pad,sign,start)
+    else:
+        shell,dist,pt = _shell(facets,bounds,box,pad,k,sign,start)
+    near = _neighbors(targets,item,box,k,sign,start,sweep_rim)
     conflicts,mount=_body_contacts(targets,item)
     static={"hit":"blocked","inside":"blocked","outside":"unknown"}.get(item["state"],item["state"])
     states = [shell,static]+[h["state"] for h in near]
+    boards=[dict(board=r["board"],state=r["state"],margin_mm=r["margin_mm"])
+            for r in targets if r.get("outline_mm") and r is not item and
+            (not item["board"] or r["board"] in ("",item["board"]))]
+    states.extend({"hit":"blocked","inside":"blocked","outside":"unknown"}.get(b["state"],b["state"])
+                  for b in boards)
     states.extend(h["state"] for h in conflicts)
     if mount in ("overhang","outside"):
         states.append("unknown")
     state = next(k for k in ("blocked","unknown","tight","touch","clear") if k in states)
     datum = [0.]*3
     datum[u],datum[v],datum[k] = (face[0]+face[2])/2,(face[1]+face[3])/2,start
-    return dict(board=item["board"],ref=item["ref"],source=source,shell=shell,peer_hits=near,state=state,
+    result=dict(board=item["board"],ref=item["ref"],source=source,shell=shell,peer_hits=near,state=state,
                 body_conflicts=conflicts,mounting=mount,
                 travel_mm=dist,point_mm=pt,datum_mm=datum,sweep_mm=box,body_mm=item["box"],
                 face_mm=face,required_mm=pad,reference_window_mm=old)
+    if boards:
+        result["board_fit"]=boards
+    if item.get("outline_mm"):
+        result["sweep_shape"]="board-z" if sweep_rim else "rectangle"
+    return result
 
 
 def _window(rows):

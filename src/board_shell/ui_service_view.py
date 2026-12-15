@@ -129,8 +129,8 @@ class Inspector:
         w,h=cv.winfo_width(),cv.winfo_height()
         dx,dy=(w-camera.width)/2,(h-camera.height)/2
 
-        def draw_box(box,color,weight,dash=None):
-            for a,b in edges(box):
+        def draw_box(box,color,weight,dash=None,rim=None):
+            for a,b in edges(box,rim):
                 x,y,_=camera.point(a)
                 u,v,_=camera.point(b)
                 cv.create_line(x+dx,y+dy,u+dx,v+dy,fill=color,width=weight,dash=dash)
@@ -138,8 +138,8 @@ class Inspector:
             draw_box(m.bounds,"#cbd9e2",1)
             for b in m.members:
                 tone={"selected":BLUE,"conflict":RED,"board":GREEN}.get(b["role"],"#8697ad")
-                draw_box(b["box"],tone,p(1) if b["role"] in ("selected","conflict") else 1)
-        draw_box(m.sweep,"#b3630d",p(1),(p(4),p(3)))
+                draw_box(b["box"],tone,p(1) if b["role"] in ("selected","conflict") else 1,rim=b.get("outline_mm"))
+        draw_box(m.sweep,"#b3630d",p(1),(p(4),p(3)),rim=m.sweep_rim)
         if not quick and w>p(340) and h>p(190):
             self.mark_axes(camera,w,h)
             if self.view_mode!="shell":
@@ -175,19 +175,23 @@ class Inspector:
                       key=lambda b:b["role"]!="selected")
         for i,b in enumerate(ranked[:3]):
             focus=b["box"]
-            x,y,_=camera.point([(lo+hi)/2 for lo,hi in zip(focus,focus[3:])])
+            loc=b.get("contact_mm")
+            x,y,_=camera.point(loc or [(lo+hi)/2 for lo,hi in zip(focus,focus[3:])])
             x+=dx
             y+=dy
             if not (0<=x<w and 0<=y<h):
                 continue
-            color=BLUE if b["role"]=="selected" else RED
+            color=BLUE if b["role"]=="selected" and not loc else RED
             tx,ty=(w*.8 if i==1 else w*.2),(h*.32 if i!=2 else h*.67)
             if tx==x and ty==y:
                 continue
             d=1 if tx>x else -1
             cv.create_line(x,y,tx-d*p(18),ty,tx,ty,width=p(1),fill=color)
+            if loc:
+                cv.create_oval(x-p(9),y-p(9),x+p(9),y+p(9),outline=WHITE,width=p(3))
+                cv.create_oval(x-p(9),y-p(9),x+p(9),y+p(9),outline=RED,width=p(1))
             cv.create_oval(x-p(3),y-p(3),x+p(3),y+p(3),fill=color,outline=WHITE,width=p(1))
-            caption=b["ref"][:12]+("　冲突" if i else "")
+            caption=b["ref"][:12]+("　干涉点" if loc else "　冲突" if i else "")
             cv.create_text(tx,ty-p(5),text=caption,anchor="se" if d>0 else "sw",
                            fill=color,font=(FACE,10,"bold"))
 

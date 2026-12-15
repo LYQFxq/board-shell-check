@@ -23,8 +23,9 @@ class Compatibility(unittest.TestCase):
             pairs=((study.report,lambda:replay(SRC,f,ROOT/"samples/layout/dual").report),
                    (trial.report,lambda:replay_trial(part,f).report))
             for record,calculate in pairs:
-                f.write_text(json.dumps(dict(record,version="0.7.0")),"utf8")
-                self.assertEqual(calculate(),record)
+                for version in ("0.7.0","0.8.0"):
+                    f.write_text(json.dumps(dict(record,version=version)),"utf8")
+                    self.assertEqual(calculate(),record)
                 for bad in (dict(version="87.2"),dict(version="0.7.0",physical_test="printed")):
                     f.write_text(json.dumps({**record,**bad}),"utf8")
                     self.assertRaises(ValidationError,calculate)

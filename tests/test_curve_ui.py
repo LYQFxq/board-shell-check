@@ -142,6 +142,26 @@ class CurveWorkspaceTest(unittest.TestCase):
         p.back_button.invoke()
         self.assertIsNone(self.app.curve_page)
 
+    def test_irregular_examples_are_live_inputs_and_change_as_one(self):
+        p=self.start()
+        for i,(name,expected) in enumerate([("ergo","clear"),("pad","clear"),
+                                              ("visor","clear"),("visor-tight","tight"),("visor-hit","hit")]):
+            p.samples_picker.current(i)
+            p.samples_picker.event_generate("<<ComboboxSelected>>")
+            self.wait(p)
+            self.assertEqual(p.path.name,name+".stl",p.status.get())
+            self.assertIsNotNone(p.study,p.status.get())
+            row=next(r for r in p.rows if r["ref"]=="PCB")
+            self.assertTrue(row.get("outline_mm"))
+            self.assertEqual(row["state"],expected)
+            self.assertIsNone(p.paths)
+        p.demo_buttons["dome-clear"].invoke()
+        self.wait(p)
+        self.assertEqual(p.study.report["counts"],{"clear":28})
+        self.assertEqual(p.samples_picker.current(),-1)
+        self.assertFalse(any("outline_mm" in r for r in p.rows))
+        p.close()
+
     def test_invalid_mesh_never_retains_old_result(self):
         p=self.start()
         p.import_stl(ROOT/"samples/stl-original/open-mesh-binary.stl","mm")

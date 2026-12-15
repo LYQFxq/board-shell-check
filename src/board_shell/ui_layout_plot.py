@@ -38,6 +38,9 @@ def paint(w,evt=None):
         return l+(u-x)*f,t+(Y-v)*f
     w.to_uv=lambda a,b:((a-l)/f+x,Y-(b-t)/f)
     def shape(s,border,fill="",width=1,dash=(),**kwargs):
+        if isinstance(s,dict):
+            pts=[q for pt in s["rim"] for q in pos(*pt)]
+            return c.create_polygon(*pts,fill=fill,outline=border,width=max(p(width),1),dash=dash,**kwargs)
         a,b,A,B=box2(s)
         fn=c.create_oval if len(s)==3 else c.create_rectangle
         return fn(*pos(a,B),*pos(A,b),fill=fill,outline=border,width=max(p(width),1),dash=dash,**kwargs)
@@ -132,7 +135,13 @@ def _isometric(w,W,H):
     if w.show_fixed.get():
         for t in w.scene["fixed"]:
             hit=(t["board"],t["ref"]) in w.vent_refs
-            wire(points(t["box"]),RED if w.focused==t["ref"] else "#be6009" if hit else "#a0b2c6" if t["board"]!="B" else "#b7a4bd",w.px(2) if hit else 1)
+            hue=RED if w.focused==t["ref"] else "#be6009" if hit else "#a0b2c6" if t["board"]!="B" else "#b7a4bd"
+            if t.get("outline_mm"):
+                from .service_view import edges
+                for a,b in edges(t["box"],t["outline_mm"]):
+                    c.create_line(*xy(project(a)),*xy(project(b)),fill=hue,width=w.px(2) if hit else 1)
+            else:
+                wire(points(t["box"]),hue,w.px(2) if hit else 1)
     if not w.report:
         return
     failed={i["part"] for i in w.report["issues"]}|{i["against"].split("/")[0] for i in w.report["issues"] if not i["board"]}

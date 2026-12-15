@@ -89,6 +89,8 @@ def scan(study,ref,low=-3,high=2,step=.1,*,progress=None,cancelled=None,**option
                             peer=peer,peers=[h["ref"] for h in r["peer_hits"]],
                             reference=window(r["fixed_margin_mm"]),reference_margin=r["fixed_margin_mm"],
                             original=window(old),original_margin=old,overall=r["state"]))
+        if r.get("board_fit"):
+            samples[-1]["board_fit"]=r["board_fit"]
         if progress:
             progress(i+1,len(deltas))
     study.verify()

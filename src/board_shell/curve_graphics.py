@@ -69,9 +69,38 @@ function slice(q){
  }ctx.stroke();
  if(!segments){ctx.fillStyle='#536d7d';ctx.fillText('此平面没有可显示的壳体截线',14,H-18)}
 }
+function outlineBoard(r,q,focus){
+ const b=r.box,p=r.outline_mm,z=b[2],Z=b[5],inPlane=q[k]>=b[k]-.00001&&q[k]<=b[k+3]+.00001;
+ const face=(h,fill)=>{
+   ctx.beginPath();p.forEach(([x,y],i)=>{const t=screen([x,y,h]);if(i)ctx.lineTo(...t);else ctx.moveTo(...t)});
+   ctx.closePath();if(fill)ctx.fill();ctx.stroke()
+ };
+ if(mode!=='line'){
+   face(z,false);face(Z,focus);ctx.beginPath();
+   for(const [x,y] of p){ctx.moveTo(...screen([x,y,z]));ctx.lineTo(...screen([x,y,Z]))}ctx.stroke();return
+ }
+ if(!focus&&!inPlane)return;
+ if(k===2){face(z,inPlane);return}
+ const cut=q[k],u=1-k,hits=[],spans=[];
+ for(let i=0;i<p.length;i++){
+   const a=p[i],c=p[(i+1)%p.length];
+   if(a[k]===cut&&c[k]===cut)spans.push([Math.min(a[u],c[u]),Math.max(a[u],c[u])]);
+   if((a[k]>cut)!==(c[k]>cut))hits.push(a[u]+(cut-a[k])*(c[u]-a[u])/(c[k]-a[k]))
+ }
+ hits.sort((a,b)=>a-b);for(let i=1;i<hits.length;i+=2)spans.push([hits[i-1],hits[i]]);
+ const merged=[];
+ for(const [a,c] of spans.sort((a,b)=>a[0]-b[0])){
+   const last=merged[merged.length-1];if(last&&last[1]>=a-1e-8)last[1]=Math.max(last[1],c);else merged.push([a,c])
+ }
+ for(const [a,c] of merged){
+   const l=screen(k===1?[a,cut,z]:[cut,a,z]),h=screen(k===1?[c,cut,Z]:[cut,c,Z]);
+   ctx.fillRect(...l,h[0]-l[0],h[1]-l[1]);ctx.strokeRect(...l,h[0]-l[0],h[1]-l[1])
+ }
+}
 function outlineBox(r,q,focus){
  const col=({clear:'#008375',hit:'#da3842',inside:'#da3842'})[r.state]||'#ce7b0d';
  const box=r.box;ctx.strokeStyle=focus?col:'#55738f';ctx.fillStyle=focus?col+'32':'#50709012';ctx.lineWidth=focus?2.25:1;
+ if(r.outline_mm)return outlineBoard(r,q,focus);
  if(mode==='line'){
   if(!focus&&(box[k]>q[k]||box[k+3]<q[k]))return;
   const a=screen(box.slice(0,3)),b=screen(box.slice(3)),w=b[0]-a[0],h=b[1]-a[1];

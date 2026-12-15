@@ -18,13 +18,13 @@ from .ui_navigation import choice
 from .ui_theme import RED,MUTED,GREEN
 
 
-def open_curve(app,path=None,units="mm"):
+def open_curve(app,path=None,units="mm",*,example=None):
     if app.busy or app.print_page or app.layout_page or getattr(app,"service_page",None):
         return
     if getattr(app,"curve_page",None):
         return app.curve_page
     w=app.curve_page=CurvePage(app)
-    w.enter(path,units)
+    w.enter(path,units,example)
     return w
 
 
@@ -37,8 +37,14 @@ def number(value):
 
 
 def text_boxes(items):
-    return "\n".join(f'{s.get("board") or "-"} | {s["ref"]} | '+" ".join(number(float(v)) for v in s["box"])
-                    for s in items)
+    def coords(seq):
+        return " ".join(number(float(v)) for v in seq)
+    def line(s):
+        base = f'{s.get("board") or "-"} | {s["ref"]} | '+coords(s["box"])
+        if s.get("outline_mm"):
+            base += " | "+" / ".join(coords(p) for p in s["outline_mm"])
+        return base
+    return "\n".join(line(s) for s in items)
 
 
 def parse(text):
@@ -47,15 +53,19 @@ def parse(text):
         if not line.strip():
             continue
         cells=[x.strip() for x in line.split("|")]
-        if len(cells)!=3 or cells[0].upper() not in ("","-","A","B"):
-            raise ValidationError(f"第 {i} 行请填写 版次 | 位号 | 六个坐标，无版次可写 - 。")
+        if len(cells) not in (3,4) or cells[0].upper() not in ("","-","A","B"):
+            raise ValidationError(f"第 {i} 行请填写 版次 | 位号 | 六个坐标。PCB 可追加 | X Y / X Y / … 。")
         result.append(dict(ref=cells[1],board=cells[0].upper().strip("-"),
                            box=cells[2].replace(","," ").replace("，"," ").split()))
+        if len(cells)==4:
+            result[-1]["outline_mm"]=[p.replace(","," ").replace("，"," ").split() for p in cells[3].split("/")]
     return result
 
 
 class CurvePage:
     paint=paint
+    examples={"ergo":"右手鼠标", "pad":"双握把手柄", "visor":"斜肩壳 · 让位",
+              "visor-tight":"斜肩壳 · 过紧", "visor-hit":"斜肩壳 · 干涉"}
 
     def __init__(self,app):
         from tkinter import ttk
@@ -80,7 +90,7 @@ class CurvePage:
             var.trace_add("write",self.changed)
         self.set_plane("XZ")
 
-    def enter(self,path=None,units="mm"):
+    def enter(self,path=None,units="mm",example=None):
         self.old_title=self.top.title()
         self.old_focus=self.top.focus_get()
         self.saved=[(widget,widget.pack_info()) for widget in self.top.pack_slaves()]
@@ -92,7 +102,7 @@ class CurvePage:
         if path is not None:
             self.import_stl(path,units)
         else:
-            self.load_demo("palm")
+            self.load_demo(example or "palm")
 
     def close(self):
         if self.busy or self.app.print_page:
@@ -246,6 +256,11 @@ class CurvePage:
         self.programmatic=True
         for key,b in self.demo_buttons.items():
             choice(b,demo==key or (keep and Path(path)==self.samples/"curved"/(key+".stl")),"Nav.TButton")
+        if demo in self.examples:
+            self.samples_picker.set(self.examples[demo])
+            self.set_plane("XY" if demo.startswith("visor") else "XZ")
+        elif not keep:
+            self.samples_picker.set("异形板案例")
         self.path=Path(path).absolute()
         self.preview=self.index=None
         self.file_label.set(self.path.name)
@@ -268,7 +283,9 @@ class CurvePage:
             source=None
             items=[]
             if demo:
-                if demo=="palm":
+                if demo in self.examples:
+                    items=read_boxes(self.samples/"curved"/"irregular"/(demo+".json"))
+                elif demo=="palm":
                     items=read_boxes(self.samples/"curved"/"palm.json")
                 else:
                     source=self.samples/"layout"/"dual"
@@ -288,7 +305,9 @@ class CurvePage:
                 self.review=source
                 self.set_items(items)
                 self.basis.set("两版复核快照  ·  PCB + 13 个器件" if source else "侧键 A / B  ·  下方尺寸可修改")
-                self.gap.set("1.00" if source else "0.30")
+                if demo in self.examples:
+                    self.basis.set(self.examples[demo]+"  ·  可编辑直线板框")
+                self.gap.set("1.00" if source or demo in self.examples else "0.30")
                 self.run()
         self.work(load,done,"读取曲面分件，保留原坐标…")
 
@@ -301,7 +320,15 @@ class CurvePage:
                      board=self.row["board"],initial={"direction":"+X"} if demo_key else {})
 
     def load_demo(self,name):
-        self.import_stl(self.samples/"curved"/(name+".stl"),"mm",name)
+        models=self.samples/"curved"
+        if name in self.examples:
+            models=models/"irregular"
+        self.import_stl(models/(name+".stl"),"mm",name)
+
+    def pick_example(self,event=None):
+        i=self.samples_picker.current()
+        if not self.busy and i>=0:
+            self.load_demo(tuple(self.examples)[i])
 
     def rescan(self):
         if self.path:
@@ -361,12 +388,17 @@ class CurvePage:
         self.problems.set(False)
         self.magnification=1.
         self.filter_rows()
-        self.note("仅校核给定长方体与所选单壳。导出 3D 报告包含所选壳体网格。"+
+        info=("异形板按外轮廓与板厚检查，内孔未扣除。"
+              if any(r.get("outline_mm") for r in self.rows) else "仅校核给定包络与所选单壳。")
+        self.note(info+"导出 3D 报告含壳体网格。"+
                   ("  原复核要求更高，已保留其最低预留。" if d["required_mm"]>d["requested_mm"] else ""))
         self.sync()
 
     def filter_rows(self):
         prior=self.row
+        compact=len(self.rows)<=4
+        self.table.master.pack_configure(expand=not compact)
+        self.table.configure(height=min(4,max(2,len(self.rows))))
         self.table.delete(*self.table.get_children())
         selection=None
         for i,r in enumerate(self.rows):

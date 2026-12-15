@@ -46,6 +46,9 @@ Copy-Item -LiteralPath 'docs/v0.6.0-元件排布.md' -Destination $runtimeDocs -
 Copy-Item -LiteralPath 'docs/v0.6.1-散热与共壳.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.7.0-曲面试装.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.8.0-联动验证.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.8.1-异形板与曲面壳.md' -Destination $runtimeDocs -Force
+$startCurvedPcb = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --irregular-ui')
+[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动异形板案例.cmd'),$startCurvedPcb,[Text.UTF8Encoding]::new($false))
 Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
 }

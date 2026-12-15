@@ -11,9 +11,17 @@ MODES = {"face":"正面直通","tool":"工具量规","extract":"整件抽出"}
 
 def body_text(row):
     info=[]
+    for board in row.get("board_fit",()):
+        if board["state"]!="clear":
+            gap=board["margin_mm"]
+            info.append(((board["board"]+" 版" if board["board"] else "")+"板框"+STATES[board["state"]]).strip()+
+                        (f" {gap:.3f} mm" if gap is not None else ""))
     for conflict in row["body_conflicts"]:
         name=conflict["ref"]
         values=conflict["overlap_mm"]
+        if "overlap_xy_mm2" in conflict and conflict["state"]=="blocked":
+            info.append(f'{name} 投影重叠 {conflict["overlap_xy_mm2"]:.3f} mm² · 高度重叠 {values[2]:.3f} mm')
+            continue
         info.append(name+(" 贴面待核" if conflict["state"]=="touch"
                           else " 包络重叠 "+" × ".join(f"{v:.3f}" for v in values)+" mm"))
     if row["mounting"] in ("overhang","outside"):
@@ -23,6 +31,11 @@ def body_text(row):
 
 def verdict(data):
     rows=data["rows"]
+    board_states={b["state"] for r in rows for b in r.get("board_fit",())}
+    if board_states & {"hit","inside"}:
+        return "通道已让开，板框仍干涉" if all(r["shell"]=="clear" for r in rows) else "板框与壳干涉"
+    if board_states-{"clear"}:
+        return "板框余量待核"
     if any(c["state"]=="blocked" for row in rows for c in row["body_conflicts"]):
         return "本体与邻件干涉"
     if any(r["static"]!="clear" for r in rows):
@@ -179,6 +192,9 @@ def summary_html(job,saved,trace=None):
                 f'<td><strong>{ACTIONS[z["action"]]}</strong><br>{esc(z["reason"])}</td><td>{link}</td></tr>')
     notes="B 版包络试移，未修改 EDA 或重新布线" if data["hypothesis"] else "输入位置"
     origin="两版工程复核" if d["review_hashes"] else "已声明包络"
+    scope=("器件间检查基于轴对齐包络，板边只按 XY 外廓范围提示，不推断引脚安装或布线。"
+           if d["version"]=="0.8.0" else
+           "器件按轴对齐包络，PCB 按所给外轮廓检查投影支撑，未扣内孔或推断引脚与布线。异形板沿 Z 整件抽出保留外轮廓，侧向抽出与工作面采用矩形包络。")
     conditions="仅新件与重打区" if len(saved)<len(d["zones"]) else "全部可用试件"
     split=' class="separate"' if trace or len(d["zones"])>3 else ""
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
@@ -216,7 +232,7 @@ svg{{padding:4px}}a{{color:#142d45}}small{{font-size:8pt}}
 <a href="shell.stl">结果壳体</a>　<a href="window-{data['axes']}.dxf">开口投影参考</a>　<a href="service.json">复算记录</a></div>{_assembly(job)}{_draw(data)}</header>
 <h2>操作通道　·　mm</h2><section><table><thead><tr><th>版本</th><th>本体静态</th><th>原壳 → 当前壳</th><th>原壳首触行程</th><th>本体与邻件 · XYZ</th><th>量规与邻件</th><th>窗边预留</th></tr></thead>
 <tbody>{rows}</tbody></table></section>
-<p>行程从元件工作面沿标定方向向外，预留不足时显示外扩量规的首触。灰色虚线为 A 版或共用件，蓝色为 B 版。开口图只供投影参考。邻件按实际量规检查，不含额外窗边预留。器件间检查基于轴对齐包络，板边只按 XY 外廓范围提示，不推断引脚安装或布线。</p>
+<p>行程从元件工作面沿标定方向向外，预留不足时显示外扩量规的首触。灰色虚线为 A 版或共用件，蓝色为 B 版。开口图只供投影参考。邻件按实际量规检查，不含额外窗边预留。{scope}</p>
 {_trace(trace)}<h2{split}>试件变更　·　已导出 {len(saved)} 块</h2><section><table><thead><tr><th>试件</th><th>验证区域</th><th>外廓 mm</th><th>处理建议</th><th>文件</th></tr></thead>
 <tbody>{areas}</tbody></table></section><p>{conditions}。{"已根据开口自动选择局部范围。" if d["auto_zone"] else "使用指定的区域范围。"}允许沿用仅指装配位置与三角网格一致。换工艺或配合件需重新确认。</p>
 <p>仅所选闭壳、同版及共用的已知包络，直线扫掠。未验证线缆弯曲、旋转、未建模零件、强度、密封、加工和实物装配。</p>

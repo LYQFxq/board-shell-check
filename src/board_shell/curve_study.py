@@ -1,7 +1,7 @@
 """A shared, re-verifiable design study for the GUI, CLI, and trial hand-off."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import hashlib
 import json
@@ -10,6 +10,7 @@ import tempfile
 
 from .core import ValidationError
 from .curve_fit import fit
+from . import footprint
 from . import __version__
 from .input_guard import read_object, check_destination
 from .layout_scene import review_scene, target
@@ -24,8 +25,18 @@ class Study:
     mesh: dict
     report: dict
     proof: object = None
+    _stamp: bytes = field(init=False,repr=False)
+
+    def _digest(self):
+        return hashlib.sha256(json.dumps(self.report,sort_keys=True,allow_nan=False,
+                                         separators=(",",":")).encode()).digest()
+
+    def __post_init__(self):
+        object.__setattr__(self,"_stamp",self._digest())
 
     def verify(self):
+        if self._stamp != self._digest() or self.report["source_sha256"] != self.mesh["source_sha256"]:
+            raise ValidationError("试装结果或板框已经变化，请重新检查后再联动。")
         if not self.path.is_file() or hashlib.sha256(self.path.read_bytes()).hexdigest() != self.mesh["source_sha256"]:
             raise ValidationError("壳体文件已变化，请刷新分件并重新检查。")
         if self.proof is not None:
@@ -50,7 +61,10 @@ def reviewed_targets(folder):
             raise ValidationError(f"{key} 版 PCB 或元件包络不完整。")
         for entry in entries:
             record = target(entry, key, False)
-            items.append(dict(board=key, ref=record["ref"], box=record["box"]))
+            item = dict(board=key, ref=record["ref"], box=record["box"])
+            if record.get("outline_mm"):
+                item["outline_mm"] = record["outline_mm"]
+            items.append(item)
     return items, scene
 
 
@@ -76,7 +90,12 @@ def analyse(path, units, *, part=None, expected_sha=None, items=(), review=None,
         proof, refs = scene.proof, scene["sources"]
         effective = max(gap,scene["gap_floor"])
     specs.extend(items)
-    shifted = [dict(s,box=[a+b for a,b in zip(block(s.get("box")),shift*2)]) for s in specs]
+    shifted = []
+    for s in specs:
+        item = dict(s,box=[a+b for a,b in zip(block(s.get("box")),shift*2)])
+        if "outline_mm" in s:
+            item["outline_mm"] = [[x+shift[0],y+shift[1]] for x,y in s["outline_mm"]]
+        shifted.append(item)
     doc = fit(mesh, shifted, effective)
     doc.update(version=__version__,review_hashes=refs, requested_mm=gap, shift_mm=shift,
                manual=[dict(s,box=block(s["box"])) for s in items],
@@ -101,7 +120,7 @@ def manual_items(items):
     clean=[]
     seen=set()
     for i,item in enumerate(items,1):
-        fields(item,("ref","box","board"))
+        fields(item,("ref","box","board","outline_mm"))
         ref=caption(item.get("ref"),f"第 {i} 行位号")
         board=item.get("board","")
         if "|" in ref or board not in ("A","B","") or (board,ref) in seen:
@@ -111,6 +130,8 @@ def manual_items(items):
         if min(b-a for a,b in zip(box,box[3:])) < .0001:
             raise ValidationError(f"第 {i} 行包络厚度不能小于 0.0001 mm。")
         clean.append(dict(ref=ref,board=board,box=box))
+        if "outline_mm" in item:
+            clean[-1]["outline_mm"] = footprint.outline(dict(item,ref=ref),box)
     return clean
 
 

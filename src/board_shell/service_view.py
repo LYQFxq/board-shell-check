@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from itertools import chain
 import math
+from . import footprint
 from .orbit import frame
 from .stl import _cross3
 from .ui_mesh import shade_mesh
@@ -22,6 +23,7 @@ class Model:
     sweep: list
     board: str
     ref: str
+    sweep_rim: object = None
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ def scene(study,result,index):
     row=result["rows"][index]
     members=[]
     conflict={(r["board"],r["ref"]) for r in (*row["body_conflicts"],*row["peer_hits"]) if r["state"]=="blocked"}
+    conflict.update((r["board"],"PCB") for r in row.get("board_fit",[]) if r["state"] in ("hit","inside"))
     for part in study.report["rows"]:
         if row["board"] and part["board"] not in ("",row["board"]):
             continue
@@ -46,8 +49,14 @@ def scene(study,result,index):
             role="conflict" if key in conflict else "board" if key[1]=="PCB" else "peer"
             box=part["box"]
         members.append(dict(ref=part["ref"],board=part["board"],box=box,role=role))
+        if part.get("outline_mm"):
+            members[-1]["outline_mm"]=part["outline_mm"]
+            if part["state"] in ("hit","inside") and part.get("witness_mm"):
+                members[-1]["contact_mm"]=part["witness_mm"]
     b=study.mesh["bounds_mm"]
-    return Model(study.mesh["triangles_mm"],tuple(b["min"]+b["max"]),members,row["sweep_mm"],row["board"],row["ref"])
+    rim=next((m.get("outline_mm") for m in members if m["role"]=="selected"),None)
+    return Model(study.mesh["triangles_mm"],tuple(b["min"]+b["max"]),members,row["sweep_mm"],
+                 row["board"],row["ref"],rim if row.get("sweep_shape")=="board-z" else None)
 
 
 def projection(model,width,height,yaw,pitch,zoom):
@@ -67,12 +76,25 @@ def corners(box):
     return [(box[3*x],box[3*y+1],box[3*z+2]) for z in (0,1) for y in (0,1) for x in (0,1)]
 
 
-def edges(box):
+def edges(box, rim=None):
+    if rim:
+        return [((*a,z),(*b,z)) for z in (box[2],box[5]) for a,b in footprint.edges(rim)]+[
+            ((*a,box[2]),(*a,box[5])) for a in rim]
     q=corners(box)
     return [(q[i],q[i+bit]) for i in range(8) for bit in (1,2,4) if not i&bit]
 
 
-def _box(box):
+def _box(box, rim=None):
+    if rim:
+        z,Z=box[2],box[5]
+        for a,b,c in footprint.cells(rim):
+            yield (*a,z),(*c,z),(*b,z)
+            yield (*a,Z),(*b,Z),(*c,Z)
+        from .core import _signed_area
+        for a,b in footprint.edges(rim if _signed_area(rim)>0 else rim[::-1]):
+            yield (*a,z),(*b,z),(*b,Z)
+            yield (*a,z),(*b,Z),(*a,Z)
+        return
     p=corners(box)
     for a,b,c,d in ((0,2,3,1),(4,5,7,6),(0,1,5,4),(2,6,7,3),(0,4,6,2),(1,3,7,5)):
         yield (p[a],p[b],p[c])
@@ -105,7 +127,8 @@ def render(model,camera,mode):
     if mode not in STYLES:
         raise ValueError("请选择装配显示方式。")
     w,h=camera.width,camera.height
-    parts=list(chain.from_iterable(_faces(camera,_box(v["box"]),v["role"]) for v in model.members))
+    parts=list(chain.from_iterable(_faces(camera,_box(v["box"],v.get("outline_mm")),v["role"])
+                                   for v in model.members))
     walls=_faces(camera,model.triangles,"shell") if mode!="body" else ()
     front=shade_mesh(w,h,chain(walls,parts))
     rgb=bytearray(3*w*h)

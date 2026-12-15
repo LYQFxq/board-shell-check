@@ -73,6 +73,8 @@ class Sources:
             r=load_record(Path(path))["result"]
             # Test only explicit inputs or bundled examples; never open arbitrary recorded paths.
             candidates=[self.group/(s+".stl") for s in ("dome-clear","dome","dome-rib","palm")]
+            from .ui_curve import CurvePage
+            candidates.extend(self.group/"irregular"/(s+".stl") for s in CurvePage.examples)
             if self.study:
                 candidates.insert(0,self.study.path)
             stl=next((x for x in candidates if x.is_file() and digest(x.read_bytes())==r["source_sha256"]),None)

@@ -22,6 +22,59 @@ def segments(triangles, axes, cut):
             yield pair
 
 
+def sections(rim,k,level):
+    """All closed material intervals of a vertical section, including flat edges."""
+    from .footprint import cells, edges
+    spans=[]
+    for cell in cells(rim):
+        hits=[]
+        for a,b in edges(cell):
+            if a[k]==level:
+                hits.append(a[1-k])
+            if min(a[k],b[k]) < level < max(a[k],b[k]):
+                hits.append(a[1-k]+(level-a[k])*(b[1-k]-a[1-k])/(b[k]-a[k]))
+        if hits:
+            spans.append((min(hits),max(hits)))
+    result=[]
+    for x,X in sorted(spans):
+        if result and result[-1][1]>=x-1e-8:
+            result[-1]=(result[-1][0],max(result[-1][1],X))
+        else:
+            result.append((x,X))
+    return result
+
+
+def local_overlap(section,row):
+    """A local chord through the marked XY slice, never a minimum repair vector."""
+    rim=row.get("outline_mm")
+    q=row.get("witness_mm")
+    if not rim or not q or row["state"]!="hit" or not section:
+        return None
+    candidates=[]
+    for axis in (0,1):
+        k=1-axis
+        # A surface witness often lies on a silhouette. Probe both sides
+        # inside the material and omit chords with unpaired crossings.
+        for offset in (-.0001,.0001):
+            level=q[k]+offset
+            hits=[]
+            for edge in section:
+                if (edge[k]>level)!=(edge[k+2]>level):
+                    ratio=(level-edge[k])/(edge[k+2]-edge[k])
+                    hits.append(edge[axis]+ratio*(edge[axis+2]-edge[axis]))
+            if len(hits)%2:
+                continue
+            hits.sort()
+            for a,b in zip(hits[::2],hits[1::2]):
+                if not a-.0002<=q[axis]<=b+.0002:
+                    continue
+                for lo,hi in sections(rim,k,level):
+                    left,right=max(a,lo),min(b,hi)
+                    if left-.0002<=q[axis]<=right+.0002 and right-left>=.001:
+                        candidates.append((axis,level,left,right))
+    return min(candidates,key=lambda c:c[3]-c[2],default=None)
+
+
 def center(row):
     b=row["box"]
     return row["witness_mm"] or [(x+y)/2 for x,y in zip(b,b[3:])]
@@ -83,20 +136,32 @@ def paint(page):
         page.seg_id=token
         page.section=list(segments(page.study.mesh["triangles_mm"],axes,q[k]))
     gap=doc["required_mm"]
+
+    def material(item,tint,border,weight):
+        b=item["box"]
+        rim=item.get("outline_mm")
+        style=dict(fill=tint,outline=border,width=weight)
+        if not rim:
+            cv.create_rectangle(*point(b[u],b[v]),*point(b[u+3],b[v+3]),**style)
+        elif k==2:
+            cv.create_polygon(*[v for p in rim for v in point(*p)],**style)
+        else:
+            for x,X in sections(rim,k,q[k]):
+                cv.create_rectangle(*point(x,b[2]),*point(X,b[5]),**style)
+
     for target in doc["rows"]:
         if target is row or target["board"] and target["board"]!=(row["board"] or "A"):
             continue
         b=target["box"]
         if b[k]<=q[k]<=b[k+3]:
-            cv.create_rectangle(*point(b[u],b[v]),*point(b[u+3],b[v+3]),
-                                fill="#d5e2ee",outline="#8099ad",width=1)
+            material(target,"#d5e2ee","#8099ad",1)
     color=PAINT[row["state"]]
     b=row["box"]
     fill=""
     if b[k]-1e-5<=q[k]<=b[k+3]+1e-5:
         fill={"clear":"#c5ece4","hit":"#ffd6d6","inside":"#ffd6d6"}.get(row["state"],"#ffe6b2")
-    cv.create_rectangle(*point(b[u],b[v]),*point(b[u+3],b[v+3]),fill=fill,outline=color,width=pad(2))
-    if gap:
+    material(row,fill,color,pad(2))
+    if gap and not row.get("outline_mm"):
         cv.create_rectangle(*point(b[u]-gap,b[v]-gap),*point(b[u+3]+gap,b[v+3]+gap),
                             dash=(pad(5),pad(3)),outline=color,width=pad(1))
     for a,b1,c,d in page.section:
@@ -108,4 +173,16 @@ def paint(page):
         cv.create_oval(x-pad(2),y-pad(2),x+pad(2),y+pad(2),fill="white",outline="")
     note=f"{page.plane}   /   {'XYZ'[k]} = {q[k]:.3f} mm   /   {page.magnification:.1f}×"
     caption_label(cv,pad(12),pad(8),note,INK)
-    caption_label(cv,w-pad(12),pad(8),"虚线为预留   ·   滚轮缩放",MUTED,"ne")
+    hint="真实板框" if row.get("outline_mm") else "虚线为预留"
+    caption_label(cv,w-pad(12),pad(8),hint+"   ·   滚轮缩放",MUTED,"ne")
+    if k==2 and (span:=local_overlap(page.section,row)):
+        axis,level,low,high=span
+        def endpoint(value):
+            return point(level,value) if axis else point(value,level)
+        if (high-low)*s>=pad(16):
+            for pos in (low,high):
+                xx,yy=endpoint(pos)
+                dx,dy=(pad(13),0) if axis else (0,pad(13))
+                cv.create_line(xx-dx,yy-dy,xx+dx,yy+dy,fill=RED,width=pad(2))
+        chord=f"局部 {'XY'[axis]} 向重叠 ≈ {high-low:.3f} mm    /    {low:.3f} 至 {high:.3f}"
+        caption_label(cv,pad(12),h-pad(12),chord,RED,"sw")

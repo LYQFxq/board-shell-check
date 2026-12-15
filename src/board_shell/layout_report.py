@@ -33,6 +33,10 @@ def chart(scene,report,face):
     bad={i["part"] for i in report["issues"]}
     parts=[f'<svg viewBox="0 0 1040 524" role="img" aria-label="{FACES[face]}安装图">']
     def shape(s,style,title=""):
+        if isinstance(s,dict):
+            pts=" ".join(f"{u(x)},{v(y)}" for x,y in s["rim"])
+            parts.append(f'<polygon points="{pts}" class="{style}"><title>{escape(title)}</title></polygon>')
+            return
         a,b=u(s[0]),v(s[1])
         r=s[2]*scale/2
         h=s[-1]*scale/2

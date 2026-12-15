@@ -84,14 +84,9 @@ def _propagate(tri, splits):
             yield t
 
 
-def subtract(triangles, box, k):
+def subtract(triangles, box, k, reverse=False):
     lateral = [i for i in range(3) if i!=k]
-    # Early cap diagonals can create a sliver at the next plane. Intersect
-    # exactly the same half-spaces in the other order; never move a face.
-    try:
-        return _subtract(triangles,box,[k]+lateral)
-    except ValidationError:
-        return _subtract(triangles,box,[k]+lateral[::-1])
+    return _subtract(triangles,box,[k]+(lateral[::-1] if reverse else lateral))
 
 
 def _subtract(triangles, box, order):

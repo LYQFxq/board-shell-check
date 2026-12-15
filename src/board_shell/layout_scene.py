@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 
 from .core import ValidationError, check_geometry
+from .footprint import rectangle, outline
 from .module_library import vec, val, block, caption
 from .tray import read_tray
 from .trial_link import from_review, verify, _load
@@ -36,8 +37,11 @@ def target(row,key,is_obstacle):
         X,Y=map(max,zip(*pts))
     else:
         raise ValidationError("器件截面不受支持，请核对共壳结果。")
-    return dict(board=key,ref=ref,box=block([x,y,z,X,Y,Z]),disk=disk,
+    result=dict(board=key,ref=ref,box=block([x,y,z,X,Y,Z]),disk=disk,
                 gap=val(row.get("required_clearance_mm",0),"器件净距",0))
+    if not is_obstacle and row.get("type")=="board" and xy["shape"]=="polygon" and not rectangle(pts):
+        result["outline_mm"]=outline(dict(ref=ref,outline_mm=pts),result["box"])
+    return result
 
 
 def review_scene(folder):
@@ -90,5 +94,7 @@ def review_scene(folder):
     scene=Scene(kind="dual",box=block([x,y,0.,X,Y,tray.height]),fixed=fixed,protected=openings,gap_floor=gap,
                 sources=src,notes=["依据共壳复核的两版器件、前窗通道和障碍。多边形按外接矩形，圆柱按原半径。",
                     "四根隔柱按示例外径 6 mm 占位，顶盖为拟增面，范围为内腔投影。"])
+    if any(t.get("outline_mm") for t in fixed):
+        scene["notes"][0]="两版 PCB 按真实直线板框与板厚检查，未扣内孔。其余多边形按外接矩形，圆柱按原半径。"
     scene.proof=part
     return scene

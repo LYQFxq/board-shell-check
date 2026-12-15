@@ -9,6 +9,7 @@ from collections import Counter
 import math
 
 from .core import ValidationError
+from . import footprint
 from .module_library import block, caption, val
 from .stl import _cross3, mesh_issue
 
@@ -143,17 +144,22 @@ def _inside(facets, box):
     return None
 
 
-def _row(facets, bounds, box, gap):
-    distance, witness, roof = _distance(facets, box)
+def _row(facets, bounds, box, gap, rim=None):
+    probe = box
+    if rim and not footprint.rectangle(rim):
+        distance, witness, roof, center = footprint.distance(facets, box, rim)
+        probe = center*2
+    else:
+        distance, witness, roof = _distance(facets, box)
     outside = any(box[i] < bounds["min"][i]-EPS or box[i+3] > bounds["max"][i]+EPS for i in range(3))
-    inside = False if distance < -EPS or outside else _inside(facets, box)
+    inside = False if distance < -EPS or outside else _inside(facets, probe)
     if not witness or inside is None:
         state = "unknown"
     elif distance < -EPS:
         state = "hit"
     elif inside:
         state, roof = "inside", None
-        witness = [(a+b)/2 for a,b in zip(box,box[3:])]
+        witness = [(a+b)/2 for a,b in zip(probe,probe[3:])]
     elif distance <= EPS:
         state = "touch"
     elif outside:
@@ -187,17 +193,24 @@ def fit(mesh, items, gap=.3):
         box = block(item.get("box"))
         if min(b-a for a,b in zip(box,box[3:])) < .0001:
             raise ValidationError("包络厚度不能小于 0.0001 mm。")
-        key = tuple(box)
+        rim = footprint.outline(item, box)
+        key = (tuple(box),tuple(map(tuple,rim or ())))
         if key not in cache:
-            cache[key] = _row(facets, mesh["bounds_mm"], box, gap)
+            cache[key] = _row(facets, mesh["bounds_mm"], box, gap, rim)
         rows.append(dict(ref=ref, board=board, box=box, **cache[key]))
-    return dict(schema="board-shell/curve-fit-1", scope="one-surface-static-boxes",
+        if rim:
+            rows[-1]["outline_mm"] = rim
+    irregular = any("outline_mm" in row for row in rows)
+    return dict(schema="board-shell/curve-fit-1",
+                scope="one-surface-static-prisms" if irregular else "one-surface-static-boxes",
                 source=mesh["source_name"], source_sha256=mesh["source_sha256"],
                 units="mm", declared_units=mesh["declared_units"], bounds_mm=mesh["bounds_mm"],
                 part=mesh.get("part_id",1), parts=mesh.get("part_count",1), triangles=len(facets),
                 physical_test="pending", required_mm=gap, metric="axis-padding-Linf",
                 rows=rows, counts=dict(Counter(row["state"] for row in rows)),
                 warnings=list(mesh["warnings"])+[
-                    "包络按轴对齐实心长方体逐件检查。孔槽、圆角不扣除，圆柱按外接方框，可能偏保守。",
-                    "余量为六个面同时外扩至碰壳的单面值，不是欧氏距离。Z 余量仅针对正上方。",
+                    ("带板框的 PCB 按真实直线外轮廓和板厚检查，保留凹口及斜边，内孔不扣除。其余物体使用轴对齐包络。"
+                     if irregular else "包络按轴对齐实心长方体逐件检查。孔槽、圆角不扣除，圆柱按外接方框，可能偏保守。"),
+                    ("余量按 XYZ 三轴同时向两侧扩张计算。Z 余量只看真实投影范围内的上方壳面。"
+                     if irregular else "余量为六个面同时外扩至碰壳的单面值，不是欧氏距离。Z 余量仅针对正上方。"),
                     "未触壳仅说明该位置的给定包络。未检查进出路径、器件互碰、安装支承、材料公差或整机适配。"])

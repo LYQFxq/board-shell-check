@@ -66,7 +66,7 @@ input{accent-color:#087770}.tools button{font-size:13px;padding:6px 10px}
 <main><div class="heading"><div><h1 id="name"></h1><p class="sub" id="subtitle"></p></div><div class="tags" id="tabs"></div></div>
 <div class="grid"><aside class="panel"><div class="bar"><h2>检查对象</h2><label class="toggler"><input type="checkbox" id="only">仅需处理</label></div>
 <div class="col"><span>版次 / 位号</span><span>判断</span><span>余量 mm</span></div><div id="list"></div>
-<p class="summary">点击一行定位。余量表示包络六面同时外扩到接触时的单面增量，不能直接当作移动量。</p>
+<p class="summary">点击一行定位。余量为 XYZ 三轴同时向两侧扩张至接触的单侧增量。异形板保留外缘凹口，内孔未扣除。</p>
 </aside><section class="panel viewer"><div class="bar"><h2 id="viewtitle">内壁定位</h2>
 <div class="tools"><button id="solid">整壳</button><button id="cut" class="active">剖开</button><button id="line">正剖面</button>
 <select id="axis" aria-label="剖切方向"><option value="1">XZ 正视</option><option value="0">YZ 侧视</option><option value="2">XY 俯视</option></select>

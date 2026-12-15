@@ -33,7 +33,11 @@ def build(w):
     if getattr(w.app,"brand",None):
         ttk.Label(nav,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,p(9)))
     ttk.Label(nav,text="曲面试装",style="Title.TLabel").pack(side="left")
-    ttk.Label(nav,text="单壳  /  静态包络",style="Version.TLabel").pack(side="left",padx=p(12))
+    w.samples_picker=ttk.Combobox(nav,state="readonly",width=14,values=list(w.examples.values()))
+    w.samples_picker.set("异形板案例")
+    w.samples_picker.pack(side="left",padx=p(10))
+    w.samples_picker.bind("<<ComboboxSelected>>",w.pick_example)
+    w.controls.append(w.samples_picker)
     btn(nav,"打开 STL",w.browse,"Action","right")
     w.demo_buttons={}
     for name,key in (("改柱复查","dome-clear"),("只改内筋","dome-rib"),("监控原壳","dome"),("鼠标侧键","palm")):

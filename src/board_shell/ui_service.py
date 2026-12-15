@@ -457,8 +457,10 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
             self.auto_size(r)
         self.board=r["board"]
         issues=body_text(r)
+        basis={"board-z":"异形板沿 Z 轴按实际外缘抽出。仅移动板体，未将其余器件随板带出。",
+               "rectangle":"工作面或侧向抽出按板框外接矩形估算。沿 Z 轴整件抽出可保留凹口。"}
         self.explanation.set("本体与邻件　/　"+issues if issues else
-                             "按同版与共用件包络检查。仅沿工作面法向直线进出，不含转弯、变形和旋转。")
+                             basis.get(r.get("sweep_shape"),"按同版与共用件包络检查。仅沿工作面法向直线进出，不含转弯、变形和旋转。"))
         self.explain.configure(foreground=RED if issues else MUTED)
         key=r["board"]+" 版" if r["board"] else "共用"
         loc="   ".join(f"{a} {v:.2f}" for a,v in zip("XYZ",r["datum_mm"]))

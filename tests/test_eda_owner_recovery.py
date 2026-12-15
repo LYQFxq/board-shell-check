@@ -179,6 +179,16 @@ class OwnerRecoveryTests(unittest.TestCase):
         self.assertEqual(self.opens, 1)
         self.assertFalse(any(x[0] in {"doctor", "session"} for x in self.commands))
 
+    def test_native_resource_failure_includes_a_recovery_path_and_does_not_retry(self):
+        for cause,message in [("session render is gone: render-process-gone: oom","内存不足"),
+                              ("invoke timed out after 99750ms (budget 100000ms)","读取超时")]:
+            self.commands.clear()
+            self.failed_opens=0
+            self.invoke_failure=cause
+            with self.subTest(cause=cause),self.assertRaisesRegex(ValidationError,message):
+                self.read(Mock())
+            self.assertEqual([x[0] for x in self.commands],["--help","open","invoke","session"])
+
     def test_later_invoke_failure_only_closes_the_session_it_opened(self):
         self.invoke_failure = BOOTSTRAP
         popen = Mock(return_value=self.owner)

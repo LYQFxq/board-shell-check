@@ -1,7 +1,7 @@
 """Matched orthographic sections. Data are always from the selected real shell."""
 from tkinter import font
 from .ui_theme import FACE, INK, MUTED, RED, GREEN, AMBER, BLUE, WHITE, WASH, BORDER
-from .ui_curve_plot import segments
+from .ui_curve_plot import segments,sections
 
 
 def _inside(x,y,X,Y,box):
@@ -62,19 +62,46 @@ def _section(w,d,r,frame,mesh):
     pt,rect=_mapper(main,scope)
     cv.create_text(left+p(12),top+p(15),text=f'{"XYZ"[u]}{"XYZ"[k]} 剖面　{"XYZ"[v]} = {level:.2f}',
                    font=(FACE,10,"bold"),anchor="w",fill=INK)
+    def draw_part(item,box,fill,border,weight):
+        rim=item.get("outline_mm")
+        if rim and v==2:
+            from .footprint import cells,edges
+            from .curve_fit import _trim
+            for t in cells(rim):
+                path2=[(*pt(q[u],q[k]),0.) for q in t]
+                points=_trim(path2,(a,b,0,c,e,1),(0,1))
+                if len(points)>2:
+                    cv.create_polygon(*[n for x0,y0,_ in points for n in (x0,y0)],fill=fill,outline="")
+            for i,j in edges(rim):
+                line=_inside(*pt(i[u],i[k]),*pt(j[u],j[k]),main)
+                if line:
+                    cv.create_line(*line,fill=border,width=weight)
+            return
+        spans=sections(rim,v,level) if rim else [(box[u],box[u+3])]
+        for x0,x1 in spans:
+            L,T,R,B=rect((x0,box[k],x1,box[k+3]))
+            if R>a and B>b and L<c and T<e:
+                cv.create_rectangle(max(a,L),max(b,T),min(c,R),min(e,B),fill=fill,outline=border,width=weight)
+
+    active={}
     for m in w.study.report["rows"]:
+        if m["ref"]==r["ref"] and m["board"]==r["board"]:
+            active=m
+            continue
         if m["ref"]==r["ref"] or r["board"] and m["board"] not in ("",r["board"]):
             continue
         x=m["box"]
         if x[v]<=level<=x[v+3]:
-            L,T,R,B=rect((x[u],x[k],x[u+3],x[k+3]))
-            if R>a and B>b and L<c and T<e:
-                cv.create_rectangle(max(a,L),max(b,T),min(c,R),min(e,B),fill="#dce4ea",outline="#8ba3b5")
-    cv.create_rectangle(*rect([body[u],body[k],body[u+3],body[k+3]]),fill="#8ebde0",outline="#154f79",width=p(1))
+            draw_part(m,x,"#dce4ea","#8ba3b5",1)
+    draw_part(active,body,"#8ebde0","#154f79",p(1))
     projected=[path[u],path[k],path[u+3],path[k+3]]
     if d["settings"]["kind"]=="extract":
         projected[1 if d["settings"]["direction"][0]=="+" else 3]=r["datum_mm"][k]
-    cv.create_rectangle(*rect(projected),fill="#d7e9fc",outline=BLUE,width=p(1))
+    regions=[projected]
+    if r.get("sweep_shape")=="board-z" and active.get("outline_mm"):
+        regions=[[x,projected[1],X,projected[3]] for x,X in sections(active["outline_mm"],v,level)]
+    for area in regions:
+        cv.create_rectangle(*rect(area),fill="#d7e9fc",outline=BLUE,width=p(1))
     c0=r["datum_mm"][u]
     end=path[k if d["settings"]["direction"][0]=="-" else k+3]
     cv.create_line(*pt(c0,r["datum_mm"][k]),*pt(c0,end),width=p(1),fill=BLUE,arrow="last")
@@ -83,9 +110,10 @@ def _section(w,d,r,frame,mesh):
         if line:
             x,y,X,Y=line
             cv.create_line(*pt(x,y),*pt(X,Y),width=p(2),fill="#365269",capstyle="round")
-            cut=_inside(x,y,X,Y,projected)
-            if cut:
-                cv.create_line(*pt(*cut[:2]),*pt(*cut[2:]),width=p(3),fill=RED,capstyle="round")
+            for area in regions:
+                cut=_inside(x,y,X,Y,area)
+                if cut:
+                    cv.create_line(*pt(*cut[:2]),*pt(*cut[2:]),width=p(3),fill=RED,capstyle="round")
     if contact:
         b0=contact["box_mm"]
         limits=[max(body[i],b0[i]) for i in (u,k)]+[min(body[i+3],b0[i+3]) for i in (u,k)]
