@@ -396,7 +396,9 @@ class App:
         self.outline_violation_table.bind("<space>", self._outline_table_selected)
         detail_head = ttk.Frame(detail_side, style="Sheet.TFrame")
         detail_head.grid(row=0, column=0, sticky="ew", pady=(0, 5))
-        ttk.Label(detail_head, text="定位与计算依据", style="Strong.TLabel").pack(side="left")
+        ttk.Label(detail_head, text="定位依据", style="Strong.TLabel").pack(side="left")
+        self.detail_expand=ttk.Button(detail_head,text="展开",command=self._show_detail,style="Compact.TButton")
+        self.detail_expand.pack(side="right")
         ttk.Button(detail_head, text="复制详情", command=self._copy_detail,style="Compact.TButton").pack(side="right")
         detail_box = ttk.Frame(detail_side, style="Sheet.TFrame")
         detail_box.grid(row=1, column=0, sticky="nsew")
@@ -407,6 +409,7 @@ class App:
                                     font=("Microsoft YaHei UI", 10), padx=self._px(9), pady=self._px(6), state="disabled")
         self.detail_label.grid(row=0, column=0, sticky="nsew")
         auto_scrollbar(detail_box,self.detail_label)
+        self._build_detail_sheet()
         self.detail_var.trace_add("write", self._sync_detail_text)
         self._sync_detail_text()
         self.outline_detail_label = self.detail_label
@@ -501,10 +504,52 @@ class App:
                 table.see(key)
                 (self._height_selected if kind=="height" else self._port_selected)()
 
+    def _build_detail_sheet(self):
+        page=self.detail_overlay=ttk.Frame(self.hole_tab,style="Sheet.TFrame",padding=12)
+        page.columnconfigure(0,weight=1)
+        page.rowconfigure(1,weight=1)
+        head=ttk.Frame(page,style="Sheet.TFrame")
+        head.grid(row=0,column=0,columnspan=2,sticky="ew",pady=(0,10))
+        self.detail_return=ttk.Button(head,text="‹  返回叠图",command=self._hide_detail,style="Tint.TButton")
+        self.detail_return.pack(side="left")
+        ttk.Label(head,text="定位与计算依据　·　mm",style="Strong.TLabel").pack(side="left",padx=16)
+        ttk.Button(head,text="复制详情",command=self._copy_detail,style="Compact.TButton").pack(side="right")
+        self.detail_full=tk.Text(page,wrap="word",height=1,width=1,background=WASH,foreground=INK,
+                                  font=("Microsoft YaHei UI",11),spacing3=self._px(7),bd=0,relief="flat",
+                                  padx=self._px(16),pady=self._px(15),highlightthickness=0,state="disabled")
+        self.detail_full.grid(row=1,column=0,sticky="nsew")
+        auto_scrollbar(page,self.detail_full,row=1)
+        for w in (self.detail_return,self.detail_full):
+            w.bind("<Escape>",lambda _e:self._hide_detail())
+
+    def _show_detail(self):
+        if self.dirty or self.busy or not self.result:
+            return
+        self.detail_full.configure(state="normal")
+        self.detail_full.delete("1.0","end")
+        self.detail_full.insert("1.0",self.detail_var.get())
+        self.detail_full.yview_moveto(0)
+        self.detail_full.configure(state="disabled")
+        self.detail_overlay.place(x=0,y=0,relwidth=1,relheight=1)
+        self.detail_overlay.lift()
+        self.detail_return.focus_set()
+
+    def _hide_detail(self,*,restore=True):
+        if self.detail_overlay.winfo_manager():
+            self.detail_overlay.place_forget()
+            self.detail_full.configure(state="normal")
+            self.detail_full.delete("1.0","end")
+            self.detail_full.configure(state="disabled")
+            if restore:
+                self.detail_expand.focus_set()
+
     def _sync_detail_text(self, *_):
+        self._hide_detail(restore=False)
+        self.detail_expand.state(["!disabled" if self.result and not self.dirty and not self.busy else "disabled"])
         self.detail_label.configure(state="normal")
         self.detail_label.delete("1.0", "end")
         self.detail_label.insert("1.0", self.detail_var.get())
+        self.detail_label.yview_moveto(0)
         self.detail_label.configure(state="disabled")
 
     def _copy_detail(self):
@@ -512,13 +557,18 @@ class App:
         self.root.clipboard_append(self.detail_var.get())
         self.status_var.set("已复制当前定位与计算依据。")
 
-    def _resize_plot_split(self, event):
-        if event.height > self._px(240):
-            target=round(event.height*self._plot_split_fraction)
+    def _resize_plot_split(self, event=None):
+        if event is None and (self._manual_plot_split or not self.plot_panes.winfo_ismapped()):
+            return
+        height=self.plot_panes.winfo_height() if event is None else event.height
+        if height > self._px(240):
+            target=round(height*self._plot_split_fraction)
             if not self._manual_plot_split:
-                # Leave enough room for an unscrolled four-hole table on a laptop.
-                target=min(target,max(self._px(210),event.height-self._px(228)))
-            self.plot_panes.sashpos(0,target)
+                # Include the separate boundary heading and row when present.
+                need=288 if self.outline_violations else 228
+                target=min(target,max(self._px(210),height-self._px(need)))
+            if abs(self.plot_panes.sashpos(0)-target)>1:
+                self.plot_panes.sashpos(0,target)
 
     def _remember_plot_split(self, _event=None):
         height = self.plot_panes.winfo_height()
@@ -2087,6 +2137,7 @@ class App:
                 tags=(("alternate",) if idx%2 else ()) if row_status(row)=="pass" else (row_status(row),))
         self.selected_hole = None
         self._populate_outline_violations()
+        self.root.after_idle(self._resize_plot_split)
         self.edge_label.configure(foreground=RED if result.get("outline_passed") is False else INK)
         self.detail_var.set("选择孔位行或 B 编号越界项查看计算依据；坐标与数值均为毫米。")
         self.status_var.set("本地检查完成；原始工程未写入。可点选孔位 / B 编号越界项，或导出可复算报告。" + ("；" + "；".join(map(str, warnings)) if warnings else ""))

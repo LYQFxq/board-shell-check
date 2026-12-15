@@ -41,7 +41,11 @@ def outline_detail(index, item, basis):
     kind = item.get("kind", "unknown")
     point = item.get("point", item.get("sample_point"))
     location = "采样点" if "sample_point" in item else "定位点"
-    text = f'B{index + 1} · {KIND_NAMES.get(kind, kind)} ({kind}) · {location} {point_text(point)} mm'
+    unmeasured = "distance_mm" not in item and "overrun_mm" not in item
+    text = f'B{index + 1} · {KIND_NAMES.get(kind, kind)}'
+    if unmeasured:
+        text += ' · 越界深度未计算'
+    text += f'\n{location} {point_text(point)} mm ({kind})'
     if "segment_index" in item:
         text += f' · 边段 {item["segment_index"] + 1} [segment_index={item["segment_index"]}]'
     details = []
@@ -56,7 +60,7 @@ def outline_detail(index, item, basis):
     elif "overrun_mm" in item:
         details.append(f'已计算{SIDE_NAMES.get(item.get("side"), "")}侧越界 {item["overrun_mm"]:.4f} mm')
     else:
-        details.append("越界深度未计算；采样点用于定位，不代表最深点")
+        details.append("采样点用于定位，不代表最深点")
     text += "\n" + "；".join(details) + "。"
     text += "\n依据：" + basis + "。请核对凹口/允许轮廓、原点与轴向，修改后重新检查。"
     return text

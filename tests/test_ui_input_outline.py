@@ -24,6 +24,7 @@ class OutlineEvidenceTests(unittest.TestCase):
         text = outline_detail(0, violation, "actual.stl · Z=2 mm · 允许轮廓 A1")
         for evidence in ("outside_edge", "segment_index=2", "100.0000, 80.0000", "100.0000, 50.0000", "0.3500, 0.6500", "越界深度未计算"):
             self.assertIn(evidence, text)
+        self.assertIn("越界深度未计算",text.splitlines()[0])
         self.assertNotIn("6.00 mm", text)
         self.assertNotIn("深度 0", text)
 
@@ -40,6 +41,27 @@ class InputOutlineWidgetTests(unittest.TestCase):
     setUp = ui_test_fixtures.HiddenStateTests.setUp
     install = ui_test_fixtures.HiddenStateTests.install
     compute = ui_test_fixtures.HiddenStateTests.compute
+
+    def test_fresh_notch_auto_focus_detail_can_expand_and_expires_on_edit(self):
+        from board_shell import ui_acceptance
+        self.panel["areas"][0]["points"]=[[-1,-1],[3,-1],[3,3],[1.5,3],[1.5,.5],[.5,.5],[.5,3],[-1,3],[-1,-1]]
+        self.compute()
+        app=self.app
+        app._reveal_check()
+        self.root.update_idletasks()
+        self.assertEqual(app.selected_outline_violation,0)
+        ui_acceptance.verify_outline_focus(app)
+        app.detail_expand.invoke()
+        self.assertEqual(app.detail_overlay.winfo_manager(),"place")
+        self.assertEqual(app.detail_full.get("1.0","end-1c"),app.detail_var.get())
+        app.detail_return.invoke()
+        self.assertFalse(app.detail_overlay.winfo_manager())
+        self.assertEqual(app.selected_outline_violation,0)
+        app.detail_expand.invoke()
+        app.origin_x.set("1.0")
+        self.assertFalse(app.detail_overlay.winfo_manager())
+        self.assertFalse(app.detail_full.get("1.0","end-1c"))
+        self.assertRaises(ui_acceptance.AcceptanceError,ui_acceptance.verify_outline_focus,app)
 
     def test_preset_load_and_native_reads_keep_identity_then_manual_inputs_mark_custom(self):
         self.app.project_root = PROJECT

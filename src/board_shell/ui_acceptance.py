@@ -140,6 +140,17 @@ class VisibilityGate:
         return now - self.total_paused - pending
 
 
+def verify_outline_focus(app):
+    """A fresh failed check must reveal B1 and select the same live geometry everywhere."""
+    require(not app.dirty and bool(app.result) and app.selected_outline_violation==0
+            and app.selected_hole is None and not app.table.selection()
+            and app.outline_violation_table.selection()==("0",)
+            and app.outline_violation_table.focus()=="0"
+            and app.canvas.find_withtag("outline-violation-0")
+            and app.detail_var.get()==app.outline_detail_var.get()
+            and app.detail_var.get().startswith("B1"), "新结果未自动定位到越界列表、叠图和详情中的同一处 B1。")
+
+
 def verify_native(pcb):
     require(pcb.get("eda_version") == "4.1.126.e878aa07", "原生读取版本与本轮实测版本不一致。")
     require(pcb.get("component_count") == 13 and len(pcb.get("components", [])) == 13,
@@ -782,9 +793,22 @@ class AcceptanceDriver:
             app.run_check()
             def restored():
                 verify_expected("stl-right-v-notch", "fail", app.pcb, app.panel, app.config, app.result)
-                require(app.input_mode == "custom" and app.selected_outline_violation is None,
-                        "重检后输入身份或初始选择状态异常。")
-                app.select_outline_violation(0)
+                require(app.input_mode=="custom" and app.loaded_sample_id is None,
+                        "凹口手动输入重检后不应切换为预设。")
+                verify_outline_focus(app)
+                require(all(token in app.detail_var.get() for token in ("segment_index=2","100.0000, 50.0000",
+                         "越界深度未计算")),"重检后的首个越界定位与凹口几何不符。")
+                self.completed[-1]["assertions"]["fresh_auto_location"]=True
+                app.detail_expand.invoke()
+                self.root.update_idletasks()
+                require(app.detail_overlay.winfo_ismapped() and app.detail_full.winfo_ismapped()
+                        and app.detail_full.get("1.0","end-1c")==app.detail_var.get(),
+                        "展开后的详情没有完整显示当前重检结果。")
+                app.detail_return.invoke()
+                self.root.update_idletasks()
+                require(not app.detail_overlay.winfo_ismapped(),"退出详情后未返回叠图。")
+                verify_outline_focus(app)
+                self.completed[-1]["assertions"]["expanded_evidence_and_return"]=True
                 paths = app.export_current_report(self.output / "08-notch")
                 record = self.completed[-1]
                 record["result"] = app.result
