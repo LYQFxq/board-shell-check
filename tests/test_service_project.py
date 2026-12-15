@@ -90,8 +90,29 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(info["source_sha256"],job.report["shell_sha256"])
         self.assertEqual(info["runs"]["body"],[[-3.,1.4]])
         self.assertIn("D2",files["html"].read_text("utf8"))
+        self.assertIn("装配预览",files["html"].read_text("utf8"))
+        self.assertIn("尚未实物验证",files["html"].read_text("utf8"))
         self.assertEqual(len(info["samples"]),51)
         self.assertEqual(recheck(study.path,files["record"],self.work,review=DUAL).stamp,job.stamp)
         sweep.write_text("{}",encoding="utf8")
         self.assertRaises(ValidationError,recheck,study.path,files["record"],self.work,review=DUAL)
         self.assertRaises(ValidationError,save,job,self.work/"bad",sweep=[-1,2,0])
+
+    def test_auto_window_crop_avoids_extra_ribs_and_does_not_override_explicit_limits(self):
+        from board_shell.service_layout import suggested_zone
+        from board_shell.service import assess
+        from board_shell.service_export import save,replay
+        from board_shell.service_feedback import measurements
+        s=analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        auto=plan(s,"J1",self.work,zones=None,open_copy=True)
+        self.assertEqual(auto.report["counts"],{"reprint":1})
+        self.assertTrue(auto.report["auto_zone"])
+        self.assertIn("window_u",measurements(auto,"Z01"))
+        self.assertLess(auto.report["zones"][0]["box"][4],20)
+        fixed=suggested_zone(s,assess(s,"J1"))
+        manual=plan(s,"J1",self.work,zones=[fixed],open_copy=True)
+        self.assertEqual(manual.report["zones"][0]["box"],fixed["box"])
+        self.assertFalse(manual.report["auto_zone"])
+        self.assertEqual(manual.report["counts"],{"review":1})
+        dest=save(auto,self.work/"automatic")
+        self.assertEqual(replay(s.path,dest["record"],self.work,review=DUAL).stamp,auto.stamp)

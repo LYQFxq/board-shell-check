@@ -135,7 +135,8 @@ def replay(path, record, review=None):
                         items=doc["manual"],review=review,gap=doc["requested_mm"],shift=doc["shift_mm"])
     except (IndexError, KeyError, TypeError) as exc:
         raise ValidationError("重算参数不完整。") from exc
-    if study.report != doc:
+    from .replay_guard import same_geometry
+    if not same_geometry(study.report,doc):
         raise ValidationError("重新计算与原记录不一致，未沿用原结论。请复核版本、源文件和参数。")
     return study
 

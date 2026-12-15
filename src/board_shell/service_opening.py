@@ -107,4 +107,10 @@ def open_window(study, assessment):
     after = assess(window,assessment["ref"],**assessment["settings"])
     if any(r["shell"]!="clear" for r in after["rows"]):
         raise ValidationError("开窗后通道仍受阻或贴面，请增加预留或调整操作方向。")
+    options=assessment["settings"]
+    if options["kind"]!="face" and any(r["reference_window_mm"] for r in after["rows"]):
+        native=assess(window,assessment["ref"],direction=options["direction"],
+                      move_b=options["move_b"],reserve=options["reserve"])
+        if any(r["shell"]!="clear" for r in native["rows"]):
+            raise ValidationError("量规可以通过，但原端子工作面被挡。请调整开口或位置。")
     return Proposal(window,after)

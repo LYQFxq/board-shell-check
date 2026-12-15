@@ -9,7 +9,6 @@ from .curve_study import analyse,read_boxes
 from .input_guard import read_object,check_destination
 from .service import assess
 from .service_export import save,replay
-from .service_layout import suggested_zone
 from .service_project import plan,read_zones,demo_zones
 from .service_feedback import capture,save_note
 from .module_library import fields
@@ -91,7 +90,7 @@ def run(args,base):
                 from .service_sweep import scan
                 return scan(study,ref,*args.scan,**current["settings"])
             return current
-        areas=read_zones(args.zones) if args.zones else [suggested_zone(study,current)]
+        areas=read_zones(args.zones) if args.zones else None
     if workspace.resolve().is_relative_to(args.output.resolve()):
         raise ValidationError("工作目录应位于导出目录外。")
     check_destination(args.output,[study.path,args.baseline,args.zones,getattr(args,"boxes",None)])

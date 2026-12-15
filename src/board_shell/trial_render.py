@@ -63,10 +63,13 @@ def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, 
 
 
 def png(triangles, width=800, height=440, **options):
+    return encode(raster(triangles,width,height,**options),width,height)
+
+
+def encode(rgb,width,height):
     def chunk(tag, data):
         return (struct.pack(">I", len(data)) + tag + data +
                 struct.pack(">I", zlib.crc32(tag+data) & 0xffffffff))
-    rgb = raster(triangles, width, height, **options)
     source = b"".join(b"\x00"+rgb[i:i+width*3] for i in range(0, len(rgb), width*3))
     return (b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))+
             chunk(b"IDAT", zlib.compress(source, 6))+chunk(b"IEND", b""))

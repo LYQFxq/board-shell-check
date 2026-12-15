@@ -152,6 +152,9 @@ def draw(w):
     cv=w.canvas
     cv.delete("all")
     width,height=cv.winfo_width(),cv.winfo_height()
+    if w.volume and w.result:
+        w.request_frame()
+        return
     if width<w.px(260) or height<w.px(125):
         return
     if not w.result:

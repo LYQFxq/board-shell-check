@@ -73,7 +73,7 @@ def scan(study,ref,low=-3,high=2,step=.1,*,progress=None,cancelled=None,**option
         reserve=r["required_mm"]
         old=None
         if original:
-            f=r["face_mm"]
+            f=r["window_face_mm"]
             old=min(f[0]-original[0],f[1]-original[1],original[2]-f[2],original[3]-f[3])
         def window(margin):
             return None if margin is None else "clear" if margin>=reserve-1.e-8 else "tight"

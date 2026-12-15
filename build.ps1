@@ -1,4 +1,4 @@
-param([string]$Python = 'python', [string]$DistPath = 'dist', [string]$WorkPath = 'build')
+﻿param([string]$Python = 'python', [string]$DistPath = 'dist', [string]$WorkPath = 'build')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $buildDataRoot = Join-Path (Join-Path $PSScriptRoot $WorkPath) 'local-process-data'
@@ -45,6 +45,7 @@ Copy-Item -LiteralPath 'docs/v0.5.2-局部试打.md' -Destination $runtimeDocs -
 Copy-Item -LiteralPath 'docs/v0.6.0-元件排布.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.6.1-散热与共壳.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.7.0-曲面试装.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.8.0-联动验证.md' -Destination $runtimeDocs -Force
 Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
 }

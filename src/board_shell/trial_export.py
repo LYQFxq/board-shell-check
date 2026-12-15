@@ -27,7 +27,8 @@ def _repeat(part, r):
             trial = design(part, r["mode"], r["selected"], manual, **r["settings"])
     except (TypeError, KeyError, IndexError) as exc:
         raise ValidationError("试打参数不完整或与本版不符，请重新生成。") from exc
-    if trial.report != r:
+    from .replay_guard import same_geometry
+    if not same_geometry(trial.report,r):
         raise ValidationError("重算的试件、参数或关联证据不一致，未沿用旧结果。")
     return trial
 

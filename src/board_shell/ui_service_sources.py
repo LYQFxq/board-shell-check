@@ -140,7 +140,9 @@ class Sources:
                     self.syncing=False
             self.identity_text="从已存记录复算。当前使用留存的模型、元件包络与复核快照。"
             self.set_source(a["ref"],a["settings"])
-            self.keep_regions()
+            self.custom_areas=False
+            if not r["auto_zone"]:
+                self.keep_regions()
             self.show_result(a)
             self.note("已按记录复算并核对所有导出文件。不会改写原复核包。",GREEN)
 

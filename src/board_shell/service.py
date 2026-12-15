@@ -143,7 +143,7 @@ def _window(rows):
     dims = []
     for i in range(4):
         sign = -1 if i<2 else 1
-        edge = max(sign*r["face_mm"][i]+r["required_mm"] for r in rows)
+        edge = max(sign*r["window_face_mm"][i]+r["required_mm"] for r in rows)
         # Preserve the reviewed window's height whenever it already covers the requirement.
         if i%2:
             edge = max([edge]+[sign*r["reference_window_mm"][i] for r in rows if r["reference_window_mm"]])
@@ -205,15 +205,24 @@ def _evaluate(study,facets,ref,*,direction="-Y",kind="face",size=None,offset=(0.
         profile = _profile(study,item,axes,kind,size,offset)
         face, start, floor, old, origin = profile
         delta = move if item["board"]=="B" else 0.
-        if delta and origin=="review":
-            face[0] += delta
-            face[2] += delta
+        # A check with a smaller tool is useful, but cannot waive the native
+        # connector's opening or shift the datum twice on the moving board.
+        port=profile if kind=="face" else _profile(study,item,axes,"face",None,(0.,0.))
+        native,front,minimum,previous,where=port
+        if where=="review":
+            native[0]+=delta
+            native[2]+=delta
+            old=previous
+            profile=(face,front if kind=="tool" else start,minimum,old,origin)
+            aperture=[(min if i<2 else max)(a,b) for i,(a,b) in enumerate(zip(native,face))]
+        else:
+            aperture=list(face)
         row = _route(study,facets,profile,targets,item,axes,settings)
-        row.update(static=item["state"],static_margin_mm=item["margin_mm"],
+        row.update(window_face_mm=aperture,static=item["state"],static_margin_mm=item["margin_mm"],
                    fixed_range_mm=None,fixed_margin_mm=None,fixed_ok=None)
         if old:
             pad = row["required_mm"]
-            margins = [a-b if i<2 else b-a for i,(a,b) in enumerate(zip(face,old))]
+            margins = [a-b if i<2 else b-a for i,(a,b) in enumerate(zip(aperture,old))]
             row["fixed_margin_mm"] = min(margins)
             row["fixed_ok"] = min(margins) >= pad-1e-8
             lo, hi = delta+pad-margins[0], delta+margins[2]-pad

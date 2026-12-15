@@ -93,6 +93,17 @@ def _trace(trace):
 <p>每格为一个采样点，悬停查看该档结果。仅固定当前壳体，无连续区间保证。参考窗单独作投影对比，综合行不计这两项。A 版仍须单独核对。</p>"""
 
 
+def _assembly(job):
+    from .service_view import scene,projection,render
+    data=job.report["after"]
+    index=next((i for i,r in enumerate(data["rows"]) if r["board"]=="B"),0)
+    model=scene(job.proposal.window if job.proposal else job.study,data,index)
+    camera=projection(model,700,456,20,28,1.53)
+    payload=base64.b64encode(render(model,camera,"xray")).decode("ascii")
+    name=model.board+" 版" if model.board else "共用"
+    return f'<figure><img alt="装配预览" src="data:image/png;base64,{payload}"><figcaption>{name}装配预览　蓝色为 {esc(model.ref)}</figcaption></figure>'
+
+
 def summary_html(job,saved,trace=None):
     d=job.report
     data=d["after"]
@@ -125,21 +136,22 @@ def summary_html(job,saved,trace=None):
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>联动复核 · {esc(data['ref'])}</title>
 <style>body{{margin:auto;max-width:1100px;padding:3vw;color:#142d45;font:15px/1.6 "Microsoft YaHei UI",sans-serif}}
-h1{{font-size:26px;margin:12px 0}}h2{{font-size:18px;margin:26px 0 8px}}p,small{{color:#466078}}a{{color:#0e579f}}
+figure{{margin:0;width:326px;max-width:100%;text-align:center}}figure img{{width:100%}}figcaption{{font-size:13px;color:#264565}}
+header>div{{flex:1;min-width:min(360px,100%)}}h1{{font-size:26px;margin:12px 0}}h2{{font-size:18px;margin:26px 0 8px}}p,small{{color:#466078}}a{{color:#0e579f}}
 svg{{width:275px;max-width:100%;background:#f5f8fb}}header{{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;padding-top:10px}}
 section{{overflow:auto}}table{{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}}
 td,th{{padding:10px 8px;text-align:left;border-bottom:1px solid #dbe3ea}}th{{white-space:nowrap;color:#455e75}}
 .bar{{display:flex;gap:1px;height:17px;min-width:248px;print-color-adjust:exact}}.bar span:hover{{outline:1px solid #15283e}}
 tr{{break-inside:avoid}}img{{display:block}}small{{overflow-wrap:anywhere}}@media print{{section{{overflow:visible}}table{{font-size:10pt}}}}</style>
-<main><strong>钣金协同工作台　／　板壳校核　·　{d['version']}</strong>
+<main><strong>钣金协同工作台　／　板壳校核　·　{d['version']}　　几何复核　·　尚未实物验证</strong>
 <header><div><h1>{esc(data['ref'])}　{title}</h1><p>{origin}　·　{mode}　·　{notes}<br>
 {MODES[s['kind']]}　{esc(s['direction'])}　·　B 版沿 {data['axes'][0]} 试移 {s['move_b']:+.3f} mm<br>
 静态包络对壳 {data['static_counts'].get('clear',0)} / {sum(data['static_counts'].values())} 项满足　·　切除 {d['removed_mm3']:.2f} mm³</p>
-<a href="shell.stl">结果壳体</a>　<a href="window-{data['axes']}.dxf">开口投影参考</a>　<a href="service.json">复算记录</a></div>{_draw(data)}</header>
+<a href="shell.stl">结果壳体</a>　<a href="window-{data['axes']}.dxf">开口投影参考</a>　<a href="service.json">复算记录</a></div>{_assembly(job)}{_draw(data)}</header>
 <h2>操作通道　·　mm</h2><section><table><thead><tr><th>版本</th><th>本体静态</th><th>原壳 → 当前壳</th><th>原壳首触行程</th><th>本体与邻件 · XYZ</th><th>量规与邻件</th><th>窗边预留</th></tr></thead>
 <tbody>{rows}</tbody></table></section>
 <p>行程从元件工作面沿标定方向向外，预留不足时显示外扩量规的首触。灰色虚线为 A 版或共用件，蓝色为 B 版。开口图只供投影参考。邻件按实际量规检查，不含额外窗边预留。器件间检查基于轴对齐包络，板边只按 XY 外廓范围提示，不推断引脚安装或布线。</p>
 {_trace(trace)}<h2>试件变更　·　已导出 {len(saved)} 块</h2><section><table><thead><tr><th>试件</th><th>验证区域</th><th>外廓 mm</th><th>处理建议</th><th>文件</th></tr></thead>
-<tbody>{areas}</tbody></table></section><p>{conditions}。允许沿用仅指装配位置与三角网格一致。换工艺或配合件需重新确认。</p>
+<tbody>{areas}</tbody></table></section><p>{conditions}。{"已根据开口自动选择局部范围。" if d["auto_zone"] else "使用指定的区域范围。"}允许沿用仅指装配位置与三角网格一致。换工艺或配合件需重新确认。</p>
 <p>仅所选闭壳、同版及共用的已知包络，直线扫掠。未验证线缆弯曲、旋转、未建模零件、强度、密封、加工和实物装配。</p>
 <small>依据 {job.stamp}</small></main></html>"""

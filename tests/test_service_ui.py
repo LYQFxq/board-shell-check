@@ -297,3 +297,102 @@ class ServiceUI(unittest.TestCase):
         self.wait(p)
         self.assertIsNone(p.trace)
         self.assertIn("步长",p.status.get())
+
+    def test_3d_keeps_zoom_and_drops_the_previous_cut_when_inputs_change(self):
+        from types import SimpleNamespace as Event
+        p=self.start()
+        p.model_btn.invoke()
+        self.wait(p)
+        p.display_btn.invoke()
+        self.wait_render(p)
+        self.assertTrue(p.volume)
+        self.assertIs(p.model3d.triangles,p.job.proposal.window.mesh["triangles_mm"])
+        zoom=p.scale3d
+        yaw,pitch=p.angles
+        p.grab_scene(Event(x=20,y=30))
+        p.drag_scene(Event(x=100,y=30))
+        p.release_scene()
+        self.wait_render(p)
+        self.assertEqual(zoom,p.scale3d)
+        self.assertNotEqual(yaw,p.angles[0])
+        self.assertEqual(pitch,p.angles[1])
+        p.zoom_scene(Event(delta=120))
+        self.assertGreater(p.scale3d,zoom)
+        p.original_view.invoke()
+        self.wait_render(p)
+        self.assertIs(p.model3d.triangles,p.study.mesh["triangles_mm"])
+        p.table.selection_set("0")
+        self.wait_render(p)
+        self.assertEqual(p.model3d.board,"A")
+        p.v["move"].set("2")
+        self.assertTrue(p.model3d is None)
+        self.assertTrue(p.rendered_image is None)
+        p.back_button.invoke()
+        self.root.update()
+        self.assertFalse(self.errors)
+
+    def wait_render(self,p):
+        stop=time.monotonic()+20
+        self.root.update()
+        while (p.frame_timer or p.painting) and time.monotonic()<stop:
+            self.root.update()
+            time.sleep(.01)
+        self.root.update()
+        self.assertFalse(self.errors,self.errors)
+        self.assertIsNotNone(p.rendered_image,p.status.get())
+
+    def test_stale_input_cannot_open_measurement_dialog_or_keep_a_trial_alive(self):
+        import shutil
+        from board_shell.ui_service import open_service
+        shell=self.dest/"case.stl"
+        shutil.copyfile(ROOT/"samples/curved/dome-clear.stl",shell)
+        p=open_service(self.app,path=shell,review=ROOT/"samples/layout/dual")
+        p.output_parent=self.dest/"out"
+        p.note_folder=self.dest/"private-notes"
+        self.wait(p)
+        p.model_btn.invoke()
+        self.wait(p)
+        p.trials_btn.invoke()
+        shell.write_bytes(b"new revision")
+        p.notes_btn.invoke()
+        self.wait(p)
+        self.assertEqual(p.tab,"check")
+        self.assertIn("变化",p.status.get())
+        self.assertTrue(p.job is None)
+        self.assertTrue(p.note_apply.instate(["disabled"]))
+        self.assertFalse(p.note_folder.exists())
+
+    def test_fit_trial_is_explicit_and_rechecks_the_proposed_size_without_overwrite(self):
+        # Synthetic UI input exists only in this temporary directory and is not a physical test.
+        p=self.start()
+        p.model_btn.invoke()
+        self.wait(p)
+        p.notes_btn.invoke()
+        self.assertEqual(p.nkey.get(),"Z05")
+        for key,value in dict(machine="单元测试设备",material="PLA",orientation="前窗朝上",
+                              mate="虚拟量规",layer_mm=".2",purpose="自动化回归，无实物",
+                              actual="14.32",limit=".15",fit="偏紧").items():
+            p.nv[key].set(value)
+        p.confirmed.set(True)
+        p.origin_change()
+        p.note_save.invoke()
+        self.wait(p)
+        self.assertTrue(p.note_apply.instate(["!disabled"]),p.note_status.get())
+        p.nv["material"].set("ABS")
+        self.assertTrue(p.note_apply.instate(["disabled"]))
+        p.use_process()
+        self.assertTrue(p.note_apply.instate(["!disabled"]))
+        p.note_apply.invoke()
+        self.wait(p)
+        self.assertEqual(p.tab,"check")
+        self.assertEqual(p.result["window_mm"],[34.14,7.6,48.94,25.4])
+        self.assertTrue(p.job is None)
+        p.model_btn.invoke()
+        self.wait(p)
+        self.assertEqual(p.job.report["physical_test"],"pending")
+        p.notes_btn.invoke()
+        self.wait(p)
+        self.assertFalse(p.confirmed.get())
+        self.assertEqual(p.nv["actual"].get(),"")
+        self.assertIn("重新生成",p.note_status.get())
+        self.assertTrue(p.note_apply.instate(["disabled"]))

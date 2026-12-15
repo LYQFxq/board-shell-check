@@ -123,7 +123,7 @@ class Workshop:
         self.draft_key=(self.job.stamp,key,self.metric_id())
         draft=self.drafts.get(self.draft_key,{})
         dims=measurements(self.job,key)
-        size=dims[self.metric_id()]
+        self.design_size=size=dims[self.metric_id()]
         self.expected.set(f"设计值   {size:.3f} mm")
         for k in ("actual","limit","comment"):
             self.nv[k].set(draft.get(k,""))
@@ -139,8 +139,7 @@ class Workshop:
             return
         self.note_delta.set("请填写实际尺寸和允许偏差")
         try:
-            metric=self.metric_id()
-            n=measurements(self.job,self.nkey.get())[metric]
+            n=self.design_size
             d=float(self.nv["actual"].get())-n
             t=float(self.nv["limit"].get())
             if 0<=t<=1000 and 0<d+n<=20000:
@@ -153,8 +152,9 @@ class Workshop:
     def write_note(self):
         if self.busy or not self.job or self.tab!="notes":
             return
+        if not self.valid_job():
+            return
         try:
-            self.verify_source()
             values={k:v.get() for k,v in self.nv.items()}
             fit=next(k for k,v in FITS.items() if v==values["fit"])
             data=capture(self.job,self.nkey.get(),self.metric_id(),values["actual"],values["limit"],
@@ -282,8 +282,9 @@ class Workshop:
         if self.busy or not self.job or self.tab!="notes" or self.history_index is None:
             return
         path,old=self.history[self.history_index]
+        if not self.valid_job():
+            return
         try:
-            self.verify_source()
             n=load_note(path)
             if n!=old or self.metric_id()!=n["metric"]:
                 raise ValidationError("记录已变化，请刷新后核对。")
@@ -295,5 +296,5 @@ class Workshop:
         self.switch("check")
         for key,num in zip(("extra_u","extra_v"),opts["extra"]):
             self.v[key].set(str(round(num,8)))
+        self.followup_text="已带入补偿试算。请核对候选开口并试开副本，原模型未修改。"
         self.check()
-        self.identity_text="已带入补偿试算。请核对候选开口并试开副本，原模型未修改。"

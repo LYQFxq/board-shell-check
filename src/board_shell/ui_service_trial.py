@@ -109,6 +109,8 @@ class Trials:
             return
         if tab==self.tab:
             return
+        if tab!="check" and not self.valid_job():
+            return
         if tab=="zones" and self.areas is None:
             if not self.result:
                 self.note("请先检查工作面，再确定需要验证的区域。",AMBER)
@@ -358,7 +360,7 @@ class Trials:
         cv.create_image(width/2,height/2,image=self.photo)
 
     def show_export(self):
-        if self.job and self.paths:
+        if self.job and self.paths and self.valid_job():
             try:
                 self.verify_source()
                 verify_saved(self.job,self.paths["record"],self.saved_manifest)

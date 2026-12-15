@@ -142,7 +142,8 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         areas=[dict(label=v["label"],box=v["box"]) for v in r["zones"]]
         options=r["before"]["settings"]
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
-        job=plan(s,r["before"]["ref"],workspace,zones=areas,open_copy=r["opened"],baseline=baseline,**options)
+        job=plan(s,r["before"]["ref"],workspace,zones=None if r["auto_zone"] else areas,
+                 open_copy=r["opened"],baseline=baseline,**options)
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
             _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))
         verify_saved(job,path,expected)

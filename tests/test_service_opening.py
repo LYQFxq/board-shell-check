@@ -43,3 +43,18 @@ class WindowTests(unittest.TestCase):
                 plan = open_window(self.pair,before)
                 self.assertEqual(plan.window.blade_mm[3],expected)
                 self.assertTrue(all(r["shell"]=="clear" for r in plan.after["rows"]))
+
+    def test_a_smaller_tool_never_erases_the_reviewed_window_requirement(self):
+        base=assess(self.pair,"J1",move_b=.5)
+        small=assess(self.pair,"J1",kind="tool",size=[5.,6.],move_b=.5)
+        self.assertEqual(small["window_mm"],base["window_mm"])
+        self.assertEqual(small["rows"][1]["required_mm"],.70)
+        self.assertTrue(small["rows"][1]["reference_window_mm"])
+        self.assertFalse(small["rows"][1]["fixed_ok"])
+        self.assertAlmostEqual(small["rows"][1]["datum_mm"][0],43.54,places=4)
+        large=assess(self.pair,"J1",kind="tool",size=[15.,10.],offset=[1.,1.])
+        self.assertGreater(large["window_mm"][2],base["window_mm"][2])
+        self.assertTrue(all(i["window_face_mm"][0]<=i["face_mm"][0] for i in large["rows"]))
+        result=open_window(self.pair,small)
+        self.assertTrue(all(r["state"]=="clear" for r in result.after["rows"]))
+        self.assertTrue(all(r["shell"]=="clear" for r in assess(result.window,"J1",move_b=.5)["rows"]))

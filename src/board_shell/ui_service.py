@@ -12,12 +12,12 @@ from .core import ValidationError
 from .curve_fit import STATES
 from .curve_study import analyse
 from .service import assess,LABEL
-from .service_layout import suggested_zone
 from .service_project import plan,demo_zones
 from .service_report import MODES,peer_text,body_text,verdict
 from .service_export import save, load_record
 from .ui_service_sources import Sources, sources
 from .ui_service_sweep import Range,controls as range_controls
+from .ui_service_view import Inspector,view_controls
 from .ui_service_form import build
 from .ui_service_notes import Workshop,note_controls
 from .ui_service_trial import Trials,trial_controls
@@ -38,7 +38,7 @@ def _fmt(x):
     return "—" if x is None else f"{x:.2f}"
 
 
-class ServicePage(Trials,Workshop,Sources,Range):
+class ServicePage(Trials,Workshop,Sources,Range,Inspector):
     draw=draw
 
     def __init__(self,app):
@@ -64,7 +64,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
                                     "move","reserve","extra_u","extra_v")}
         for k,v in dict(mode=MODES["face"],direction="-Y",width="5",height="5").items():
             self.v[k].set(v)
-        self.identity_text=""
+        self.identity_text=self.followup_text=""
         self.status,self.source_label,self.headline,self.detail=s(),s(),s(),s()
         self.hint,self.explanation,self.tool_hint=s(),s(),s()
         self.move_title,self.range_text,self.reserve_hint=s(),s(),s()
@@ -73,6 +73,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
         note_controls(self)
         sources(self)
         range_controls(self)
+        view_controls(self)
         self.notes_btn.pack_configure(before=self.trials_btn)
         self.sweep_btn.pack_configure(after=self.trials_btn)
         self.check_tab.pack_configure(after=self.sweep_btn)
@@ -138,7 +139,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
         self.sync()
 
     def min_gap(self):
-        if self.study and self.study.proof and self.v["mode"].get()==MODES["face"] and self.v["direction"].get()=="-Y":
+        if self.study and self.study.proof and self.v["direction"].get()=="-Y":
             return max([b["port"]["required_clearance_mm"] for b in self.study.proof.reference.boards.values()
                         if b["port"]["ref"]==self.v["ref"].get()]+[0.])
         return 0.
@@ -148,6 +149,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
             self.note("请等当前操作完成后返回。",AMBER)
             return False
         self.active=False
+        self.revoke_frame()
         if self.paint_id:
             self.top.after_cancel(self.paint_id)
             self.paint_id=None
@@ -167,6 +169,19 @@ class ServicePage(Trials,Workshop,Sources,Range):
             self.guard()
         if self.study:
             self.study.verify()
+
+    def valid_job(self):
+        try:
+            self.verify_source()
+            if self.job:
+                self.job.verify()
+            return True
+        except (OSError,ValueError) as exc:
+            if self.tab!="check":
+                self.switch("check")
+            self.clear()
+            self.note(str(exc)+" 请更新来源后再试。",RED)
+            return False
 
     def note(self,msg,color=MUTED):
         self.status.set(str(msg))
@@ -222,6 +237,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
         if self.tab in ("notes","sweep"):
             self.switch("check")
         self.clear_trace()
+        self.revoke_frame()
         self.result=self.job=self.paths=None
         self.headline.set("等待检查" if self.study else "读取装配依据")
         self.detail.set("")
@@ -276,6 +292,7 @@ class ServicePage(Trials,Workshop,Sources,Range):
         self.zone_sync(ready)
         self.note_sync(ready)
         self.range_sync(ready,has_b)
+        self.view_sync(ready)
 
     def edited(self,key):
         if self.syncing or not self.active or self.busy:
@@ -349,9 +366,9 @@ class ServicePage(Trials,Workshop,Sources,Range):
             return
         ref,options=self.params()
         self.clear()
+        areas=self.areas if self.custom_areas or (self.demo and ref=="J1" and options["direction"]=="-Y") else None
         def task():
             self.verify_source()
-            areas=self.areas or [suggested_zone(self.study,assess(self.study,ref,**options))]
             return plan(self.study,ref,self.workspace,open_copy=opening,baseline=self.baseline,zones=areas,**options)
         def done(job):
             self.job=job
@@ -406,7 +423,8 @@ class ServicePage(Trials,Workshop,Sources,Range):
             self.range_text.set("参考窗余量不足" if b["reference_window_mm"] else "没有关联的参考窗")
         self.table.selection_set(str(self.index))
         self.focus_row()
-        self.note(self.identity_text or "图中蓝色为量规。选下方版次查看对应剖面，原壳与参考窗分开判断。")
+        self.note(self.followup_text or self.identity_text or "图中蓝色为量规。选下方版次查看对应剖面，原壳与参考窗分开判断。")
+        self.followup_text=""
         self.sync()
 
     def auto_size(self,row):

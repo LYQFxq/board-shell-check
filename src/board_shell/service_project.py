@@ -103,7 +103,27 @@ class Plan:
                 raise ValidationError("局部试件数据已更改，请重新生成。")
 
 
-def _measure_regions(folder, old_bytes, new_bytes, zone_list):
+def _auto_area(study,before,proposal):
+    """Try whole-millimetre cuts around the removed wall, not the entire cavity."""
+    from math import floor,ceil
+    from .service_layout import suggested_zone
+    zone=suggested_zone(study,before)
+    if proposal:
+        direction=before["settings"]["direction"]
+        k="XYZ".index(direction[1])
+        removed=proposal.window.removed_bounds
+        for rim in (6,7,5,8):
+            box=[(floor if i<3 else ceil)(v) for i,v in enumerate(zone["box"])]
+            if direction[0]=="-":
+                box[k+3]=min(box[k+3],ceil(removed["max"][k]+rim))
+            else:
+                box[k]=max(box[k],floor(removed["min"][k]-rim))
+            if all(box[i]<removed["min"][i] and box[i+3]>removed["max"][i] for i in range(3)):
+                yield dict(zone,box=box)
+    yield zone
+
+
+def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
     old = folder/"before.stl"
     new = folder/"shell.stl"
     original = None
@@ -112,6 +132,23 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list):
         original = inspect_part(old,"mm")
     new.write_bytes(new_bytes)
     current = inspect_part(new,"mm")
+    if auto is not None:
+        # Probe auto candidates only. Never widen or shift a human-specified box.
+        fallback=None
+        for candidate in auto:
+            test=regions([candidate])
+            if fallback is None:
+                fallback=test
+            try:
+                _crop(current,test[0]["box"])
+                if original:
+                    _crop(original,test[0]["box"])
+            except ValidationError:
+                continue
+            zone_list=test
+            break
+        else:
+            zone_list=fallback
     rows, trials = [],{}
     for i,zone in enumerate(zone_list,1):
         key = f"Z{i:02}"
@@ -142,7 +179,7 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list):
 
 def plan(study,ref,workspace,*,zones,open_copy=False,baseline=None,**options):
     """Only the two poses explicitly supplied are compared. Never infer an offset."""
-    zone_list = regions(zones)
+    zone_list = regions(zones) if zones is not None else None
     if type(open_copy) is not bool:
         raise ValidationError("请明确是否试开窗口。")
     before = assess(study,ref,**options)
@@ -167,14 +204,15 @@ def plan(study,ref,workspace,*,zones,open_copy=False,baseline=None,**options):
                   manual=context["manual"],before=before,after=after,
                   baseline_sha256=digest(old_bytes) if old_bytes is not None else None,
                   baseline_kind="file" if baseline else "source" if proposal else "none",
-                  opened=bool(proposal),physical_test="pending",
+                  auto_zone=zones is None,opened=bool(proposal),physical_test="pending",
                   blade_mm=proposal.window.blade_mm if proposal else None,
                   removed_bounds=proposal.window.removed_bounds if proposal else None,
                   removed_mm3=proposal.window.removed_mm3 if proposal else 0.)
     workspace = Path(workspace)
     workspace.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=workspace,prefix=".service-") as root:
-        rows,trials = _measure_regions(Path(root),old_bytes,shell,zone_list)
+        auto=_auto_area(study,before,proposal) if zones is None else None
+        rows,trials = _measure_regions(Path(root),old_bytes,shell,zone_list,auto)
     report.update(zones=rows,counts=dict(Counter(r["action"] for r in rows)))
     job = Plan(study,report,shell,trials,proposal,fingerprint(report),baseline)
     job.verify()
