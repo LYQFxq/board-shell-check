@@ -56,6 +56,8 @@ $startLayout = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动元件排布.cmd'),$startLayout,[Text.UTF8Encoding]::new($false))
 $startAir = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --thermal-ui')
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动散热案例.cmd'),$startAir,[Text.UTF8Encoding]::new($false))
+$startService = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --service-ui')
+[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动联动验证.cmd'),$startService,[Text.UTF8Encoding]::new($false))
 $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --curve-ui')
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动曲面试装.cmd'),$startCurve,[Text.UTF8Encoding]::new($false))
 Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"

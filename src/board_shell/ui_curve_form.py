@@ -44,6 +44,7 @@ def build(w):
     w.status_label.pack(side="left",fill="x",expand=True)
     w.status_label.bind("<Configure>",lambda e:w.status_label.configure(wraplength=max(250,e.width-p(6))))
     w.export_btn=btn(foot,"导出离线 3D",w.export,"Action","right")
+    w.service_btn=btn(foot,"检查通道",w.service,"Tint","right")
     w.open_btn=btn(foot,"查看报告",w.show,"Tint","right")
     btn(foot,"输出目录",w.folder,"Compact","right")
     w.progress=ttk.Progressbar(w.page,mode="indeterminate")

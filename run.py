@@ -36,6 +36,7 @@ def main():
         return trials(sys.argv[2:])
     parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
     parser.add_argument("--version", action="store_true")
+    parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
     parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
     parser.add_argument("--trial-stl",type=Path,help="直接在局部试打中读取单件毫米 STL")
     parser.add_argument("--curve-stl",type=Path,help="通过曲面试装读取指定的毫米 STL")
@@ -65,6 +66,8 @@ def main():
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     args = parser.parse_args()
+    if args.service_ui and len(sys.argv)!=2:
+        parser.error("请单独使用 --service-ui。")
     if (args.curve_ui and len(sys.argv)!=2) or (args.curve_stl and (len(sys.argv)!=3 or sys.argv[1]!="--curve-stl")):
         parser.error("请单独使用 --curve-ui 或 --curve-stl 毫米文件路径。")
     if (args.layout_ui or args.thermal_ui) and len(sys.argv) != 2:
@@ -254,6 +257,9 @@ def execute(args, parser):
     if args.trial_ui or args.trial_stl:
         from board_shell.ui_print import open_print
         root.after_idle(lambda:open_print(app,mm_path=args.trial_stl))
+    if args.service_ui:
+        from board_shell.ui_service import open_service
+        root.after_idle(lambda:open_service(app))
     if args.curve_ui or args.curve_stl:
         from board_shell.ui_curve import open_curve
         root.after_idle(lambda:open_curve(app,args.curve_stl))

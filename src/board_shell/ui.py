@@ -133,6 +133,8 @@ class App:
         self.print_page = None
         self.layout_page = None
         self.curve_page = None
+        self.service_page = None
+        self.root.bind("<F4>",self._page_shortcut)
         self.root.bind("<F5>",self._page_shortcut)
         self.root.bind("<F6>",self._page_shortcut)
         self.root.bind("<F7>",self._page_shortcut)
@@ -154,8 +156,22 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _page_shortcut(self,event):
+        link=getattr(self,"service_page",None)
+        if link and not self.print_page:
+            if not link.busy:
+                if event.keysym=="F4":
+                    link.close()
+                elif event.keysym=="Return" and link.tab=="check":
+                    link.check_btn.invoke()
+                elif event.keysym=="s":
+                    (link.note_save if link.tab=="notes" else link.export_btn).invoke()
+            return "break"
+        if event.keysym=="F4":
+            if not self.layout_page and not self.curve_page and not self.print_page and not (self.joint_window and self.joint_window.active):
+                self.service_button.invoke()
+            return "break"
         layout=getattr(self,"layout_page",None)
-        if layout:
+        if layout and not self.print_page:
             if layout.busy:
                 return "break"
             if layout.editor:
@@ -2453,13 +2469,15 @@ class App:
         return paths
 
     def close(self):
-        if getattr(self,"layout_page",None) and not self.layout_page.close():
-            return
         if getattr(self,"print_page",None):
             if self.print_page.busy:
                 self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")
                 return
             self.print_page.close()
+        if getattr(self,"service_page",None) and not self.service_page.close():
+            return
+        if getattr(self,"layout_page",None) and not self.layout_page.close():
+            return
         if getattr(self,"curve_page",None) and not self.curve_page.close():
             return
         if getattr(self,"joint_window",None) and self.joint_window.busy:

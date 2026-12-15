@@ -62,6 +62,29 @@ def _neighbors(rows, me, box, k, sign, start):
     return sorted(hits, key=lambda x:(x["travel_mm"],x["ref"]))
 
 
+def _body_contacts(targets,item):
+    """Positive-volume overlaps at rest only. A support face may intentionally touch."""
+    box=item["box"]
+    conflicts=[]
+    mount="unrated"
+    for other in targets:
+        if other is item or item["board"] and other["board"] not in ("",item["board"]):
+            continue
+        b=other["box"]
+        overlap=[min(b[j+3],box[j+3])-max(b[j],box[j]) for j in range(3)]
+        if item["board"] and other["board"]==item["board"] and other["ref"]=="PCB":
+            mount=("outside" if min(overlap[:2])<=1e-7 else
+                   "overhang" if any(box[i]<b[i]-1e-7 or box[i+3]>b[i+3]+1e-7 for i in (0,1))
+                   else "within")
+        # A placed component normally rests on a PCB plane. Only positive penetration
+        # beyond STL precision is a body conflict there. Lateral tangency needs review.
+        support="PCB" in (item["ref"],other["ref"]) and abs(overlap[2])<=GUARD
+        if min(overlap)>=-GUARD and not support:
+            conflicts.append(dict(board=other["board"],ref=other["ref"],overlap_mm=overlap,box_mm=b,
+                                  state="blocked" if min(overlap)>GUARD else "touch"))
+    return conflicts,mount
+
+
 def _profile(study, item, axes, kind, size, offset):
     u, v, k, sign = axes
     b = item["box"]
@@ -100,11 +123,17 @@ def _route(study, facets, dimensions, targets, item, axes, settings):
     pad = max(floor, settings["reserve"])
     shell,dist,pt = _shell(facets,bounds,box,pad,k,sign,start)
     near = _neighbors(targets,item,box,k,sign,start)
-    states = [shell]+[h["state"] for h in near]
+    conflicts,mount=_body_contacts(targets,item)
+    static={"hit":"blocked","inside":"blocked","outside":"unknown"}.get(item["state"],item["state"])
+    states = [shell,static]+[h["state"] for h in near]
+    states.extend(h["state"] for h in conflicts)
+    if mount in ("overhang","outside"):
+        states.append("unknown")
     state = next(k for k in ("blocked","unknown","tight","touch","clear") if k in states)
     datum = [0.]*3
     datum[u],datum[v],datum[k] = (face[0]+face[2])/2,(face[1]+face[3])/2,start
     return dict(board=item["board"],ref=item["ref"],source=source,shell=shell,peer_hits=near,state=state,
+                body_conflicts=conflicts,mounting=mount,
                 travel_mm=dist,point_mm=pt,datum_mm=datum,sweep_mm=box,body_mm=item["box"],
                 face_mm=face,required_mm=pad,reference_window_mm=old)
 
@@ -125,6 +154,15 @@ def _window(rows):
 def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.), reserve=0., move_b=0., extra=(0.,0.)):
     """Assess alternate boards independently. A shared manual obstacle applies to both."""
     study.verify()
+    result=_evaluate(study,_facets(study.mesh),ref,direction=direction,kind=kind,size=size,offset=offset,
+                     reserve=reserve,move_b=move_b,extra=extra)
+    study.verify()
+    return result
+
+
+def _evaluate(study,facets,ref,*,direction="-Y",kind="face",size=None,offset=(0.,0.),reserve=0.,
+              move_b=0.,extra=(0.,0.),only_b=False):
+    """The caller verifies the inputs once at each boundary of a transaction."""
     ref = caption(ref,"位号")
     if direction not in ("-X","+X","-Y","+Y","-Z","+Z") or kind not in ("face","tool","extract"):
         raise ValidationError("请选择工作面方向和操作类型。")
@@ -145,7 +183,8 @@ def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.)
     move = settings["move_b"]
     if move and (ref=="PCB" or not any(r["board"]=="B" for r in items)):
         raise ValidationError("只能试移 B 版元件，不移动 PCB 或装配基准。")
-    facets = _facets(study.mesh)
+    if only_b and (ref=="PCB" or not any(r["board"]=="B" for r in items)):
+        raise ValidationError("反查需要选择可试移的 B 版元件。")
     counts = Counter(r["state"] for r in targets)
     if move:
         targets = list(targets)
@@ -161,6 +200,8 @@ def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.)
         items = [r for r in targets if r["ref"] == ref]
     rows = []
     for item in items:
+        if only_b and item["board"]!="B":
+            continue
         profile = _profile(study,item,axes,kind,size,offset)
         face, start, floor, old, origin = profile
         delta = move if item["board"]=="B" else 0.
@@ -184,6 +225,5 @@ def assess(study, ref, *, direction="-Y", kind="face", size=None, offset=(0.,0.)
     for i,a in enumerate(settings["extra"]):
         window[i] = _snap(window[i]-a/2,up=False)
         window[i+2] = _snap(window[i+2]+a/2,up=True)
-    study.verify()
     return dict(axes="XYZ".replace(direction[1],""), rows=rows, window_mm=window,
                 ref=ref,settings=settings,static_counts=dict(+counts),hypothesis=bool(move))

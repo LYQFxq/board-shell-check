@@ -24,7 +24,7 @@ from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
 
 
 def open_layout(app,joint=None,*,sample="lid"):
-    if app.busy or getattr(app,"print_page",None) or (joint and joint.busy):
+    if app.busy or getattr(app,"print_page",None) or getattr(app,"service_page",None) or (joint and joint.busy):
         return None
     if getattr(app,"layout_page",None):
         return app.layout_page
@@ -409,6 +409,7 @@ class LayoutPage(Actions):
         enable(self.folder_button,self.last is not None)
         enable(self.solve_button,bool(self.rows))
         enable(self.export_button,bool(self.rows))
+        enable(self.service_btn,bool(self.rows))
         self.export_button.configure(text="导出问题报告" if self.report and not self.report["passed"] and not self.dirty else "导出复核包")
         for i,b in enumerate(self.opt_buttons):
             enable(b,i<len(self.options))

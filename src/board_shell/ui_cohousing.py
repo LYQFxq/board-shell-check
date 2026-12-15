@@ -39,6 +39,7 @@ class JointWindow:
         self.active = False
         self.print_after_save = False
         self.layout_after_save = False
+        self.service_after_save = False
         self.pinned = False
         self.main_cli = app.exe_var.get()
         self.events = queue.Queue()
@@ -426,6 +427,7 @@ class JointWindow:
         if self.busy or not self.result or self.result["status"]!="pass":
             self.print_button.state(["disabled"])
             self.layout_button.state(["disabled"])
+            self.service_button.state(["disabled"])
         if not self.last or self.busy:
             self.open_button.state(["disabled"])
             self.dir_button.state(["disabled"])
@@ -563,6 +565,18 @@ class JointWindow:
         q = self.events
         self.start("read",lambda:capture(s,cli,workspace,lambda line:q.put(("status",line))))
 
+    def service_study(self):
+        if self.busy or not self.result or self.result["status"]!="pass" or not self.verify_current():
+            return
+        if self.narrow:
+            self.toggle_size()
+        if not self.last:
+            self.service_after_save=True
+            self.save()
+        elif self.report_current():
+            from .ui_service import open_service
+            open_service(self.app,path=self.last/"revised-tray.stl",review=self.last,guard=self.pair.verify)
+
     def layout_study(self):
         if self.busy or not self.result or self.result["status"]!="pass" or not self.verify_current():
             return
@@ -620,6 +634,7 @@ class JointWindow:
             self.busy = False
             self.meter.stop()
             self.print_after_save = False
+            self.service_after_save = False
             self.layout_after_save = False
             self.reset("后台任务未启动，请重试。"+str(exc))
             return
@@ -644,13 +659,17 @@ class JointWindow:
                 summary,self.last,self.report_hashes = data
                 self.status.set("已回读并保存试件与两版复核。" if summary["status"]=="pass" else "已保存诊断，未生成模型。")
                 self.sync()
-                if self.layout_after_save:
+                if self.service_after_save:
+                    self.service_after_save = False
+                    self.service_study()
+                elif self.layout_after_save:
                     self.layout_after_save = False
                     self.layout_study()
                 elif self.print_after_save:
                     self.print_after_save = False
                     self.print_study()
             else:
+                self.service_after_save = False
                 self.layout_after_save = False
                 self.print_after_save = False
                 self.reset(data+" 请核对输入后重新读取。")

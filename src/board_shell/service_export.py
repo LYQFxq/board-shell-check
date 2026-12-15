@@ -7,7 +7,8 @@ import tempfile
 from .core import ValidationError,read_dxf
 from .curve_study import analyse
 from .input_guard import check_destination,read_object
-from .module_library import fields
+from .module_library import fields,vec
+from .service_sweep import scan
 from .service_project import plan,digest,fingerprint
 from .shared_export import _drawing,_quad
 from .trial import inspect_part
@@ -20,7 +21,7 @@ def _write(path,data):
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2,allow_nan=False)+"\n","utf8",newline="\n")
 
 
-def _generate(job,folder,changed_only):
+def _generate(job,folder,changed_only,sweep=None):
     job.verify()
     if type(changed_only) is not bool:
         raise ValidationError("请明确导出全部试件或仅导出需打印区。")
@@ -55,16 +56,25 @@ def _generate(job,folder,changed_only):
         saved.append(key)
     areas=[dict(label=r["label"],box=r["box"]) for r in report["zones"]]
     _write(folder/"zones.json",dict(schema="board-shell/service-zones-1",units="mm",zones=areas))
-    (folder/names["html"]).write_text(summary_html(job,saved),"utf8",newline="\n")
+    trace=None
+    if sweep is not None:
+        sweep=vec(sweep,3,"反查范围")
+        state=report["after"]
+        model=job.proposal.window if job.proposal else job.study
+        trace=scan(model,state["ref"],*sweep,**state["settings"])
+        _write(folder/"sweep.json",trace)
+    (folder/names["html"]).write_text(summary_html(job,saved,trace),"utf8",newline="\n")
     hashes={file.relative_to(folder).as_posix():digest(file.read_bytes())
             for file in sorted(folder.rglob("*")) if file.is_file()}
     record=dict(result=report,stamp=job.stamp,changed_only=changed_only,exported=saved,files=hashes)
+    if sweep is not None:
+        record["sweep"]=sweep
     _write(folder/names["record"],record)
     job.verify()
     return names,record
 
 
-def save(job,destination,*,changed_only=False):
+def save(job,destination,*,changed_only=False,sweep=None):
     target=Path(destination).absolute()
     check_destination(target,[job.study.path,job.baseline])
     if os.path.lexists(target):
@@ -73,18 +83,20 @@ def save(job,destination,*,changed_only=False):
     with tempfile.TemporaryDirectory(dir=target.parent,prefix=".publish-") as td:
         stage=Path(td)/"result"
         stage.mkdir()
-        names,_=_generate(job,stage,changed_only)
+        names,_=_generate(job,stage,changed_only,sweep)
         if os.path.lexists(target):
             raise ValidationError("目标目录已有数据，请改用新位置。")
         stage.rename(target)
     return {k:target/n for k,n in names.items()}
 
 
-def _read(path):
+def load_record(path):
     if path.stat().st_size>8*1024**2:
         raise ValidationError("联动记录超过 8 MB。")
     meta=read_object(path.read_bytes(),"联动记录")
-    fields(meta,("result","stamp","changed_only","exported","files"))
+    fields(meta,("result","stamp","changed_only","exported","files","sweep"))
+    if type(meta.get("changed_only")) is not bool or not isinstance(meta.get("exported"),list) or not isinstance(meta.get("files"),dict):
+        raise ValidationError("导出清单字段不完整。")
     r=meta.get("result")
     if not isinstance(r,dict) or r.get("schema")!="board-shell/service-1" or fingerprint(r)!=meta.get("stamp"):
         raise ValidationError("请选择未经修改的 service.json。")
@@ -95,12 +107,14 @@ def verify_saved(job,record,expected=None):
     """The list of paths is derived here. Never follow paths supplied in a record."""
     job.verify()
     path=Path(record)
-    m=_read(path)
+    m=load_record(path)
     if expected is not None and m!=expected or m["stamp"]!=job.stamp:
         raise ValidationError("当前依据与导出不符，请重新复算。")
     r=job.report
     known={"shell.stl","联动复核.html","zones.json",f'window-{r["after"]["axes"]}.dxf'}
     exported=[]
+    if "sweep" in m:
+        known.add("sweep.json")
     for z in r["zones"]:
         if z["current"] and (not m["changed_only"] or z["action"] in ("new","reprint")):
             exported.append(z["key"])
@@ -118,7 +132,7 @@ def verify_saved(job,record,expected=None):
 
 def replay(stl,record,workspace,*,review=None,baseline=None):
     path=Path(record)
-    data=_read(path)
+    data=load_record(path)
     r=data["result"]
     try:
         if bool(r["review_hashes"])!=(review is not None) or (r["baseline_kind"]=="file")!=(baseline is not None):
@@ -130,7 +144,7 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
         job=plan(s,r["before"]["ref"],workspace,zones=areas,open_copy=r["opened"],baseline=baseline,**options)
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
-            _,expected=_generate(job,Path(td),data["changed_only"])
+            _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))
         verify_saved(job,path,expected)
         return job
     except (TypeError,KeyError,IndexError,AttributeError) as exc:

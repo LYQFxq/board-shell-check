@@ -29,6 +29,30 @@ class Actions:
             self.warn(exc)
             return False
 
+    def service_study(self,path=None):
+        if self.busy or self.editor or not self.selected_row() or not self.apply() or not self.guard():
+            return
+        from .service_layout import transfer
+        from .ui_service import open_service
+        if not path:
+            path=filedialog.askopenfilename(parent=self.top,title="按当前装配坐标检查，选择同基准的毫米单壳 STL",
+                                            filetypes=[("STL","*.stl")])
+            if not path:
+                return
+        try:
+            source=transfer(self.scene,self.plan,self.selected)
+        except (OSError,ValueError) as exc:
+            self.warn(exc)
+            return
+        scene,shelf=self.scene,self.shelf
+        pair=self.joint.pair if self.joint and self.origin_label=="当前两版复核" else None
+        def guard():
+            assert_current(scene)
+            shelf.verify()
+            if pair:
+                pair.verify()
+        open_service(self.app,path=Path(path),handoff=source,guard=guard)
+
     def refresh_library(self,prefer=None):
         query=self.query.get().strip().casefold()
         if prefer:

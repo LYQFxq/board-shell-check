@@ -19,7 +19,7 @@ from .ui_theme import RED,MUTED,GREEN
 
 
 def open_curve(app,path=None,units="mm"):
-    if app.busy or app.print_page or app.layout_page:
+    if app.busy or app.print_page or app.layout_page or getattr(app,"service_page",None):
         return
     if getattr(app,"curve_page",None):
         return app.curve_page
@@ -119,7 +119,7 @@ class CurvePage:
         good=bool(self.index and self.units.get()==self.index.units and self.picker.current()>=0)
         for c in self.controls:
             c.state(["!disabled"] if enabled else ["disabled"])
-        for c,ok in ((self.export_btn,self.study),(self.open_btn,self.paths),
+        for c,ok in ((self.export_btn,self.study),(self.open_btn,self.paths),(self.service_btn,self.row),
                      (self.run_btn,good),(self.extract_btn,good),(self.crop_btn,self.row),(self.frame_btn,good)):
             if not (ok and enabled):
                 c.state(["disabled"])
@@ -291,6 +291,14 @@ class CurvePage:
                 self.gap.set("1.00" if source else "0.30")
                 self.run()
         self.work(load,done,"读取曲面分件，保留原坐标…")
+
+    def service(self):
+        if self.busy or not self.row or not self.study:
+            return
+        from .ui_service import open_service
+        demo_key=(self.path==self.samples/"curved/palm.stl" and self.row["ref"]=="侧键 SW1")
+        open_service(self.app,study=self.study,ref=self.row["ref"],review=self.review,
+                     board=self.row["board"],initial={"direction":"+X"} if demo_key else {})
 
     def load_demo(self,name):
         self.import_stl(self.samples/"curved"/(name+".stl"),"mm",name)

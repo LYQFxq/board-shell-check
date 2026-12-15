@@ -16,6 +16,7 @@ from .module_library import fields
 
 
 def _options(p):
+    p.add_argument("--scan",type=float,nargs=3,metavar=("LOW","HIGH","STEP"),help="固定本次壳体，反查 B 版起点 终点 步长")
     p.add_argument("--move-b",type=float,default=0.,help="B 相对工程位置沿投影第一轴试移 mm")
     p.add_argument("--reserve",type=float,default=0.,help="窗边最低预留 mm，原生工作面有下限")
     p.add_argument("--extra",type=float,nargs=2,default=[0.,0.],help="窗口总加宽、加高 mm")
@@ -86,13 +87,16 @@ def run(args,base):
         if not args.output:
             if opening or args.baseline or args.zones or args.changed_only:
                 raise ValidationError("试开窗、裁切和改版比较需要 --output 全新目录。")
+            if args.scan:
+                from .service_sweep import scan
+                return scan(study,ref,*args.scan,**current["settings"])
             return current
         areas=read_zones(args.zones) if args.zones else [suggested_zone(study,current)]
     if workspace.resolve().is_relative_to(args.output.resolve()):
         raise ValidationError("工作目录应位于导出目录外。")
     check_destination(args.output,[study.path,args.baseline,args.zones,getattr(args,"boxes",None)])
     job=plan(study,ref,workspace,open_copy=opening,baseline=args.baseline,zones=areas,**options)
-    save(job,args.output,changed_only=args.changed_only)
+    save(job,args.output,changed_only=args.changed_only,sweep=args.scan)
     return job.report
 
 

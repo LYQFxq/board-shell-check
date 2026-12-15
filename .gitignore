@@ -1,6 +1,8 @@
 __pycache__/
 *.py[cod]
 .runtime/
+/联动验证导出/
+/试装记录/
 build/
 dist/
 *.spec

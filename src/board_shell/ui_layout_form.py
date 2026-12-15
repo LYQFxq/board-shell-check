@@ -50,8 +50,9 @@ def build(w):
     if getattr(w.app,"brand",None):
         ttk.Label(nav,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(p(12),p(7)))
     label(nav,"元件排布","Title")
-    ttk.Label(nav,textvariable=w.scene_label,style="Version.TLabel").pack(side="left",padx=p(12))
+    ttk.Label(nav,textvariable=w.scene_label,style="Version.TLabel",width=1).pack(side="left",fill="x",expand=True,padx=p(12))
     w.export_button=button(nav,"导出复核包",w.export_dialog,"Action","right")
+    w.service_btn=button(nav,"检查通道",w.service_study,"Nav","right")
     button(nav,"另存方案",w.save_dialog,"Nav","right")
     button(nav,"打开方案",w.load_dialog,"Nav","right")
     toolbar=ttk.Frame(root,padding=(p(12),p(6)))

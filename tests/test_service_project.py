@@ -78,3 +78,20 @@ class ImpactTests(unittest.TestCase):
         self.assertRaises(ValidationError,save,job,folder)
         files["dxf"].write_bytes(b"edited")
         self.assertRaises(ValidationError,repeat,s.path,files["record"],self.work,review=DUAL)
+
+    def test_the_shared_pack_includes_a_recomputed_fixed_mesh_scan(self):
+        from board_shell.service_export import save,replay as recheck
+        import json
+        study=analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        job=plan(study,"J1",self.work,zones=demo_zones(MODELS),open_copy=True)
+        files=save(job,self.work/"export",changed_only=True,sweep=(-3,2,.1))
+        sweep=files["record"].with_name("sweep.json")
+        info=json.loads(sweep.read_text("utf8"))
+        self.assertEqual(info["source_sha256"],job.report["shell_sha256"])
+        self.assertEqual(info["runs"]["body"],[[-3.,1.4]])
+        self.assertIn("D2",files["html"].read_text("utf8"))
+        self.assertEqual(len(info["samples"]),51)
+        self.assertEqual(recheck(study.path,files["record"],self.work,review=DUAL).stamp,job.stamp)
+        sweep.write_text("{}",encoding="utf8")
+        self.assertRaises(ValidationError,recheck,study.path,files["record"],self.work,review=DUAL)
+        self.assertRaises(ValidationError,save,job,self.work/"bad",sweep=[-1,2,0])

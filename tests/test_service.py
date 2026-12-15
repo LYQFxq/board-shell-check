@@ -81,3 +81,20 @@ class ServiceTests(unittest.TestCase):
         for kw in ({"move_b":True},{"move_b":.5,"direction":"?X"}):
             self.assertRaises(ValidationError,assess,self.pair,"J1",**kw)
         self.assertRaises(ValidationError,assess,self.pair,"PCB",move_b=1.)
+
+    def test_shift_hits_d2_behind_connector_even_when_front_can_clear(self):
+        d=assess(self.pair,"J1",move_b=2.)
+        a,b=d["rows"]
+        self.assertEqual(d["static_counts"],{"clear":28})
+        self.assertFalse(a["body_conflicts"])
+        self.assertEqual([i["ref"] for i in b["body_conflicts"]],["D2"])
+        hit=b["body_conflicts"][0]
+        self.assertEqual(hit["board"],"B")
+        self.assertAlmostEqual(hit["overlap_mm"][0],.55,places=3)
+        self.assertGreater(hit["overlap_mm"][1],1.29)
+        self.assertNotIn("D2",[i["ref"] for i in b["peer_hits"]])
+        self.assertEqual(b["state"],"blocked")
+        self.assertFalse(assess(self.pair,"J1",move_b=1.4)["rows"][1]["body_conflicts"])
+        outside=assess(self.pair,"J1",move_b=100.)["rows"][1]
+        self.assertEqual(outside["mounting"],"outside")
+        self.assertNotEqual(outside["state"],"clear")
