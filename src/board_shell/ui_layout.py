@@ -499,7 +499,13 @@ class LayoutPage(Actions):
         enable(self.export_button,bool(self.rows))
         enable(self.service_btn,bool(self.rows))
         blocked=self.report and not output_allowed(self.report)
-        self.export_button.configure(text="导出问题报告" if blocked and not self.dirty else "导出复核包")
+        title="导出问题报告" if blocked and not self.dirty else "导出复核包"
+        self.export_button.configure(text=title)
+        self.trial_export.configure(text=title)
+        enable(self.trial_export,bool(self.rows))
+        self.trial_status.set("参数已改，导出前会重新复核。" if self.dirty else
+                              "当前只出问题报告，不生成底图或试件。" if blocked else "")
+        self.update_service_changes()
         for i,b in enumerate(self.opt_buttons):
             enable(b,i<len(self.options))
             b.configure(text=f'{i+1}  余量 {self.options[i]["reserve"]:.2f}' if i<len(self.options) else f"方案 {i+1}")

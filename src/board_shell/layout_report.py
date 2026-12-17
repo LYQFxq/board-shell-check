@@ -4,6 +4,7 @@ import math
 
 from .layout import FACES, LABELS, plane, projection, shapes
 from .layout_dxf import projected, rect
+from .layout_reuse import changed_services, service_cells, SERVICE_HEADER
 from .module_library import catalog
 from .thermal import FLAGS
 from .thermal_view import report_section
@@ -62,6 +63,11 @@ def chart(scene,report,face):
             shape(s,"hole" if "/H" in tag else "cut",tag+" · "+seq(s))
         a,b=m["uv"]
         parts.append(f'<text x="{u(a)}" y="{v(b)+5}" text-anchor="middle">{m["id"]}</text>')
+    for item in changed_services(report):
+        old=item["old"]
+        if old and old["face"]==face:
+            for i,box in enumerate(old["service"],1):
+                shape(rect(projection(box,face)),"prior-service",item["id"]+f" 改前预留 S{i}")
     for change in report["changes"]:
         old=change["old"]
         if old and old["face"]==face:
@@ -86,7 +92,8 @@ svg rect,svg circle{stroke-width:1.8;fill:none;stroke:#8a9db2}.boundary{stroke:#
 .body{fill:#136bc122;stroke:#1964b1}.bad{fill:#b9213322;stroke:#b22e3c}.service,.prior{stroke-dasharray:6 4;stroke:#c6872b}.service{fill:#efa12c22}
 .hole,.cut{stroke:#166ccd;fill:#fff}.cut{stroke:#07816d;fill:#e1f6ee}.protected{stroke:#993592}.prior{stroke-width:2}
 svg text{font:600 16px 'Microsoft YaHei UI',sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4;fill:#183550}
-#a:not(:checked)~section .vA,#b:not(:checked)~section .vB,#p:not(:checked)~section .prior{display:none}
+.prior-service{stroke:#8542a1;stroke-dasharray:8 5;stroke-width:2.4;fill:none}
+#a:not(:checked)~section .vA,#b:not(:checked)~section .vB,#p:not(:checked)~section .prior,#p:not(:checked)~section .prior-service{display:none}
 input{accent-color:#146ec6;margin-top:22px} @media print{body{background:#fff}main{padding:0}header{color:#132e48;background:white}header p,.kicker,strong,.negative{color:#14304b}.chips b{background:#eef3f8}.scroll{overflow:visible}td,th{padding:4px;font-size:10px}tr{break-inside:avoid}}
 """
 
@@ -135,17 +142,26 @@ def html(scene,plan,doc):
                     table(IMPACT_HEADER,[impact_cells(x) for x in r["impact"]])+
                     '<small>统一使用当前间距要求重算。每个元件显示余量最小的一项，前后约束对象可能不同。'
                     'S 为接线或维护预留区，实距为负代表相交，余量为实距减要求值。未输入的线束和装拆路径不在此表内。</small>')
+            boxes=list(service_cells(r))
+            if boxes:
+                section('接线预留对比　/　<a href="接线预留.csv">CSV 表格 ↗</a>',
+                        table(SERVICE_HEADER,[(*row[:4],*map(n,row[4:])) for row in boxes])+
+                        '<small>使用装配坐标，按各版实际预留框列出最小角和最大角。S 编号只在本版内有效。'
+                        '改前为紫色虚线，当前为橙色填充。请核对线长、弯曲半径和插拔空间。</small>')
     if r["issues"]:
         section("冲突清单",table("元件区域 版本 对象 问题 有符号间距 要求 Z向间距",
             [(i["feature"],i["board"] or "通用",i["against"],LABELS[i["code"]],n(i["actual"]),n(i["required"]),n(i["dz"])) for i in r["issues"]])+
             "<small>负值表示侵入或越界。Z 为原装配坐标高度轴。当前只保留问题记录和方案。</small>")
-    page.append('<input id="p" type="checkbox" checked><label for="p">改前孔窗 · 橙色虚线</label>')
+    prior_faces={i["old"]["face"] for i in changed_services(r) if i["old"] and i["old"]["service"]}
+    prior_label="改前孔窗与接线预留" if prior_faces else "改前孔窗 · 橙色虚线"
+    page.append(f'<input id="p" type="checkbox" checked><label for="p">{prior_label}</label>')
     if scene["kind"]=="dual":
         page.append('<input id="a" type="checkbox" checked><label for="a">A 版占位</label><input id="b" type="checkbox" checked><label for="b">B 版占位</label>')
     for f in FACES:
-        if not any(m["face"]==f for m in members):
+        current_face=any(m["face"]==f for m in members)
+        if not current_face and f not in prior_faces:
             continue
-        link=f'　<a href="{f}.dxf">取用 DXF ↗</a>' if released else ""
+        link=f'　<a href="{f}.dxf">取用 DXF ↗</a>' if released and current_face else ""
         section(FACES[f]+"　/　"+plane(f)+link,chart(scene,r,f)+
                 '<small>蓝框为元件外形，蓝圆为安装孔，绿色为开窗，琥珀色填充为预留。壁板内框供定位，投影相交需结合深度判断。</small>')
     section("排布与最小余量",table("编号 元件 安装面 中心U 中心V 转角 状态 限制来源 余量mm",

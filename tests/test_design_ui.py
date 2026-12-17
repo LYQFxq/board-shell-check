@@ -299,6 +299,8 @@ class DesignerUI(unittest.TestCase):
         w.require_reuse.invoke()
         w.apply_button.invoke()
         self.assertEqual(w.export_button.cget("text"),"导出问题报告")
+        self.assertEqual(w.trial_export.cget("text"),"导出问题报告")
+        self.assertIn("不生成", w.trial_status.get())
         w.print_mode.set("两种都要")
         with patch("tkinter.filedialog.askdirectory",return_value=str(self.folder)):
             w.export_button.invoke()
@@ -353,6 +355,67 @@ class DesignerUI(unittest.TestCase):
         self.wait(w)
         self.assertIsNone(w.proposal)
         self.assertEqual(old,w.plan)
+
+    def test_compare_only_changed_service_boxes_and_locate_in_both_views(self):
+        from board_shell.module_library import read_catalog
+        from board_shell.layout_project import make_plan, baseline
+        from board_shell.layout_scene import manual_scene
+        scene = manual_scene([120,76,60])
+        lib = read_catalog(SAMPLES/"modules.json")
+        row = dict(id="LENS",part="CAM44",face="front",uv=[60,30])
+        lib["CAM44"]["service"] = [[22,-4,3,30,4,4]]
+        old = make_plan(scene,lib,[row])
+        lib["CAM44"]["service"] = [[-30,-4,3,-22,4,4]]
+        current = make_plan(scene,lib,[row],baseline=baseline(old),reuse=dict(hole=.3,edge=0))
+        w = open_layout(self.app,sample="empty")
+        self.wait(w)
+        w.load(scene,current,"镜头换型")
+        w.canvas.winfo_width=lambda:780
+        w.canvas.winfo_height=lambda:400
+        w.paint()
+        self.assertEqual(w.report["reuse"]["status"],"ok")
+        self.assertEqual(w.report["changes"],[])
+        self.assertTrue(w.wire_button.instate(["!disabled"]))
+        w.wire_button.invoke()
+        self.wait(w)
+        self.assertEqual(w.view_face(),"front")
+        self.assertIn("接线预留",w.status.get())
+        self.assertIn("改前",w.legend.get())
+        self.assertEqual(len(w.canvas.find_withtag("prior-service")),1)
+        self.assertEqual(len(w.canvas.find_withtag("current-service")),1)
+        a=w.canvas.coords(w.canvas.find_withtag("prior-service")[0])
+        b=w.canvas.coords(w.canvas.find_withtag("current-service")[0])
+        self.assertGreater(a[0],b[2])
+        w.view_button.invoke()
+        self.assertEqual(len(w.canvas.find_withtag("prior-service")),12)
+        self.assertEqual(len(w.canvas.find_withtag("current-service")),12)
+        w.proposal=dict(report=w.report)
+        w.paint()
+        self.assertEqual(len(w.canvas.find_withtag("preview-service")),12)
+        self.assertFalse(w.canvas.find_withtag("prior-service"))
+        w.cancel_preview()
+        w.show_old.set(False)
+        w.paint()
+        self.assertFalse(w.canvas.find_withtag("prior-service"))
+        w.v["gap"].set("1.5")
+        self.assertTrue(w.wire_button.instate(["disabled"]))
+        w.load(scene,old,"旧款")
+        self.assertTrue(w.wire_button.instate(["disabled"]))
+        self.assertEqual(w.trial_export.cget("text"),"导出复核包")
+
+        other=dict(row,id="CAM2",uv=[45,30])
+        after=make_plan(scene,lib,[other],baseline=baseline(old),reuse=dict(hole=.3,edge=0))
+        w.load(scene,after,"替代编号")
+        self.wait(w)
+        w.wire_button.invoke()
+        self.wait(w)
+        w.wire_button.invoke()
+        self.wait(w)
+        self.assertIn("LENS",w.status.get())
+        self.assertNotIn("CAM2",w.selected_label.get())
+        self.assertEqual(w.table.selection(),())
+        self.assertFalse(w.selected)
+        self.assertIn("移除",w.selected_label.get())
 
     def test_choose_which_position_to_save_export_or_transfer_during_a_trial(self):
         w = open_layout(self.app, sample="lid")

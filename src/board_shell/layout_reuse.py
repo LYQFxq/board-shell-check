@@ -174,6 +174,24 @@ def impact_cells(row):
 
 IMPACT_HEADER = "元件 变化 原约束 原实距mm 原余量mm 现约束 现实距mm 现余量mm"
 
+SERVICE_HEADER = "元件 状态 安装面 区域 X小_mm Y小_mm Z小_mm X大_mm Y大_mm Z大_mm"
+
+
+def changed_services(report):
+    """Report entire before/after sets. Local S numbers do not imply a match."""
+    changed = {r["part"] for r in report.get("impact", ()) if r["service_changed"]}
+    return [r for r in report.get("revisions", ()) if r["id"] in changed]
+
+
+def service_cells(report):
+    from .layout import FACES
+    for item in changed_services(report):
+        for field, label in (("old", "改前"), ("new", "当前")):
+            part = item[field]
+            if part:
+                for n, box in enumerate(part["service"], 1):
+                    yield (item["id"], label, FACES[part["face"]], f"S{n}", *box)
+
 
 class FixedPanel:
     """Constrain each independent instance before pruning the search beam."""

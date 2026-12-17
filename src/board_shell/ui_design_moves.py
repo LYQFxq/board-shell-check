@@ -1,7 +1,7 @@
 """One-part search and fixed-datum inspection for the layout inspector."""
 from .design_moves import explore, probe
 from .layout import FACES, LABELS
-from .layout_reuse import LABELS as REUSE
+from .layout_reuse import LABELS as REUSE, changed_services
 from .thermal import FLAGS
 from .ui_theme import BLUE, RED, AMBER, MUTED, INK
 
@@ -27,6 +27,44 @@ def _field(value):
 
 
 class MoveActions:
+    def update_service_changes(self):
+        changes=changed_services(self.report or {})
+        self.wire_button.state(["!disabled" if changes and not self.dirty else "disabled"])
+        if changes and not self.dirty:
+            self.wire_button.configure(text=f"接线变化 {len(changes)}")
+            if not self.wire_button.winfo_manager():
+                self.wire_button.pack(side="right",padx=self.px(2),before=self.reuse_label)
+        else:
+            self.wire_button.pack_forget()
+        self.service_index=-1
+
+    def next_service_change(self):
+        items=changed_services(self.report or {})
+        if not items or self.dirty or self.busy:
+            return
+        self.cancel_preview()
+        self.service_index=(self.service_index+1)%len(items)
+        i=self.service_index
+        item=items[i]
+        self.show_old.set(True)
+        self.focused=""
+        if item["new"]:
+            self.select_member(item["id"])
+        else:
+            self.table.selection_remove(*self.table.selection())
+            self.select_member("")
+            self.selected_label.set(item["id"]+"  ·  已移除")
+            self.details.set("紫色虚线为旧件的接线预留。\n要编辑当前元件，请先在列表中选择。")
+        self.notebook.select(self.inspector)
+        self.face.set(FACES[(item["new"] or item["old"])["face"]])
+        if self.iso:
+            self.switch_view()
+        self.paint()
+        def desc(part):
+            return FACES[part["face"]]+" "+str(len(part["service"]))+" 区" if part else "无此件"
+        self.note(f'{i+1}/{len(items)}  {item["id"]} 接线预留   {desc(item["old"])} → {desc(item["new"])}'
+                  '   ·   请复核线长和弯曲半径。轴测可看深度。', AMBER)
+
     def choose_trial_position(self, action):
         """Resolve the dashed position once, before taking a snapshot or changing pages."""
         if not self.proposal:
@@ -129,7 +167,7 @@ class MoveActions:
                                       tags=("tight" if margin < .1 else "neutral",))
             self.move_list.selection_set("0")
             self.preview_move()
-            self.note(summary+"图中虚线为预览，表格和导出仍用已应用的位置。", BLUE)
+            self.note(summary+"虚线为预览，保存或导出时可选择要用的位置。", BLUE)
         self.run(lambda: explore(scene, plan, key, self.stop.is_set), done, "正在试排 "+key+"，固定其他元件…")
 
     def preview_move(self, event=None):

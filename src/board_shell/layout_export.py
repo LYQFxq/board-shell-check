@@ -55,6 +55,14 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
             out.writerow(IMPACT_HEADER.split())
             out.writerows(impact_cells(x) for x in report["impact"])
             files["装配变更.csv"]=stream.getvalue().encode("utf-8-sig")
+            from .layout_reuse import SERVICE_HEADER,service_cells
+            boxes=list(service_cells(report))
+            if boxes:
+                stream=io.StringIO()
+                out=csv.writer(stream)
+                out.writerow(SERVICE_HEADER.split())
+                out.writerows(boxes)
+                files["接线预留.csv"]=stream.getvalue().encode("utf-8-sig")
     thermal=(report["cooling"] or {}).get("thermal")
     if thermal and thermal["cases"]:
         from .thermal import FLAGS, speed_advice

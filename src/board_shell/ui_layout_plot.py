@@ -3,6 +3,7 @@ from itertools import product
 import math
 from .layout import FACES, projection, plane, shapes, LABELS
 from .layout_dxf import projected,rect
+from .layout_reuse import changed_services
 from .module_library import box2
 from .orbit import frame
 from .ui_theme import INK, BLUE, BLUE_BG, GREEN, GREEN_BG, RED, RED_BG, AMBER, MUTED, WHITE, FACE
@@ -78,7 +79,7 @@ def paint(w,evt=None):
         shape(rect(bounds),color,RED_BG if conflict else BLUE_BG if sel else GREEN_BG,2 if sel else 1,
               stipple="gray50" if w.show_fixed.get() else "")
         for b in m["service"]:
-            shape(rect(projection(b,face)),"#c37b22","#ffe0a6",1,(3,2),stipple="gray50")
+            shape(rect(projection(b,face)),"#c37b22","#ffe0a6",1,(3,2),stipple="gray50",tags="current-service")
         for tag,h in shapes(m):
             shape(h,color if "/H" in tag else GREEN,"" if w.show_fixed.get() else WHITE,2)
             a,b=pos(*h[:2])
@@ -94,6 +95,13 @@ def paint(w,evt=None):
         if sel and "region" in m:
             shape(rect(m["region"]),"#7d4bb8","",1,(4,2))
     if w.show_old.get():
+        if not (w.dirty or w.proposal or show_air):
+            for item in changed_services(report):
+                old=item["old"]
+                if old and old["face"]==face and old["service"]:
+                    for b in old["service"]:
+                        shape(rect(projection(b,face)),"#8542a1","",2,(5,3),tags="prior-service")
+                    w.legend.set("接线预留   ·   紫色虚线为改前，橙色填充为当前   ·   mm")
         for change in report["changes"]:
             old=change["old"]
             if old and old["face"]==face:
@@ -176,11 +184,11 @@ def _isometric(w,W,H):
     wall=points(box)
     def xy(pt):
         return W/2+pt[0]*unit,H/2+pt[1]*unit
-    def wire(pts,hue,width=1,dash=()):
+    def wire(pts,hue,width=1,dash=(),tags=()):
         for i in range(8):
             for j in (1,2,4):
                 if i&j==0:
-                    c.create_line(*xy(pts[i]),*xy(pts[i|j]),fill=hue,width=width,dash=dash)
+                    c.create_line(*xy(pts[i]),*xy(pts[i|j]),fill=hue,width=width,dash=dash,tags=tags)
     wire(wall,"#7892ad",1,(4,3))
     if w.show_fixed.get():
         for t in w.scene["fixed"]:
@@ -201,16 +209,23 @@ def _isometric(w,W,H):
     labels=[]
     for m in order:
         for b in m["service"]:
-            wire(points(b),"#c88a24",1,(3,2))
+            wire(points(b),"#c88a24",1,(3,2),"current-service")
         vertices=points(m["box"])
         color=RED if m["id"] in failed else BLUE if m["id"]==w.selected else GREEN
         wire(vertices,color,w.px(2) if m["id"]==w.selected else 1)
         a,b=xy(project(middle(m["box"])))
         labels.append((a,b,m["id"],color))
+    if w.show_old.get() and not (w.dirty or w.proposal or w.notebook.select()==str(w.air)):
+        for item in changed_services(w.report):
+            for b in (item["old"] or {}).get("service",()):
+                wire(points(b),"#8542a1",w.px(2),(5,3),"prior-service")
+                w.legend.set("接线预留   ·   紫色为改前，橙色为当前   ·   拖动旋转，滚轮缩放")
     _callouts(w,W,H,labels)
     if w.proposal:
         proposed=next(m for m in w.proposal["report"]["members"] if m["id"]==w.selected)
         wire(points(proposed["box"]),"#6344a3",w.px(2),(4,3))
+        for b in proposed["service"]:
+            wire(points(b),"#6344a3",w.px(1),(4,3),"preview-service")
         w.legend.set("紫色虚线为试排预览   ·   左键旋转   ·   滚轮缩放")
     c.create_text(w.px(10),w.px(8),text="占位包络",font=(FACE,9,"bold"),fill=INK,anchor="nw")
     c.create_text(W-w.px(10),w.px(8),text=f"{w.iso_zoom:.0%}",font=(FACE,9,"bold"),fill=INK,anchor="ne")

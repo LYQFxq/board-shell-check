@@ -100,6 +100,37 @@ class DesignProjects(unittest.TestCase):
         self.assertIn("接线预留",out["html"].read_text("utf8"))
         self.assertIn("LENS/S1",(out["path"]/"装配变更.csv").read_text("utf-8-sig"))
 
+    def test_preserve_3d_extents_on_service_only_change_even_with_constant_margin(self):
+        from board_shell.layout_project import make_plan
+        from board_shell.layout_export import write_bundle,replay_bundle
+        import csv
+        scene = manual_scene([120,76,60])
+        lib=read_catalog(SAMPLES/"modules.json")
+        rows=[dict(id="LENS",part="CAM44",face="front",uv=[60,30])]
+        lib["CAM44"]["service"]=[[22,-4,3,30,4,4]]
+        before=make_plan(scene,lib,rows)
+        lib["CAM44"]["service"]=[[-30,-4,3,-22,4,4]]
+        after=make_plan(scene,lib,rows,baseline=baseline(before),reuse=dict(hole=.3,edge=0.))
+        report=assess(scene,after)
+        out=write_bundle(scene,after,self.root/"结果")
+        self.assertEqual(report["changes"],[])
+        self.assertEqual(report["impact"][0]["previous"]["reserve"],report["impact"][0]["current"]["reserve"])
+        path=out["path"]/"接线预留.csv"
+        with path.open("r",encoding="utf-8-sig",newline="") as f:
+            header,old,new=csv.reader(f)
+        self.assertEqual(old[:4],["LENS","改前","前板","S1"])
+        self.assertEqual(new[:4],["LENS","当前","前板","S1"])
+        self.assertEqual(list(map(float,old[4:])),[82,3,26,90,4,34])
+        self.assertEqual(list(map(float,new[4:])),[30,3,26,38,4,34])
+        page=out["html"].read_text("utf8")
+        self.assertIn('href="接线预留.csv"',page)
+        self.assertIn('class="prior-service"',page)
+        self.assertIn("线长",page)
+        self.assertEqual(replay_bundle(out["path"]),report)
+        path.write_text("错误坐标",encoding="utf8")
+        with self.assertRaises(ValidationError):
+            replay_bundle(out["path"])
+
     def test_ambiguous_extra_missing_or_changed_evidence_leaves_no_unpacked_work(self):
         scene, plan = open_plan(SAMPLES/"lid.json",read_catalog(SAMPLES/"modules.json"),SAMPLES/"dual")
         save_project(self.target,scene,plan)

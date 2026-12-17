@@ -136,6 +136,8 @@ def build(w):
     w.info.pack(fill="x",pady=p(4))
     band=line(center,1)
     w.toggle_review=button(band,"查孔窗",w.switch_results,"Compact","right")
+    w.wire_button=button(band,"接线变化",w.next_service_change,"Tint","right")
+    w.wire_button.pack_forget()
     w.reuse_label=ttk.Label(band,textvariable=w.reuse_text,style="Muted.TLabel",width=10)
     w.reuse_label.pack(side="left",fill="x",expand=True)
     w.canvas=c=tk.Canvas(center,width=p(180),height=p(108),highlightthickness=0,bg=WASH)
@@ -231,5 +233,8 @@ def build(w):
     ttk.Label(trial,textvariable=w.selected_label,style="Muted.TLabel",width=8,wraplength=p(235)).pack(fill="x",pady=p(4))
     combo(line(trial),w.print_mode,["仅底图和报告","带孔窗面板小样","仅孔位骨架","两种都要"],8)
     field(trial,"厚度 mm","thickness")
-    button(line(trial,5),"导出复核包",w.export_dialog,"Action",fill=True)
+    w.trial_export=button(line(trial,5),"导出复核包",w.export_dialog,"Action",fill=True)
+    w.trial_status=tk.StringVar(w.top)
+    ttk.Label(trial,textvariable=w.trial_status,style="Muted.TLabel",foreground=AMBER,
+              width=10,wraplength=p(232)).pack(fill="x",pady=p(3))
     ttk.Label(trial,text="面板小样保留孔和窗口，四边另加 2 mm 试件边料。骨架用于 1–4 个孔的孔距，连筋可能跨过开窗。\n\n外壳立板与原件框选请用工作台的「局部试打」。",style="Muted.TLabel",wraplength=p(232)).pack(fill="x")
