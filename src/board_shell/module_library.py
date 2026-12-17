@@ -119,7 +119,7 @@ def pattern(raw):
     if "fixed_clip" not in raw and note.startswith(("走线试验 · 圆线静态保守包络", "走线试验 · 圆线保守包络")):
         clip=dict(face="bottom",turn=0,local=[36,0,3.5],xyz=[96,50,3.5])
     if "fixed_clip" in raw or clip is not None:
-        fields(clip,("face","turn","local","xyz"))
+        fields(clip,("face","turn","local","xyz","trace"))
         face,turn=clip.get("face"),clip.get("turn")
         if (face not in ("top","bottom","left","right","front","back") or
                 type(turn) is not int or turn not in (0,90,180,270)):
@@ -130,6 +130,14 @@ def pattern(raw):
         if not zones or not all(zones[-1][i]<=x<=zones[-1][i+3] for i,x in enumerate(local)):
             raise ValidationError(f"{key} 末段预留未包含固定线夹，请从走线试验重新导出。")
         result["fixed_clip"]=dict(face=face,turn=turn,local=local,xyz=xyz)
+        if "trace" in clip:
+            route=clip["trace"]
+            if not isinstance(route,list) or len(route)!=len(zones)+1:
+                raise ValidationError("线夹中心线与分段包络数量不符，请重新导出。")
+            path=[vec(t,3,"走线点") for t in route]
+            if path[-1]!=xyz:
+                raise ValidationError("走线终点偏离机壳线夹，请重新导出。")
+            result["fixed_clip"]["trace"]=path
     if kind=="intake" and len(result["cuts"])!=1:
         raise ValidationError("每个进风框需要一个圆形或矩形进风窗。螺钉孔不计入进风面积。")
     if kind=="fan":

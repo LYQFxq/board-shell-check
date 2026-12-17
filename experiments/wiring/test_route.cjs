@@ -137,7 +137,15 @@ test('machine-readable copy links to the source layout, preserves the baseline a
   assert.deepEqual(plan.sources,base.sources)
   const cam=p=>p.parts.parts.find(k=>k.id==='CAM44')
   assert.equal(cam(plan.baseline).service.length,0)
-  assert.deepEqual(cam(plan).fixed_clip,{face:'bottom',turn:0,xyz:[96,50,3.5],local:[36,0,3.5]})
+  const {trace,...datum}=cam(plan).fixed_clip
+  assert.deepEqual(datum,{face:'bottom',turn:0,xyz:[96,50,3.5],local:[36,0,3.5]})
+  assert.equal(trace.length,38)
+  assert.deepEqual(trace[0],[38,50,3.5])
+  assert.deepEqual(trace.at(-1),datum.xyz)
+  const driftPlan=wire.layoutCopy(base,{...state,stock:125,offset:23.3,drift:.3})
+  const nominal=cam(driftPlan).fixed_clip.trace
+  close(Math.max(...nominal.map(x=>Math.abs(x[1]-50))),23.3)
+  assert.equal(wire.layoutCopy(base,{}).parts.parts.find(p=>p.id==='CAM44').fixed_clip.trace.length,2)
   const shifted=structuredClone(base)
   shifted.plan.placements.find(r=>r.id==='LENS').uv[0]++
   assert.throws(()=>wire.layoutCopy(shifted,state),/安装片/)

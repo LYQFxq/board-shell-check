@@ -64,6 +64,12 @@ def _check_clip(scene,part,row):
     pos[i],pos[j],pos[k]=u+x,v+y,scene["box"][k+(3 if direction<0 else 0)]+direction*z
     if any(abs(p-q)>EPS for p,q in zip(pos,xyz)):
         raise ValidationError(msg)
+    if "trace" in clip:
+        points=clip["trace"]
+        for n,box in enumerate(member(scene,part,row)["service"]):
+            if any(not box[d]-EPS<=point[d]<=box[d+3]+EPS
+                   for point in points[n:n+2] for d in range(3)):
+                raise ValidationError("走线中心线与该段占位不一致，请从走线试验重新导出。")
 
 
 def setup(scene,library,placements,rules=None):

@@ -286,12 +286,13 @@
     const cam=copy.parts.parts.find(k=>k.id===scene.camera.part)
     const [u,v]=scene.camera.uv, h=result.clip[2], r=(result.spec.diameter+result.spec.oversize)/2
     const low=x=>Math.floor(x*1000)/1000, high=x=>Math.ceil(x*1000)/1000
-    const boxes=[]
+    const boxes=[],trace=[]
     for(const [i,original] of result.selected.parts.entries()) {
       const {p,dy}=swept(original,i,result.spec,result.selected.id)
       const n=p.type==='arc'?8:1
       for(let j=0;j<n;j++) {
         const [x,y]=point(p,j/n),[s,t]=point(p,(j+1)/n)
+        trace.push([...point(original,j/n),h])
         boxes.push([low(Math.min(x,s)-u-r),low(Math.min(y,t)-v-r-dy),low(h-r),
           high(Math.max(x,s)-u+r),high(Math.max(y,t)-v+r+dy),high(h+r)])
       }
@@ -301,7 +302,8 @@
         host.uv[0]!==u||host.uv[1]!==v)throw Error('安装片已移动，请重新生成走线数据')
     host.locked=true;host.rotate=false
     cam.service=boxes
-    cam.fixed_clip={face:host.face,turn:host.turn,xyz:[...result.clip],
+    trace.push([...result.clip])
+    cam.fixed_clip={face:host.face,turn:host.turn,xyz:[...result.clip],trace,
       local:[result.clip[0]-u,result.clip[1]-v,h-scene.shell[2]]}
     cam.source='走线试验 · 圆线保守包络。外径上偏差 '+result.spec.oversize+'，导向 ±'+
       result.spec.drift+'，线长下偏差量 '+result.spec.shortfall+' mm。未计接头和储线。含预留需 '+

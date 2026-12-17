@@ -67,6 +67,15 @@ class FixedClip(unittest.TestCase):
         with self.assertRaises(ValidationError):
             make_plan(scene,{"CAM":dict(lens,service=[])},[pose])
 
+    def test_clip_trace_must_end_at_the_fixture_and_remain_in_every_service_box(self):
+        scene,lens,pose=cable_example()
+        good=[[82,50,3.5],CLIP["xyz"]]
+        for trace in [[[82,50,3.5]],[[82,60,3.5],CLIP["xyz"]],[[82,50,3.5],[95,50,3.5]],"x"]:
+            with self.assertRaises(ValidationError):
+                make_plan(scene,{"CAM":dict(lens,fixed_clip=dict(CLIP,trace=trace))},[pose])
+        plan=make_plan(scene,{"CAM":dict(lens,fixed_clip=dict(CLIP,trace=good))},[pose])
+        self.assertEqual(plan["parts"]["parts"][0]["fixed_clip"]["trace"],good)
+
     def test_unbound_component_space_still_moves_with_the_component(self):
         scene,lens,pose=cable_example()
         lens["source"]="普通活动预留"

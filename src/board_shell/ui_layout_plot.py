@@ -1,12 +1,30 @@
 """Positive-axis 2D projection, hit testing and an independent, rotatable occupancy view."""
 from itertools import product
 import math
-from .layout import FACES, projection, plane, shapes, LABELS
+from .layout import AXES, FACES, projection, plane, shapes, LABELS
 from .layout_dxf import projected,rect
 from .layout_reuse import changed_services
 from .module_library import box2
 from .orbit import frame
 from .ui_theme import INK, BLUE, BLUE_BG, GREEN, GREEN_BG, RED, RED_BG, AMBER, MUTED, WHITE, FACE
+
+
+def _wire_overlay(w,clip,to_canvas):
+    """The line shows the nominal route. Collision tests use the larger swept volumes."""
+    canvas,p=w.canvas,w.px
+    if clip.get("trace"):
+        coords=[v for point in clip["trace"] for v in to_canvas(point)]
+        canvas.create_line(*coords,width=max(p(3),2),fill="#a24b0b",capstyle="round",
+                           joinstyle="round",tags="wire-path")
+    x,y=to_canvas(clip["xyz"])
+    r=p(6)
+    canvas.create_oval(x-r,y-r,x+r,y+r,outline="#79380b",width=p(2),fill=WHITE,tags="wire-anchor")
+    r=p(2)
+    canvas.create_rectangle(x-r,y-r,x+r,y+r,fill="#a24b0b",outline="",tags="wire-anchor")
+    if w.iso:
+        w.legend.set("圆标为固定线夹   ·   左键旋转，滚轮缩放")
+    else:
+        w.legend.set(("实线为标称走线   ·   " if clip.get("trace") else "")+"橙色为占位   ·   圆标为固定线夹")
 
 
 def paint(w,evt=None):
@@ -78,8 +96,13 @@ def paint(w,evt=None):
         color=RED if conflict else BLUE if sel else "#008982"
         shape(rect(bounds),color,RED_BG if conflict else BLUE_BG if sel else GREEN_BG,2 if sel else 1,
               stipple="gray50" if w.show_fixed.get() else "")
+        clip=getattr(w,"parts",{}).get(m["part"],{}).get("fixed_clip")
         for b in m["service"]:
-            shape(rect(projection(b,face)),"#c37b22","#ffe0a6",1,(3,2),stipple="gray50",tags="current-service")
+            shape(rect(projection(b,face)),"#ebc483" if clip else "#c37b22","#ffe0a6",1,(3,2),
+                  stipple="gray50",tags="current-service")
+        if clip:
+            i,j=AXES[face][:2]
+            _wire_overlay(w,clip,lambda pt:pos(pt[i],pt[j]))
         for tag,h in shapes(m):
             shape(h,color if "/H" in tag else GREEN,"" if w.show_fixed.get() else WHITE,2)
             a,b=pos(*h[:2])
@@ -210,6 +233,9 @@ def _isometric(w,W,H):
     for m in order:
         for b in m["service"]:
             wire(points(b),"#c88a24",1,(3,2),"current-service")
+        clip=getattr(w,"parts",{}).get(m["part"],{}).get("fixed_clip")
+        if clip:
+            _wire_overlay(w,clip,lambda pt:xy(project(pt)))
         vertices=points(m["box"])
         color=RED if m["id"] in failed else BLUE if m["id"]==w.selected else GREEN
         wire(vertices,color,w.px(2) if m["id"]==w.selected else 1)
