@@ -8,7 +8,7 @@ from .core import ValidationError
 from .layout_export import write_bundle,replay_bundle
 from .layout_reuse import output_allowed
 from .layout_project import open_plan,assess,baseline,make_plan
-from .layout_solve import solve
+from .layout_solve import solve_plan
 from .module_import import inspect_module
 from .module_library import catalog,read_catalog
 
@@ -76,7 +76,7 @@ def main(argv,root):
             payload["initial_issues"]=len(before["issues"])
             if args.auto:
                 parts=catalog(plan["parts"])
-                search=solve(scene,parts,plan["placements"],plan["rules"],plan["step"],cooling=plan["cooling"])
+                search=solve_plan(scene,plan)
                 payload["search"]=search
                 n=(args.pick or 1)-1
                 if len(search["options"])<=n:

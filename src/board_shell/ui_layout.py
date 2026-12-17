@@ -10,7 +10,7 @@ from tkinter import ttk, messagebox
 from .core import ValidationError
 from .layout import FACES, LABELS, manual_scene, plane, projection
 from .layout_project import assess, make_plan, baseline, assert_current, open_plan
-from .layout_solve import solve
+from .layout_solve import solve_plan
 from .layout_reuse import DEFAULTS, output_allowed
 from .module_library import catalog, val, vec
 from .module_store import Shelf
@@ -439,9 +439,9 @@ class LayoutPage(Actions):
             return
         if not self.guard():
             return
-        scene,plan,parts=self.scene,self.plan,self.parts
+        scene,plan=self.scene,self.plan
         def work():
-            return solve(scene,parts,plan["placements"],plan["rules"],plan["step"],self.stop.is_set,plan["cooling"])
+            return solve_plan(scene,plan,self.stop.is_set)
         def solved(result):
             if not self.guard():
                 return

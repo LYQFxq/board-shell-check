@@ -168,3 +168,45 @@ def impact_cells(row):
 
 
 IMPACT_HEADER = "元件 变化 原约束 原实距mm 原余量mm 现约束 现实距mm 现余量mm"
+
+
+class FixedPanel:
+    """Constrain each independent instance before pruning the search beam."""
+    def __init__(self, scene, plan):
+        from .layout import member
+        from .module_library import catalog
+        self.rules = limits(plan["reuse"])
+        snapshot = plan["baseline"]
+        library = catalog(snapshot["parts"])
+        self.old = {r["id"]:member(scene,library[r["part"]],r) for r in snapshot["placements"]}
+
+    def missing(self, rows):
+        ids = {r["id"] for r in rows}
+        if not any(m["holes"] or m["cuts"] for m in self.old.values()):
+            return "旧壳基准没有孔窗，请先核对旧工程或解除沿用要求。"
+        for key, m in self.old.items():
+            if key not in ids and (m["holes"] or m["cuts"]):
+                return f"旧壳 {key} 孔窗没有对应件。请恢复编号或核对闲置孔窗。"
+        return ""
+
+    def accepts(self, m):
+        old = self.old.get(m["id"])
+        if not old or old["face"] != m["face"]:
+            return not (m["holes"] or m["cuts"] or old and (old["holes"] or old["cuts"]))
+        if any(len(old[k]) != len(m[k]) for k in ("holes","cuts")):
+            return False
+        # Cheap necessary conditions only. Final acceptance still uses one-to-one matching.
+        if m["holes"] and not any(dist(s[:2],m["holes"][0][:2]) <= self.rules["hole"] + EPS
+                                  for s in old["holes"]):
+            return False
+        if m["cuts"] and not any(edge_gap(s,m["cuts"][0]) >= self.rules["edge"] - EPS
+                                 for s in old["cuts"]):
+            return False
+        return compare([old], [m], self.rules)["status"] in ("ok","empty")
+
+    def datums(self, row):
+        old = self.old.get(row["id"])
+        if old and old["face"] == row["face"]:
+            # These are specific, already registered centres, never inferred fits.
+            for turn in ((0,90,180,270) if row["rotate"] else (row["turn"],)):
+                yield dict(row, uv=old["uv"], turn=turn)

@@ -6,7 +6,7 @@ from .core import ValidationError
 from .layout import EPS, TURNS, check, inspect_one, member, normal, projection
 from .layout_project import assess
 from .layout_cooling import screen
-from .layout_reuse import compare
+from .layout_reuse import compare, FixedPanel
 from .layout_solve import _candidates
 from .module_library import catalog
 
@@ -49,6 +49,7 @@ def explore(scene, plan, key, stop=None):
     bounds = projection(scene["box"], face)
     region = row.get("region", bounds)
     rules = plan["rules"]
+    panel = FixedPanel(scene, plan) if plan.get("reuse", {}).get("required") else None
     before = []
     if "baseline" in plan:
         base = plan["baseline"]
@@ -63,6 +64,8 @@ def explore(scene, plan, key, stop=None):
             raise ValidationError("已取消选中件试排。")
         tested += 1
         candidate = member(scene, part, dict(row, uv=uv, turn=turn))
+        if panel and not panel.accepts(candidate):
+            return "旧壳孔窗"
         bad, worst = inspect_one(scene, candidate, others, rules, quick=True)
         if bad:
             first = bad[0]
@@ -94,7 +97,10 @@ def explore(scene, plan, key, stop=None):
                 current = None
         axes[name] = dict(bands=bands, limits=dict(causes.most_common(4)), step=pitch,
                           coarsened=multiplier > 1, tested=len(coords))
-    if before:
+    if panel:
+        for registered in panel.datums(row):
+            trial(registered["uv"], registered["turn"])
+    elif before:
         old = before[0]
         trial(old["uv"], row["turn"])
         if row["rotate"] and old["turn"] != row["turn"]:

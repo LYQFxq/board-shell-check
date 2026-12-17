@@ -59,7 +59,34 @@ def _shortlist(rows,n):
     return kept
 
 
-def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None):
+def solve_plan(scene,plan,stop=None):
+    from .layout_reuse import FixedPanel, output_allowed
+    from .layout_project import assess
+    from .module_library import catalog
+    panel=FixedPanel(scene,plan) if plan.get("reuse",{}).get("required") else None
+    result=solve(scene,catalog(plan["parts"]),plan["placements"],plan["rules"],plan["step"],
+                 stop,plan["cooling"],panel=panel)
+    if panel:
+        for option in result["options"]:
+            if not output_allowed(assess(scene,dict(plan,placements=option["placements"]))):
+                raise ValidationError("旧壳孔窗复核不一致，未采用候选。")
+    return result
+
+
+def _choices(scene,part,row,step,wall,stats,panel):
+    if not panel:
+        yield from _candidates(scene,part,row,step,wall,stats)
+        return
+    from itertools import chain
+    used=set()
+    for option in chain([row],panel.datums(row),_candidates(scene,part,row,step,wall,stats)):
+        key=(*option["uv"],option["turn"])
+        if key not in used:
+            used.add(key)
+            yield option
+
+
+def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None,*,panel=None):
     """At most three checked alternatives. No automatic part substitution or mutation of inputs."""
     parts,rows,rules=setup(scene,library,placements,rules)
     step=val(step,"排位步长",.1,500)
@@ -73,10 +100,14 @@ def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None):
         if stats["tested"]>stats["limit"]:
             raise ValidationError("排位达到计算上限，请加大步长、缩小中心范围或锁定部分元件。")
     fixed=[]
+    if panel and (reason:=panel.missing(rows)):
+        return done([],reason)
     reserve=float("inf")
     for p in rows:
         if p["locked"]:
             m=member(scene,parts[p["part"]],p)
+            if panel and not panel.accepts(m):
+                return done([],f'{p["id"]} 已锁定，旧壳孔窗不符或待核。请核对安装编号、朝向与尺寸。')
             bad,worst=inspect_one(scene,m,fixed,rules)
             if bad:
                 return done([],f'{p["id"]} 已锁定，与 {bad[0]["against"]} 冲突。请先调整锁定位置或规则。')
@@ -93,9 +124,12 @@ def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None):
         part=parts[p["part"]]
         possible=[]
         causes=Counter()
-        for candidate in _candidates(scene,part,p,step,rules["wall"],stats):
+        for candidate in _choices(scene,part,p,step,rules["wall"],stats,panel):
             tick()
             m=member(scene,part,candidate)
+            if panel and not panel.accepts(m):
+                causes["旧壳孔窗"]+=1
+                continue
             bad,worst=inspect_one(scene,m,fixed,rules,quick=True)
             if bad:
                 causes[bad[0]["against"]]+=1
@@ -129,11 +163,11 @@ def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None):
             raise ValidationError("排位复核不一致，请重新读取。")
         options.append(dict(placements=selected,travel_mm=travel,turns=turns,reserve=audited["reserve"]))
     if cooling and "system" in cooling and options:
-        options=_fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick)
+        options=_fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick,panel)
     return done(options)
 
 
-def _fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick):
+def _fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick,panel=None):
     """Keep the mechanical solution. Compare fan changes with all other placements held fixed."""
     from .layout_cooling import screen
     key=cooling["fan"]
@@ -145,9 +179,11 @@ def _fan_choices(scene,parts,rows,rules,step,options,cooling,stats,tick):
     part=parts[original["part"]]
     simple={k:v for k,v in cooling.items() if k!="system"}
     valid=[]
-    for c in _candidates(scene,part,original,step,rules["wall"],stats):
+    for c in _choices(scene,part,original,step,rules["wall"],stats,panel):
         tick()
         m=member(scene,part,c)
+        if panel and not panel.accepts(m):
+            continue
         bad,worst=inspect_one(scene,m,peers,rules,quick=True)
         if not bad:
             valid.append((c,worst["reserve"]))

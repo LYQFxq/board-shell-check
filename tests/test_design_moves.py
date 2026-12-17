@@ -96,3 +96,44 @@ class MoveAdvice(unittest.TestCase):
         offer = next(o for o in result["offers"] if o["goal"]=="少遮挡")
         self.assertEqual(offer["coverage"], {"单机": 0.})
         self.assertGreater(offer["travel"],35.)
+
+    def test_fixed_panel_filters_global_and_selected_options_even_off_grid(self):
+        from board_shell.layout_solve import solve_plan
+        self.rows[0].update(uv=[66.7,29.8],turn=180,rotate=True)
+        p=make_plan(self.scene,self.lib,self.rows,step=3.5,baseline=baseline(self.base),
+                    reuse=dict(hole=.3,edge=0,required=True))
+        only=explore(self.scene,p,"A")
+        self.assertTrue(only["offers"])
+        self.assertTrue(all(item["reuse"]=="ok" for item in only["offers"]))
+        self.assertFalse(only["axes"]["U"]["bands"])
+        self.assertFalse(only["axes"]["V"]["bands"])
+        self.assertEqual(only["offers"][0]["uv"],[60.,30.])
+        self.assertEqual(only["offers"][0]["turn"],0)
+        result=solve_plan(self.scene,p)
+        self.assertTrue(result["options"],result["reason"])
+        self.assertTrue(all(assess(self.scene,dict(p,placements=r["placements"]))["reuse"]["status"]=="ok"
+                            for r in result["options"]))
+        self.assertEqual(p["placements"][0]["uv"],[66.7,29.8])
+        p["placements"][0]["rotate"]=False
+        self.assertFalse(explore(self.scene,p,"A")["offers"])
+        result=solve_plan(self.scene,p)
+        self.assertFalse(result["options"])
+        self.assertIn("旧壳",result["reason"])
+
+    def test_locked_or_orphaned_features_and_thermal_choices_do_not_escape_enforcement(self):
+        from board_shell.layout_solve import solve_plan
+        for rows in (self.rows[:1],[self.rows[0],dict(self.rows[1],uv=[98,30])]):
+            p=make_plan(self.scene,self.lib,rows,baseline=baseline(self.base),reuse=dict(hole=.3,edge=0,required=True))
+            result=solve_plan(self.scene,p)
+            self.assertFalse(result["options"])
+            self.assertIn("旧壳",result["reason"])
+        scene,raw=open_plan(SAMPLES/"thermal.json",self.lib,SAMPLES/"dual")
+        chosen=solve_plan(scene,raw)["options"][0]
+        fitted=dict(raw,placements=chosen["placements"])
+        constrained=dict(raw,baseline=baseline(fitted),reuse=dict(hole=.3,edge=0,required=True))
+        solution=solve_plan(scene,constrained)
+        self.assertTrue(solution["options"],solution["reason"])
+        for option in solution["options"]:
+            report=assess(scene,dict(constrained,placements=option["placements"]))
+            self.assertEqual(report["reuse"]["status"],"ok")
+            self.assertTrue(report["passed"])
