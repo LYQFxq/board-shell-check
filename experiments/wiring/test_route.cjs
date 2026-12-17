@@ -250,3 +250,29 @@ test('a fixed guide X must not be shifted silently to make a larger bend fit',()
   assert.equal(doc.comparison.feasible,0)
   assert.equal(wire.recheck(base,doc).selected.status,'bend')
 })
+
+test('an exact clearance at a millimetre grid edge survives upper and lower guide export',()=>{
+  // The latch starts at Y=75.6, the swept outside edge at 74.6. The required gap is 1.0 mm.
+  for (const via of ['upper','lower']) for(let i=224;i<=235;i++){
+    const spec={exit:'left',stock:125,diameter:2,oversize:.2,shortfall:1,drift:.3,offset:i/10,via}
+    const cam=wire.layoutCopy(base,spec).parts.parts.find(p=>p.id==='CAM44')
+    const span=cam.service[18], outward=via==='upper'?span[4]:-span[1]
+    assert.equal(outward,(i+14)/10,via+' at '+i/10)
+    if(i===232)close(75.6-(50+outward),1,1e-12)
+  }
+})
+
+test('genuine sub-micron excess still expands swept-box limits outwards',()=>{
+  for (const via of ['upper','lower']){
+    const spec={exit:'left',stock:125,diameter:2,oversize:.2,drift:.3,offset:23.2000002,via}
+    const span=wire.layoutCopy(base,spec).parts.parts.find(p=>p.id==='CAM44').service[18]
+    assert.equal(via==='upper'?span[4]:-span[1],24.601)
+  }
+})
+
+test('required wire length rounds up to a hundredth only for real excess',()=>{
+  for(const [reserve,expected] of [[6.1,'20.10'],[6.1000002,'20.11'],[6.0999998,'20.10']]){
+    const cam=wire.layoutCopy(base,{exit:'right',reserve}).parts.parts.find(p=>p.id==='CAM44')
+    assert.ok(cam.source.includes('含预留需 '+expected+' mm'),cam.source)
+  }
+})

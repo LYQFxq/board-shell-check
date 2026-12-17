@@ -274,6 +274,16 @@
     return r.spec.kind==='round' && !r.spec.rib && r.spec.extras==='none' && r.selected.status==='ready'
   }
 
+  // Ignore only arithmetic noise at an exact grid line. The coordinates were
+  // translated from shell space, so cancellation can leave a very small local
+  // value with roundoff proportional to the original coordinate. This is not
+  // a clearance tolerance and never applies to the route feasibility checks.
+  function gridUnits(mm,scale,reference=0) {
+    const value=mm*scale,nearest=Math.round(value)
+    const noise=4*Number.EPSILON*scale*Math.max(1,Math.abs(mm),reference)
+    return Math.abs(value-nearest)<=noise ? nearest : value
+  }
+
   // Each quadrant is monotone in both axes, so the expanded endpoint bounds
   // cover every point of the swept tube. Round outwards to a micron.
   function layoutCopy(scene,options) {
@@ -285,7 +295,9 @@
     copy.baseline={parts:structuredClone(copy.parts),placements:structuredClone(copy.placements)}
     const cam=copy.parts.parts.find(k=>k.id===scene.camera.part)
     const [u,v]=scene.camera.uv, h=result.clip[2], r=(result.spec.diameter+result.spec.oversize)/2
-    const low=x=>Math.floor(x*1000)/1000, high=x=>Math.ceil(x*1000)/1000
+    const bound=Math.max(...scene.shell.map(Math.abs))
+    const low=x=>Math.floor(gridUnits(x,1000,bound))/1000
+    const high=x=>Math.ceil(gridUnits(x,1000,bound))/1000
     const boxes=[],trace=[]
     for(const [i,original] of result.selected.parts.entries()) {
       const {p,dy}=swept(original,i,result.spec,result.selected.id)
@@ -307,7 +319,7 @@
       local:[result.clip[0]-u,result.clip[1]-v,h-scene.shell[2]]}
     cam.source='走线试验 · 圆线保守包络。外径上偏差 '+result.spec.oversize+'，导向 ±'+
       result.spec.drift+'，线长下偏差量 '+result.spec.shortfall+' mm。未计接头和储线。含预留需 '+
-      (Math.ceil(result.selected.required*100)/100).toFixed(2)+' mm。请与同次复核记录一并使用。'
+      (Math.ceil(gridUnits(result.selected.required,100))/100).toFixed(2)+' mm。请与同次复核记录一并使用。'
     return copy
   }
 
