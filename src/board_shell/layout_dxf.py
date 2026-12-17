@@ -147,6 +147,8 @@ def read_features(data):
 
 
 def drawings(scene,report):
+    from .layout_reuse import require_original_panel
+    require_original_panel(report)
     if not report["passed"]:
         raise ValidationError("存在未解决的机械问题。可另存方案，不能导出底图。")
     faces={m["face"] for m in report["members"]}

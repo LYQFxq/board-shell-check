@@ -18,6 +18,8 @@ from .module_library import val, fields, ident
 
 
 def coordinates(report):
+    from .layout_reuse import require_original_panel
+    require_original_panel(report)
     stream=io.StringIO()
     out=csv.writer(stream)
     out.writerow(["元件","元件编号","安装面","投影","特征","图层","U_mm","V_mm","直径_mm","宽_mm","高_mm","角度_deg"])

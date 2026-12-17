@@ -41,6 +41,12 @@ class DesignActions(MoveActions):
             path, expected = Path(value), None
             if path.suffix.lower() == ".json":
                 return self.save_legacy(path)
+        self.save_to(path,expected)
+
+    def save_to(self, path, expected=None):
+        if self.editor or self.busy or not self.apply() or not self.guard():
+            return
+        path = Path(path)
         scene, plan, key, face = self.scene, self.plan, self.selected, self.view_face()
 
         def done(token):
@@ -57,7 +63,7 @@ class DesignActions(MoveActions):
         self.scene_label.set(("* " if self.dirty or self.changed else "") + title +
                              "   /   " + " × ".join(f"{d:g}" for d in dims) + " mm")
 
-    def read_design(self, path):
+    def read_design(self, path, *, as_copy=False):
         if self.busy or self.editor:
             return
         path = Path(path)
@@ -65,11 +71,18 @@ class DesignActions(MoveActions):
         def done(doc):
             self.load(doc.scene, doc.plan, "工程 · 共壳" if doc.scene["kind"]=="dual" else "工程 · 自由内腔",
                       document=doc, path=path)
+            if as_copy:
+                self.origin_label, self.project_path, self.project_token = "副本 · "+path.stem, None, None
+                self.changed = True
+                self.show_identity()
             self.select_member(doc.selected, follow=False)
             self.face.set(FACES[doc.face])
+            if doc.plan:
+                self.notebook.select(self.inspector)
             self.paint()
-            self.note("已按工程内的尺寸快照重新检查。原模型和元件库后续的修改不会自动覆盖工程。", BLUE)
-        self.run(lambda: open_project(path), done, "正在重算工程、元件与孔窗…")
+            self.note("正在试用副本，保存会另建文件。已按工程内尺寸重新检查。" if as_copy else
+                      "已按工程内的尺寸快照重新检查。原模型和元件库后续的修改不会自动覆盖工程。", BLUE)
+        self.run(lambda: open_project(path,scratch=self.app.runtime_dir), done, "正在重算工程、元件与孔窗…")
 
     def compare_dialog(self):
         if self.busy or self.editor or not self.plan:

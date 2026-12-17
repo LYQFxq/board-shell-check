@@ -156,3 +156,17 @@ class OldPanel(unittest.TestCase):
             with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
                 main(["verify",dest,"--project",str(files[1])],root)
             self.assertIn("方案不一致",err.getvalue())
+
+    def test_low_level_drawings_and_trial_services_obey_the_same_release_rule(self):
+        from board_shell.layout_print import trial_piece
+        from board_shell.layout_dxf import drawings
+        from board_shell.layout_export import coordinates
+        from board_shell.service_layout import transfer
+        self.rows[0]["turn"]=180
+        plan=make_plan(self.scene,self.lib,self.rows,baseline=baseline(self.before),
+                       reuse=dict(hole=.3,edge=0,required=True))
+        report=assess(self.scene,plan)
+        for fn,args in ((trial_piece,(report,"LENS")), (drawings,(self.scene,report)),
+                        (coordinates,(report,)), (transfer,(self.scene,plan,"LENS"))):
+            with self.subTest(fn=fn.__name__),self.assertRaisesRegex(ValidationError,"旧壳"):
+                fn(*args)

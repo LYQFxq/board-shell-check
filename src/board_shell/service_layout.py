@@ -19,6 +19,8 @@ class Handoff:
 def transfer(scene,plan,selected):
     assert_current(scene)
     result=check_layout(scene,plan)
+    from .layout_reuse import require_original_panel
+    require_original_panel(result)
     member=next((m for m in result["members"] if m["id"]==selected),None)
     if not member:
         raise ValidationError("先在排布图选一个已应用的元件。")
@@ -33,6 +35,8 @@ def transfer(scene,plan,selected):
     direction=("-" if sign>0 else "+")+"XYZ"[k]
     options=dict(direction=direction,reserve=plan["rules"]["wall"])
     note="来自当前排布。仅带入元件外廓与已关联的 PCB，原壳、风量和旧装配结论不沿用。"
+    if plan.get("reuse"):
+        note+=" 此处是独立通道试验，改窗后需回设计工程复核旧壳。"
     if len(member["cuts"])==1:
         shape=member["cuts"][0]
         options.update(kind="tool",size=[shape[2],shape[-1]],

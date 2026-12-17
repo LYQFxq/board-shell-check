@@ -211,6 +211,9 @@ class Editor:
             filetypes=[("元件模型","*.step *.stp *.stl *.dxf")])
         if not path:
             return
+        self.scan_path(path)
+
+    def scan_path(self,path):
         axis=self.axis.get().lower()
         d=self.vars["d"].get()
         def read():

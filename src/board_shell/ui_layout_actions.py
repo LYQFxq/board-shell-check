@@ -35,6 +35,8 @@ class Actions(DesignActions):
             return
         from .service_layout import transfer
         from .ui_service import open_service
+        if self.plan.get("reuse",{}).get("required") and not output_allowed(self.report):
+            return self.warn("已要求沿用旧壳。请先解决机械问题并核对所有原孔窗，再检查通道。")
         if not path:
             path=filedialog.askopenfilename(parent=self.top,title="按当前装配坐标检查，选择同基准的毫米单壳 STL",
                                             filetypes=[("STL","*.stl")])

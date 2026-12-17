@@ -24,6 +24,13 @@ from .thermal import FLAGS
 from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
 
 
+def start_design(app,path=None,*,as_copy=False):
+    w=open_layout(app,sample="empty")
+    if w and path and w.discard():
+        w.read_design(path,as_copy=as_copy)
+    return w
+
+
 def open_layout(app,joint=None,*,sample="lid"):
     if app.busy or getattr(app,"print_page",None) or getattr(app,"service_page",None) or (joint and joint.busy):
         return None

@@ -9,6 +9,12 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
 
+def desktop_args(argv):
+    if len(argv)==1 and not argv[0].startswith("-") and Path(argv[0]).suffix.lower()==".bscproj":
+        return ["--design-project",argv[0]]
+    return argv
+
+
 def main():
     if sys.argv[1:2] == ["service"]:
         from board_shell.service_cli import main as service
@@ -36,6 +42,11 @@ def main():
         return trials(sys.argv[2:])
     parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
     parser.add_argument("--version", action="store_true")
+    design=parser.add_mutually_exclusive_group()
+    design.add_argument("--design-ui",action="store_true",help="直接打开空白设计工程")
+    design.add_argument("--design-project",type=Path,help="打开可编辑的 .bscproj，也可把工程直接拖到程序上")
+    design.add_argument("--design-copy",type=Path,help="以未命名副本打开 .bscproj，不覆盖原件")
+    design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
     parser.add_argument("--service-self-test",type=Path,metavar="DIR",help="离线联动界面自检，指定新输出目录")
     parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
@@ -67,7 +78,20 @@ def main():
     parser.add_argument("--cli",help="本地嘉立创 EDA 专业版可执行文件")
     parser.add_argument("--workspace", type=Path, help="运行数据目录；默认软件旁 .runtime")
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
-    args = parser.parse_args()
+    argv=desktop_args(sys.argv[1:])
+    args = parser.parse_args(argv)
+    if args.design_ui or args.design_project or args.design_copy or args.design_self_test:
+        if len(argv)!=(1 if args.design_ui else 2) or not argv[0].startswith("--design-"):
+            parser.error("请单独启动设计工程或设计自检。")
+        if args.design_self_test:
+            from board_shell.design_acceptance import launch
+            base=Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT
+            if args.design_self_test.exists():
+                parser.error("输出目录已存在，请使用新的自检目录。")
+            try:
+                return launch(args.design_self_test,base)
+            except (OSError,ValueError,RuntimeError) as exc:
+                parser.error(str(exc))
     if args.service_self_test:
         if len(sys.argv)!=3 or sys.argv[1]!="--service-self-test":
             parser.error("请单独使用 --service-self-test 新目录。")
@@ -264,6 +288,9 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root, eda_cli=args.cli)
+    if args.design_ui or args.design_project or args.design_copy:
+        from board_shell.ui_layout import start_design
+        root.after_idle(lambda:start_design(app,args.design_project or args.design_copy,as_copy=bool(args.design_copy)))
     if args.layout_ui or args.thermal_ui:
         from board_shell.ui_layout import open_layout
         root.after_idle(lambda:open_layout(app,sample="thermal" if args.thermal_ui else "lid"))

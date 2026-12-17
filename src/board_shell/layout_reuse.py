@@ -27,6 +27,11 @@ def output_allowed(report):
                                       or view["status"] == "ok"))
 
 
+def require_original_panel(report):
+    if report.get("reuse",{}).get("rules",{}).get("required") and not output_allowed(report):
+        raise ValidationError("已要求沿用旧壳，请先解决机械问题并核对所有原孔窗。可导出问题报告。")
+
+
 def edge_gap(old, new):
     """Signed containment of a disk/rectangle inside the old disk/rectangle."""
     du, dv = (abs(a-b) for a, b in zip(old[:2], new[:2]))

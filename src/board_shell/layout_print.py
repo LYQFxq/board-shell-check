@@ -25,6 +25,8 @@ def _ring(row):
 
 
 def trial_piece(report,key,mode="panel",thickness=2.4):
+    from .layout_reuse import require_original_panel
+    require_original_panel(report)
     if not report["passed"]:
         raise ValidationError("当前机械校核未通过，请先解决冲突再生成局部试件。")
     m=next((m for m in report["members"] if m["id"]==key),None)
