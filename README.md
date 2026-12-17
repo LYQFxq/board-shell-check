@@ -2,6 +2,22 @@
 
 **0.8.1 · 2026-12-16 · Windows x64 本地预览**
 
+给结构设计师与 PCB 设计师的装配复核工具。从嘉立创 EDA 专业版原生 `.eprj3` 工程读取板框和安装孔，结合 DXF 底板或 STL 壳体，检查两版板能否共用同一个外壳。按问题位置对照剖面，单独导出需要试装的部位。
+
+## 第一次运行
+
+下载并解压整个仓库。先用随附的数字样件，离线就可以检查改版前后的差异。用自己的原生板子时，需另行安装支持官方 CLI 的嘉立创 EDA 专业版。软件用明确的装配坐标系核对几何。
+
+| 我想先看 | 从仓库根目录启动 | 能看到什么 |
+| --- | --- | --- |
+| 摄像头换型后原线还够不够长 | 浏览器打开 [走线试验目录](experiments/wiring/) 下的 `index.html` | A、B 两版的共同走法，线长和底盖净距。详见[操作与复算](experiments/wiring/README.md) |
+| 异形板与壳体 | `python -B -X utf8 run.py --irregular-ui` | 打开剖面，定位避让槽附近的内筋 |
+| 两版共壳 | `python -B -X utf8 run.py --cohousing-ui` | 复核孔位与开窗约束 |
+| 插拔通道与局部试打 | `python -B -X utf8 run.py --service-ui` | 对比改窗和移动接口，找出需重打的区域 |
+| 元件排布与散热 | `python -B -X utf8 run.py --thermal-ui` | 对照风阻、开口和两版热负荷，结果为估算 |
+
+桌面版使用 Windows x64 与含 Tk 的 Python 3.12。在仓库根目录运行 `python -B -X utf8 run.py` 打开首页。下文的 `.cmd`、`.exe` 指另行构建的便携版。走线试验可独立打开，亮点是将通过的圆线方案作为占位副本交回排布复核，尚未并入桌面版主菜单。
+
 ## 板框开了避让槽，内筋还会撞吗？
 
 双击 **启动异形板案例.cmd**，或运行 `python -B -X utf8 run.py --irregular-ui`。先看斜肩壳后侧凹口，XY 剖面标出局部重叠 1.250 mm。在左上角切换另外两种筋长，再选 J1 检查通道、试开副本，看看还剩哪些问题。也可以换成人体工学鼠标或双握把外壳，检查相同外形尺寸的矩形会不会误判。[查看实测方法、数据格式和适用条件](docs/v0.8.1-异形板与曲面壳.md)。
@@ -84,7 +100,8 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
     python -B -X utf8 run.py
     python -B -X utf8 -m unittest discover -s tests -v
     node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs
-    ./build.ps1 -Python python -DistPath dist-v051 -WorkPath build-v051
+    python -m pip install -r requirements-build.txt
+    ./build.ps1 -Python python -DistPath dist-v081 -WorkPath build-v081
 
 ## 复核程序联动
 
@@ -97,4 +114,8 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
 
 完整复现还可运行 `scripts/crosscheck_controls_v040.py`。它核对 29 份联动导出，并将 19 个共用工况与独立 CLI 的计算结果逐项比较。命令和检查范围见[复验步骤](docs/v0.4.0-使用与复现.md)。
 
-本版只在本地准备。旧版本的验收和影片不作为当前证据。商业工作台、公司工程、早期录制文件和私有运行日志不在本次运行包范围内。公开许可证、官方练习与参赛手续须另行核对。
+## 仓库范围与许可
+
+本仓库只公开独立的板壳校核工具、试验代码、样件和配套复核资料。商业工作台、客户图纸和私有运行日志不在公开范围内。样件结果为数字几何验证，不能代替实物试装。
+
+项目自有代码暂未指定开源许可证。自有品牌、图标与第三方组件的归属见[组件与许可](licenses/说明.md)。
