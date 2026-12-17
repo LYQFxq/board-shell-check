@@ -22,10 +22,12 @@ def main(argv,root):
     replay=cmd.add_parser("verify",help="重新生成并逐字节对比已导出的方案包")
     replay.add_argument("folder",type=Path)
     replay.add_argument("--review",type=Path,help="两版共壳复核目录")
+    replay.add_argument("--project",type=Path,help="从可移动工程重读两版共壳依据")
     run=cmd.add_parser("run",help="校核或搜索并导出独立结果目录")
     which=run.add_mutually_exclusive_group(required=True)
     which.add_argument("--sample",choices=["lid","seven","triad","thermal"])
     which.add_argument("--plan",type=Path)
+    which.add_argument("--project",type=Path,help="包含元件与复核依据的 .bscproj 工程")
     run.add_argument("--review",type=Path,help="两版共壳复核目录")
     run.add_argument("--library",type=Path,help="模板可指定自建元件 JSON 库，已存快照优先")
     run.add_argument("--output",type=Path,required=True)
@@ -36,7 +38,17 @@ def main(argv,root):
     run.add_argument("--thickness",type=float,default=2.4)
     args=parser.parse_args(argv)
     path=Path(root)/"samples"/"layout"
+    project=None
     try:
+        if getattr(args,"project",None):
+            from .design_project import open_project
+            if args.review or getattr(args,"library",None):
+                raise ValidationError("工程自带复核依据和元件快照，不能同时指定目录或元件库。")
+            project=open_project(args.project)
+            if not project.plan:
+                raise ValidationError("空工程请先放置元件。")
+            if project.scene["kind"]=="dual":
+                args.review=project.scene.proof.path.parent
         payload=dict(version=__version__,units="mm")
         if args.command=="scan":
             payload.update(scan=inspect_module(args.model,args.axis,args.depth))
@@ -56,7 +68,7 @@ def main(argv,root):
                 lib.update(extra)
             source=path/(args.sample+".json") if args.sample else args.plan
             review=args.review or (path/"dual" if args.sample in ("lid","triad","thermal") else None)
-            scene,plan=open_plan(source,lib,review)
+            scene,plan=(project.scene,project.plan) if project else open_plan(source,lib,review)
             if review and scene["kind"]!="dual":
                 raise ValidationError("这个方案使用自由内腔，不能同时指定 --review。")
             before=assess(scene,plan)
@@ -69,7 +81,8 @@ def main(argv,root):
                 if len(search["options"])<=n:
                     raise ValidationError(search["reason"] or "没有该序号的可用方案。")
                 rows=search["options"][n]["placements"]
-                plan=make_plan(scene,parts,rows,plan["rules"],plan["step"],plan["cooling"],baseline(plan))
+                plan=make_plan(scene,parts,rows,plan["rules"],plan["step"],plan["cooling"],
+                               plan.get("baseline") or baseline(plan),plan.get("reuse"))
             modes=("panel","frame") if args.modes=="both" else (args.modes or "panel",) if args.piece else ()
             write_bundle(scene,plan,args.output,args.piece,modes,args.thickness)
             r=assess(scene,plan)
@@ -78,6 +91,8 @@ def main(argv,root):
         if args.command in ("verify","run"):
             active=result if args.command=="verify" else r
             payload["mechanical_passed"]=active["passed"]
+            if "reuse" in active:
+                payload["reuse"]=active["reuse"]
             thermal=(active["cooling"] or {}).get("thermal") or {}
             payload["thermal_status"]=thermal.get("status","not_evaluated")
             if thermal:
@@ -87,3 +102,6 @@ def main(argv,root):
         print(json.dumps(payload,ensure_ascii=False,allow_nan=False))
     except (OSError,ValueError,RuntimeError) as exc:
         parser.error(str(exc))
+    finally:
+        if project:
+            project.close()

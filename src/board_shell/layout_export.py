@@ -32,6 +32,19 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
     from .layout_report import html
     report=assess(scene,plan)
     files={"plan.json":as_bytes(plan)}
+    if "reuse" in report:
+        from .layout_reuse import LABELS
+        stream=io.StringIO()
+        out=csv.writer(stream)
+        out.writerow(["元件","面","基准特征","当前特征","类别","ΔU_mm","ΔV_mm","中心距_mm",
+                      "余量_mm","孔中心限差_mm","窗口单边预留_mm","结果","说明"])
+        limits=report["reuse"]["rules"]
+        for row in report["reuse"]["rows"]:
+            out.writerow([row["part"],FACES[row["face"]],row["old"],row["new"],
+                          "孔" if row["kind"]=="hole" else "窗",*(row["delta"] or ["",""]),
+                          row["shift"],row["reserve"],limits["hole"],limits["edge"],
+                          LABELS[row["status"]],row["note"]])
+        files["旧壳孔窗复核.csv"]=stream.getvalue().encode("utf-8-sig")
     thermal=(report["cooling"] or {}).get("thermal")
     if thermal and thermal["cases"]:
         from .thermal import FLAGS, speed_advice

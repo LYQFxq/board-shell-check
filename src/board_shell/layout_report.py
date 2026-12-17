@@ -98,18 +98,33 @@ def html(scene,plan,doc):
     gap=r["rules"]
     members=r["members"]
     text="已通过所列机械检查" if ok else f'有 {len(r["issues"])} 项需处理'
+    reuse=r.get("reuse")
+    if reuse:
+        from .layout_reuse import LABELS as REUSE
+        text=("当前排布净距符合" if ok else text)+"　·　旧壳孔窗"+REUSE[reuse["status"]]
     title="两版 PCB 共壳" if scene["kind"]=="dual" else "自由内腔"
     size=seq([b-a for a,b in zip(scene["box"],scene["box"][3:])])
     page=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
           '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'">',
           '<title>元件排布 · 机械复核</title><style>'+STYLE+'</style><main>',
           f'<header><p class="kicker">钣金协同工作台　/　板壳校核　v{doc["version"]}</p>',
-          f'<h1>{title}　·　<strong class="{"" if ok else "negative"}">{text}</strong></h1>',
+          f'<h1>{title}　·　<strong class="{"" if ok and (not reuse or reuse["status"]=="ok") else "negative"}">{text}</strong></h1>',
           f'<p>内腔 {size} mm　·　{len(members)} 个元件　·　安装基准沿装配坐标正向投影</p>',
           f'<div class="chips"><b>装配净距　{n(gap["gap"])} mm</b><b>侧壁预留　{n(gap["wall"])} mm</b>',
           f'<b>孔窗留边　{n(gap["web"])} mm</b><b>最小余量　{n(r["reserve"])} mm</b></div></header>']
     def section(title,body):
         page.append("<section><h2>"+title+"</h2>"+body+"</section>")
+    if reuse:
+        rule=reuse["rules"]
+        section('旧壳孔窗　/　<a href="旧壳孔窗复核.csv">CSV 表格 ↗</a>',
+            f'<p>安装孔中心限差 {n(rule["hole"])} mm，窗口单边预留 {n(rule["edge"])} mm。'
+            f'需改动 {reuse["blocking"]} 处，待复核 {reuse["unverified"]} 处。</p>'+
+            table("面 基准孔窗 当前孔窗 ΔU ΔV 中心偏移 余量 结果 说明",
+                  [(FACES[x["face"]],x["old"] or "—",x["new"] or "—",*map(n,x["delta"] or (None,None)),
+                    n(x["shift"]),n(x["reserve"]),REUSE[x["status"]],x["note"]) for x in reuse["rows"]])+
+            '<p class="notice">固定装配坐标，按同一元件编号、面和用途一对一匹配。孔余量为中心限差减去偏移，'
+            '窗余量为旧窗覆盖当前轮廓的最小边距减去预留，单位 mm。DXF 和试件对应当前方案。'
+            '旧壳以设定的基准为准，实物尺寸、光路、密封和螺钉装配均需另核。</p>')
     if r["issues"]:
         section("冲突清单",table("元件区域 版本 对象 问题 有符号间距 要求 Z向间距",
             [(i["feature"],i["board"] or "通用",i["against"],LABELS[i["code"]],n(i["actual"]),n(i["required"]),n(i["dz"])) for i in r["issues"]])+

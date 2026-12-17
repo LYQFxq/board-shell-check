@@ -9,6 +9,7 @@ from .layout import check, shapes, manual_scene, review_scene, setup
 from .layout_cooling import screen
 from .module_library import val, fields, catalog
 from .module_store import document
+from .layout_reuse import limits, compare, changed_features
 from .trial_link import verify
 
 SCHEMA="board-shell/plan-1"
@@ -29,7 +30,7 @@ def baseline(plan):
     return deepcopy({k:plan[k] for k in ("placements","parts")})
 
 
-def make_plan(scene,library,placements,rules=None,step=2,cooling=None,baseline=None):
+def make_plan(scene,library,placements,rules=None,step=2,cooling=None,baseline=None,reuse=None):
     lib,rows,settings=setup(scene,library,placements,rules)
     data=dict(schema=SCHEMA,units="mm",space="dual" if scene["kind"]=="dual" else scene["box"][3:],
               sources=dict(scene["sources"]),parts=document(lib),placements=rows,
@@ -38,13 +39,17 @@ def make_plan(scene,library,placements,rules=None,step=2,cooling=None,baseline=N
         fields(baseline,("placements","parts"))
         prev,old,_=setup(scene,catalog(baseline.get("parts")),baseline.get("placements"),settings)
         data["baseline"]=dict(parts=document(prev),placements=old)
+    if reuse is not None:
+        if baseline is None:
+            raise ValidationError("请先设定旧壳孔窗基准。")
+        data["reuse"]=limits(reuse)
     if cooling is not None:
         screen(scene,lib,check(scene,lib,rows,settings),cooling)
     return data
 
 
 def decode(raw,library,review=None):
-    fields(raw,("schema","units","space","placements","parts","rules","step","cooling","sources","baseline"))
+    fields(raw,("schema","units","space","placements","parts","rules","step","cooling","sources","baseline","reuse"))
     if raw.get("schema")!=SCHEMA or raw.get("units")!="mm":
         raise ValidationError("请选择本版毫米排布方案。")
     space=raw.get("space")
@@ -58,7 +63,7 @@ def decode(raw,library,review=None):
         raise ValidationError("复核来源与方案保存时不一致，请重新关联、复查并另存。")
     lib=catalog(raw["parts"]) if "parts" in raw else library
     return scene,make_plan(scene,lib,raw.get("placements"),raw.get("rules"),raw.get("step",2.),
-                           raw.get("cooling"),raw.get("baseline"))
+                           raw.get("cooling"),raw.get("baseline"),raw.get("reuse"))
 
 
 def open_plan(path,library,review=None):
@@ -107,7 +112,11 @@ def assess(scene,plan):
         base=plan["baseline"]
         prior=catalog(base["parts"])
         prev=check(scene,prior,base["placements"],plan["rules"])
-        report["changes"]=_diff(prev["members"],report["members"])
+        if "reuse" in plan:
+            report["reuse"]=compare(prev["members"],report["members"],plan["reuse"])
+            report["changes"]=changed_features(report["reuse"])
+        else:
+            report["changes"]=_diff(prev["members"],report["members"])
         old={m["id"]:m for m in prev["members"]}
         new={m["id"]:m for m in report["members"]}
         for key in sorted(set(old)|set(new)):
