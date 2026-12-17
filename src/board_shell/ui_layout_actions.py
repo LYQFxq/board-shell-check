@@ -33,6 +33,8 @@ class Actions(DesignActions):
     def service_study(self,path=None):
         if self.busy or self.editor or not self.selected_row() or not self.apply() or not self.guard():
             return
+        if not self.choose_trial_position("检查通道"):
+            return
         from .service_layout import transfer
         from .ui_service import open_service
         if self.plan.get("reuse",{}).get("required") and not output_allowed(self.report):
@@ -284,6 +286,8 @@ class Actions(DesignActions):
 
     def export_dialog(self):
         if not self.apply() or not self.plan or not self.guard():
+            return
+        if not self.choose_trial_position("导出"):
             return
         modes={"仅底图和报告":[],"带孔窗面板小样":["panel"],"仅孔位骨架":["frame"],"两种都要":["frame","panel"]}[self.print_mode.get()]
         if not output_allowed(self.report):

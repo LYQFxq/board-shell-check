@@ -30,6 +30,8 @@ class DesignActions(MoveActions):
     def save_dialog(self, save_as=False):
         if self.editor or self.busy or not self.apply() or not self.guard():
             return
+        if not self.choose_trial_position("保存工程"):
+            return
         path = self.project_path
         expected = self.project_token
         if save_as or not path:

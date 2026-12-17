@@ -351,7 +351,7 @@ class LayoutPage(Actions):
         self.restore(self.future,self.history)
 
     def freeze(self):
-        if self.apply() and self.plan:
+        if self.apply() and self.plan and self.choose_trial_position("设置旧壳基准"):
             if self.plan.get("reuse") and not self.confirm(
                     "将用当前孔窗替换旧壳基准，现有偏差会归零。确认当前排布就是已确认的原壳吗？"):
                 return

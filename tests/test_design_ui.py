@@ -354,6 +354,49 @@ class DesignerUI(unittest.TestCase):
         self.assertIsNone(w.proposal)
         self.assertEqual(old,w.plan)
 
+    def test_choose_which_position_to_save_export_or_transfer_during_a_trial(self):
+        w = open_layout(self.app, sample="lid")
+        self.wait(w)
+        old = w.plan
+        w.explore_button.invoke()
+        self.wait(w)
+        candidate = w.proposal["plan"]
+        self.assertNotEqual(old, candidate)
+        with (patch("tkinter.messagebox.askyesnocancel", return_value=None) as pick,
+              patch("tkinter.filedialog.asksaveasfilename", return_value="") as save,
+              patch("tkinter.filedialog.askdirectory", return_value="") as export,
+              patch("tkinter.filedialog.askopenfilename", return_value="") as shell):
+            for button in (w.project_save, w.project_save_as, w.export_button, w.service_btn, w.freeze_button):
+                button.invoke()
+                self.wait(w)
+                self.assertEqual(w.plan, old)
+                self.assertEqual(w.proposal["plan"], candidate)
+            self.assertEqual(pick.call_count, 5)
+            self.assertIn("FAN1", pick.call_args.args[1])
+            self.assertFalse(save.called or export.called or shell.called)
+        original = self.folder/"原位.bscproj"
+        with patch("tkinter.messagebox.askyesnocancel", return_value=False) as pick:
+            self.save_new(w, original)
+            pick.assert_called_once()
+        self.assertFalse(w.proposal)
+        with open_project(original) as project:
+            self.assertEqual(project.plan, old)
+        w.explore_button.invoke()
+        self.wait(w)
+        with (patch("tkinter.messagebox.askyesnocancel", return_value=True) as pick,
+              patch("tkinter.filedialog.askdirectory", return_value=str(self.folder))):
+            w.export_button.invoke()
+            self.wait(w)
+            pick.assert_called_once()
+        self.assertFalse(w.proposal)
+        self.assertEqual(w.plan, candidate)
+        self.assertTrue(w.changed)
+        self.assertTrue(list(w.last.glob("*.dxf")), w.status.get())
+        from board_shell.layout_export import replay_bundle
+        self.assertEqual(replay_bundle(w.last, SAMPLES/"dual", expected_plan=candidate), w.report)
+        w.undo()
+        self.assertEqual(w.plan, old)
+
     def test_saved_project_stays_editable_with_unavailable_private_library(self):
         w=open_layout(self.app,sample="seven")
         self.wait(w)

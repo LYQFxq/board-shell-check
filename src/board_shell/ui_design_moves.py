@@ -27,6 +27,34 @@ def _field(value):
 
 
 class MoveActions:
+    def choose_trial_position(self, action):
+        """Resolve the dashed position once, before taking a snapshot or changing pages."""
+        if not self.proposal:
+            return True
+        if self.busy or self.editor or self.dirty or self.plan is not self.study_plan:
+            return False
+        from tkinter import messagebox
+        def label(row):
+            u, v = row["uv"]
+            return f'U {u:g}  V {v:g} mm  ·  {row["turn"]}°'
+        target = self.proposal["plan"]
+        current = self.selected_row()
+        trial = next(r for r in target["placements"] if r["id"] == self.selected)
+        answer = messagebox.askyesnocancel(
+            "试排尚未应用",
+            f'{action}前，要应用 {self.selected} 的试排位置吗？\n\n'
+            f'是　应用预览　{label(trial)}\n'
+            f'否　保留原位　{label(current)}\n'
+            '取消　返回试排，继续比较',
+            parent=self.top, default="cancel")
+        if answer is None:
+            return False
+        if answer:
+            self.apply_move()
+            return self.plan == target and not self.proposal
+        self.cancel_preview()
+        return True
+
     def reset_moves(self):
         self.proposal = self.study = self.study_plan = None
         self.move_list.delete(*self.move_list.get_children())
