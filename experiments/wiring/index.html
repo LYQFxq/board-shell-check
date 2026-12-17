@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'self' file: 'unsafe-inline'; script-src 'self' file: 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>镜头换型 · 走线试验 | 钣金协同工作台 · 板壳校核</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b class="brand"><img id="mark" width="30" height="30" alt="">钣金协同工作台</b>
+  <span class="scope">板壳校核 <span> / </span> 两版共壳 <span> / </span> 镜头换型</span>
+  <button id="parameters" aria-controls="options" aria-expanded="false">调整参数</button>
+  <button class="primary" id="save" disabled>导出复核记录</button>
+</header>
+<aside id="options">
+  <div class="asideHead"><h2>安装条件</h2><button id="reset">重置</button><button id="closePanel">查看结果</button></div>
+  <form id="params" autocomplete="off" novalidate>
+    <label>导线类型<select id="kind"><option value="round">圆线束</option><option value="flat">8 mm 扁排线</option></select></label>
+    <label>镜头出线口<select id="exit"><option value="left">左侧出线</option><option value="right">原右侧出线</option></select></label>
+    <div class="pair">
+      <label>有效线长<input id="stock" type="number" step="1" required></label>
+      <label>安装预留<input id="reserve" type="number" step=".5" required></label>
+      <label id="dRow">圆线外径<input id="diameter" type="number" step=".1" required></label>
+      <label id="tRow" hidden>排线厚度<input id="thickness" type="number" step=".05" required></label>
+      <label id="rRow">弯曲半径<input id="radius" type="number" step=".1" required></label>
+    </div>
+    <div id="guide">
+      <label>绕行方向<select id="via"><option value="auto">自动选净空较大的一侧</option><option value="upper">手动指定后侧</option><option value="lower">手动指定前侧</option></select></label>
+      <div class="pair">
+        <label>避让距离<input id="offset" type="number" step="1" required></label>
+        <label>右导向 X<input id="guideX" type="number" step=".5" required></label>
+      </div>
+    </div>
+    <fieldset>
+      <legend>模拟壳体与改板</legend>
+      <label>底盖压筋高度<input type="number" id="rib" step=".1" required></label>
+      <label>额外的 PCB 背面件<select id="extras"><option value="none">无额外背面件</option><option value="b">只加在 B 版前侧</option><option value="staggered">A 版靠后，B 版靠前</option></select></label>
+    </fieldset>
+    <p id="formError" role="alert" hidden></p>
+    <p class="small">单位为毫米。有效线长从出线口算到固定夹，不含接头。半径按导线中心线计算。</p>
+  </form>
+</aside>
+<main>
+  <div class="title"><h1>原线能否继续用？</h1><span class="hint" id="meta">正在核对本地数据</span></div>
+  <nav aria-label="选择试验工况">
+    <button data-preset="original">右出原线</button>
+    <button data-preset="reverse">出口换边</button>
+    <button data-preset="press">底盖压筋</button>
+    <button data-preset="shared">两版背面件</button>
+    <button data-preset="ribbon">扁排线翻折</button>
+  </nav>
+  <p id="error" role="alert" hidden></p>
+  <noscript>请使用启用了 JavaScript 的本机浏览器。没有完成计算。</noscript>
+  <div id="output" hidden>
+    <div class="study">
+      <section class="drawing" aria-label="线路示意">
+        <div class="plotHead"><h2 id="view"></h2><span id="routeTag"></span></div>
+        <div id="plot"></div>
+        <div id="legend"></div>
+      </section>
+      <section class="decision">
+        <h2 id="conclusion" aria-live="polite"></h2>
+        <p id="note"></p>
+        <dl id="facts"></dl>
+        <div class="actions" id="actions"></div>
+        <div id="optionsResult"></div>
+        <div class="handoff"><button id="copyPlan" disabled>导出排布副本</button><small id="handoff"></small></div>
+      </section>
+    </div>
+    <section class="results">
+      <div class="rowHead"><h2>两版板的走线结果</h2><span class="hint" id="compareHint"></span></div>
+      <div id="paths"></div>
+      <p class="small" id="reason"></p>
+    </section>
+    <div class="details">
+      <details id="cross"><summary>查看板壳校核的 9 组换型记录</summary><div id="history"></div></details>
+      <details id="basis"><summary>查看尺寸、计算方法和适用范围</summary><div id="method"></div></details>
+    </div>
+  </div>
+  <footer>本地试验 · 壳内机械走线。出线、线夹、压筋和背面增件均为设计假设。实物压线、弯折寿命及电气性能待验证。</footer>
+</main>
+<script src="scene.js"></script>
+<script src="route.js"></script>
+<script src="view.js"></script>
+</body>
+</html>

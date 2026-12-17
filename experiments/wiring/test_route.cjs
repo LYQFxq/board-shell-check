@@ -1,0 +1,146 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+require('./scene.js')
+const wire = require('./route.js')
+const base = globalThis.CableScene
+const run = (overrides={}, room=base) => wire.analyze(room, overrides)
+const close = (v,target,eps=1e-7) => assert.ok(Math.abs(v-target)<=eps, v+' != '+target)
+
+test('right exit to fixed clip needs 14 mm plus 6 mm allowance',()=>{
+  const r = run({exit:'right'})
+  close(r.selected.length,14)
+  close(r.selected.required,20)
+  close(r.selected.balance,10)
+  assert.equal(r.selected.status,'ready')
+  assert.deepEqual(r.clip,[96,50,3.5])
+  assert.equal(run({exit:'right',stock:19.99}).selected.status,'short')
+  assert.equal(run({exit:'right',stock:20}).selected.status,'ready')
+})
+
+test('same mounting geometry with a left exit cannot use the original 30 mm harness',()=>{
+  const r=run({exit:'left'})
+  assert.equal(r.routes.length,2)
+  for (const path of r.routes) {
+    // Straight runs total 72. Four 90° arcs at R5 add 31.41592654 mm.
+    close(path.length,103.4159265359)
+    close(path.required,109.4159265359)
+    close(path.balance,-79.4159265359)
+    assert.equal(path.status,'short')
+    assert.deepEqual(path.parts[0].a,[38,50])
+    assert.deepEqual(path.parts.at(-1).b,[96,50])
+    assert.equal(path.parts.filter(it=>it.type==='arc').length,4)
+  }
+  assert.equal(run({exit:'left',stock:110}).selected.status,'ready')
+})
+test('hold a full 1 mm of straight cable at each terminal before a bend',()=>{
+  const r=run({exit:'left',radius:5.01,stock:150})
+  assert.equal(r.selected.status,'bend')
+  assert.equal(r.selected.length,null)
+  assert.equal(r.selected.maxRadius,5)
+  assert.equal(r.selected.parts.length,0)
+  assert.equal(run({exit:'left',radius:5,stock:120}).selected.status,'ready')
+  assert.equal(run({exit:'right',radius:10}).selected.status,'ready')
+})
+test('a closed bottom rib can foul a long harness, auto uses the other channel',()=>{
+  const q={exit:'left',stock:110,rib:3}
+  const r=run(q)
+  const top=r.routes.find(p=>p.id==='upper')
+  assert.equal(top.status,'interference')
+  assert.equal(top.worst.ref,'LID-RIB')
+  close(top.worst.gap,-.5)
+  assert.deepEqual(top.boards.map(b=>[b.board,b.status]),[['A','interference'],['B','interference']])
+  assert.equal(r.selected.id,'lower')
+  assert.equal(r.selected.status,'ready')
+  close(r.selected.worst.gap,2.5)
+  assert.equal(run({...q,via:'upper'}).selected.status,'interference')
+  assert.equal(run({...q,via:'upper',rib:1.51}).selected.status,'gap')
+  assert.equal(run({...q,via:'upper',rib:1.50}).selected.status,'ready')
+})
+test('flat 8 mm ribbon folds in XZ and reports both faces even if length suffices',()=>{
+  const spec={kind:'flat',exit:'left',stock:110,radius:2,thickness:.3}
+  const r=run(spec)
+  assert.equal(r.plane,'xz')
+  assert.equal(r.routes.length,1)
+  const a=r.selected
+  assert.equal(a.id,'fold')
+  // 62 straight, one 180 and two 90 degree arcs, R2.
+  close(a.length,74.56637061436)
+  assert.equal(a.status,'gap')
+  assert.ok(a.balance>0)
+  assert.deepEqual(a.conflicts.map(k=>k.ref).sort(),['LENS','PCB','PCB'])
+  a.conflicts.forEach(k=>close(k.gap,.35))
+  close(r.slot.available,1)
+  close(r.slot.needed,2.3)
+  close(r.slot.deficit,1.3)
+  assert.equal(run({...spec,exit:'right'}).selected.status,'ready')
+  assert.equal(run({...spec,radius:2.5}).selected.status,'interference')
+  assert.equal(run({...spec,radius:5.01}).selected.status,'bend')
+})
+test('individually feasible board revisions may have no common route',()=>{
+  const opts={exit:'left',stock:110,extras:'staggered'}
+  const r=run(opts)
+  assert.deepEqual(r.available,{A:['lower'],B:['upper'],common:[]})
+  assert.equal(r.split,true)
+  assert.equal(r.routes[0].worst.ref,'A-UNDER')
+  assert.equal(r.routes[1].worst.ref,'B-UNDER')
+  assert.ok(r.routes.every(t=>t.status==='interference'))
+  assert.equal(run({...opts,extras:'b',via:'lower'}).selected.status,'interference')
+  assert.equal(run({...opts,extras:'b',via:'auto'}).selected.id,'upper')
+  assert.equal(run({...opts,extras:'b',rib:3}).split,false)
+})
+test('moving the cable guide rescues a common route without changing the housing',()=>{
+  const q={exit:'left',stock:120,extras:'staggered',offset:22}
+  const before=run({...q,offset:21.9})
+  assert.equal(before.split,true)
+  const r=run(q)
+  assert.deepEqual(r.available.common,['upper','lower'])
+  // At the underside corner the two legs of the triangle are 2 and 0.5 mm.
+  close(r.selected.worst.gap,1.06155281280883)
+  close(r.selected.required,117.4159265359)
+  close(r.minimum,64)
+  const x=run({exit:'left',stock:120,radius:6,guideX:89})
+  assert.equal(x.selected.status,'ready')
+  assert.equal(x.selected.maxRadius,6)
+  assert.equal(run({...q,offset:23}).selected.status,'ready')
+})
+test('guide comparison reports a short route and a balanced route without changing the stock',()=>{
+  const opts={exit:'left',stock:120,extras:'staggered',radius:5}
+  const s=wire.compare(base,opts)
+  assert.equal(s.feasible,2)
+  assert.equal(s.shortest.offset,22)
+  assert.equal(s.balanced.offset,23)
+  assert.equal(s.balanced.guideX,90)
+  close(s.balanced.balance,.584073464102)
+  assert.equal(wire.compare(base,{...opts,stock:30}).feasible,0)
+  assert.equal(wire.compare(base,{...opts,stock:30}).balanced,null)
+  assert.equal(wire.compare(base,{...opts,radius:6}).balanced.guideX,89)
+  assert.equal(wire.compare(base,{...opts,kind:'flat'}).tested,0)
+})
+test('missing evidence, stale geometry and empty or invalid field values cannot be shown as ready',()=>{
+  for(const opts of [{stock:NaN},{stock:''},{reserve:-1},{extra:1},{rib:Infinity},{radius:0},{diameter:0},
+      {exit:'left',radius:1,diameter:2},{exit:'left',kind:'flat',radius:.5,thickness:1},{guideX:83},{exit:'rear'},{via:'straight'}]) {
+    assert.throws(()=>run(opts),/输入|毫米|设定|半径/)
+  }
+  const s=structuredClone(base)
+  s.fixed=s.fixed.filter(o=>o.board!=='A')
+  assert.throws(()=>run({},s),/两版/)
+  const bad=structuredClone(base);bad.camera.box[3]=84
+  assert.throws(()=>run({},bad),/镜头/)
+  const corrupt=structuredClone(base);corrupt.fixed[2].box[2]=NaN
+  assert.throws(()=>run({},corrupt),/几何/)
+})
+test('machine-readable copy links to the source layout, preserves the baseline and never drops unmodelled fixtures',()=>{
+  const state={exit:'left',stock:110}
+  const before=JSON.stringify(base)
+  const plan=wire.layoutCopy(base,state)
+  assert.equal(plan.schema,'board-shell/plan-1')
+  assert.deepEqual(plan.sources,base.sources)
+  const cam=p=>p.parts.parts.find(k=>k.id==='CAM44')
+  assert.equal(cam(plan.baseline).service.length,0)
+  const boxes=cam(plan).service
+  assert.ok(boxes.length>5&&boxes.length<=80)
+  assert.deepEqual(boxes[0],[-27,-1,2.5,-21,1,4.5])
+  assert.equal(JSON.stringify(base),before)
+  for(const patch of [{stock:30},{rib:3},{extras:'b'},{kind:'flat',exit:'right'}])
+    assert.throws(()=>wire.layoutCopy(base,{...state,...patch}),/副本/)
+})
