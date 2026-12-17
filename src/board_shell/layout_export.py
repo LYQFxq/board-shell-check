@@ -12,6 +12,7 @@ from .input_guard import read_object
 from .layout import shapes, plane, FACES
 from .layout_dxf import drawings
 from .layout_print import trial_piece
+from .layout_reuse import output_allowed
 from .layout_project import as_bytes, assess, assert_current, open_plan
 from .module_library import val, fields, ident
 
@@ -45,6 +46,13 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
                           row["shift"],row["reserve"],limits["hole"],limits["edge"],
                           LABELS[row["status"]],row["note"]])
         files["旧壳孔窗复核.csv"]=stream.getvalue().encode("utf-8-sig")
+        if report["impact"]:
+            from .layout_reuse import IMPACT_HEADER, impact_cells
+            stream=io.StringIO()
+            out=csv.writer(stream)
+            out.writerow(IMPACT_HEADER.split())
+            out.writerows(impact_cells(x) for x in report["impact"])
+            files["装配变更.csv"]=stream.getvalue().encode("utf-8-sig")
     thermal=(report["cooling"] or {}).get("thermal")
     if thermal and thermal["cases"]:
         from .thermal import FLAGS, speed_advice
@@ -73,7 +81,7 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
         raise ValidationError("请指定面板小样、孔位骨架或两者。")
     order=dict(trial_id=ident(trial_id) if modes else None,modes=list(modes),thickness=val(thickness,"试件厚度",.4,30))
     proofs={}
-    if report["passed"]:
+    if output_allowed(report):
         for name,raw in drawings(scene,report).items():
             files[name+".dxf"]=raw
         files["孔窗坐标.csv"]=coordinates(report)
@@ -83,6 +91,8 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
             files[name]=sample.data
             proofs[name]=sample.report
     elif modes:
+        if report["passed"]:
+            raise ValidationError("必须沿用旧壳，孔窗尚未全部符合。请取消试件选项以导出问题报告。")
         raise ValidationError("存在机械冲突，只能保存问题报告和可编辑方案。")
     doc=dict(schema="board-shell/layout-review-1",version=__version__,units="mm",physical_test="pending",
              order=order,result=report,trial=proofs)
@@ -115,12 +125,14 @@ def write_bundle(scene,plan,destination,trial_id=None,modes=(),thickness=2.4,gua
         if os.path.lexists(target):
             raise ValidationError("目录已被占用，请另选位置。")
         staging.rename(target)
-    return dict(path=target,html=target/"机械复核.html",passed=report["passed"])
+    return dict(path=target,html=target/"机械复核.html",passed=report["passed"],output_allowed=output_allowed(report))
 
 
-def replay_bundle(folder,review=None):
+def replay_bundle(folder,review=None,*,expected_plan=None):
     root=Path(folder)
     scene,plan=open_plan(root/"plan.json",{},review)
+    if expected_plan is not None and plan != expected_plan:
+        raise ValidationError("复核包与指定工程的方案不一致。自动排位后请用对应的新方案复核。")
     record=root/"layout.json"
     if record.stat().st_size>32*1024**2:
         raise ValidationError("复核文件超过 32 MiB。")

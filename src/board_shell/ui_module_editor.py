@@ -224,7 +224,7 @@ class Editor:
 
     def load_scan(self,scan):
         self.saved_curve={}
-        self.vars["flow"].set("")
+        self.vars["flow"].set("0")
         for key,n in zip("uvd",scan["size"]):
             self.vars[key].set(fmt([n]))
         self.vars["source"].set(f'{scan["format"]} · {scan["axis"].upper()} 轴 · mm · SHA256 {scan["sha256"]}。尺寸与孔用途由用户确认。')

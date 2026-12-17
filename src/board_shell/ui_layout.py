@@ -11,7 +11,7 @@ from .core import ValidationError
 from .layout import FACES, LABELS, manual_scene, plane, projection
 from .layout_project import assess, make_plan, baseline, assert_current, open_plan
 from .layout_solve import solve
-from .layout_reuse import DEFAULTS
+from .layout_reuse import DEFAULTS, output_allowed
 from .module_library import catalog, val, vec
 from .module_store import Shelf
 from .ui_layout_actions import Actions
@@ -69,6 +69,7 @@ class LayoutPage(Actions):
         self.show_fixed=tk.BooleanVar(self.top,True)
         self.show_old=tk.BooleanVar(self.top,True)
         self.v={k:s() for k in "id face turn u v region gap web wall step x y z fan watts rise depth thickness hole edge".split()}
+        self.v["require_reuse"]=tk.BooleanVar(self.top,False)
         self.v.update(locked=tk.BooleanVar(self.top),rotate=tk.BooleanVar(self.top))
         self.v["thickness"].set("2.4")
         build(self)
@@ -264,11 +265,14 @@ class LayoutPage(Actions):
             self.v[k].set(fmt([n]))
         self.v["step"].set(fmt([plan["step"] if plan else 2]))
         reuse=(plan or {}).get("reuse")
-        for k,n in (reuse or DEFAULTS).items():
+        self.v["require_reuse"].set(bool(reuse and reuse.get("required")))
+        enable(self.require_reuse,bool(reuse))
+        for k in DEFAULTS:
+            n=(reuse or DEFAULTS)[k]
             self.v[k].set(fmt([n]))
             enable(self.inputs[k], bool(reuse))
         for k in "xyz":
-            enable(self.inputs[k], self.scene["kind"]=="manual")
+            enable(self.inputs[k], self.scene["kind"]=="manual" and not reuse)
         for k in "gap web wall step id u v region locked rotate face turn watts rise depth".split():
             enable(self.inputs[k],bool(plan))
         fans=[m["id"] for m in self.rows if self.parts[m["part"]]["kind"]=="fan"]
@@ -279,9 +283,14 @@ class LayoutPage(Actions):
         self.refreshing=False
         self.refresh_view()
 
+    def set_air_inputs(self):
+        for key in ("watts","rise","depth"):
+            enable(self.inputs[key],bool(self.plan) and self.v["fan"].get()!="关闭")
+
     def mark_dirty(self,*_):
         if self.refreshing or not self.active:
             return
+        self.set_air_inputs()
         self.reset_moves()
         self.focused_cut=None
         self.results.delete(*self.results.get_children())
@@ -334,7 +343,7 @@ class LayoutPage(Actions):
 
     def freeze(self):
         if self.apply() and self.plan:
-            if self.plan.get("reuse") and self.report["changes"] and not self.confirm(
+            if self.plan.get("reuse") and not self.confirm(
                     "将用当前孔窗替换旧壳基准，现有偏差会归零。确认当前排布就是已确认的原壳吗？"):
                 return
             self.record()
@@ -358,6 +367,8 @@ class LayoutPage(Actions):
             v={k:a.get() for k,a in self.v.items()}
             scene=self.scene
             dims=vec([v[k] for k in "xyz"],3,"内腔",1,5000)
+            if (self.plan or {}).get("reuse") and any(abs(b-a-d)>1e-6 for a,b,d in zip(scene["box"],scene["box"][3:],dims)):
+                raise ValidationError("已固定旧壳基准，不能更改内腔。请先解除对比或另建工程。")
             if scene["kind"]=="dual":
                 if any(abs(b-a-d)>1e-5 for a,b,d in zip(scene["box"],scene["box"][3:],dims)):
                     raise ValidationError("共壳尺寸由复核来源锁定。修改请先回到共壳设计。")
@@ -392,6 +403,8 @@ class LayoutPage(Actions):
                 self.note("已应用内腔尺寸。请选择安装面，导入元件或从库中放置。",BLUE)
                 return True
             reuse={k:v[k] for k in DEFAULTS} if self.plan.get("reuse") else None
+            if reuse is not None and v["require_reuse"]:
+                reuse["required"]=True
             plan=make_plan(scene,self.parts,rows,{k:v[k] for k in ("gap","wall","web")},v["step"],cooling,self.base,reuse)
             self.record()
             self.scene,self.selected=scene,key
@@ -413,6 +426,8 @@ class LayoutPage(Actions):
             cooling=None
         plan=make_plan(self.scene,parts,rows,rules,step,cooling,self.base,prev and prev.get("reuse")) if rows else None
         self.record()
+        if not rows:
+            self.base=None
         if selected is not None:
             self.selected=selected
         self.set_plan(plan)
@@ -462,6 +477,9 @@ class LayoutPage(Actions):
             self.choice_label.set(f'风扇余量 {option["fan_reserve"]:.2f} mm   ·   最大遮挡 {option["projection_pct"]:.1f}%   ·   总移动 {option["travel_mm"]:.1f} mm')
 
     def update_buttons(self):
+        self.set_air_inputs()
+        enable(self.compare_button,bool(self.rows))
+        enable(self.clear_base_button,bool((self.plan or {}).get("reuse")))
         enable(self.edit_project_part,bool(self.rows))
         enable(self.freeze_button,bool(self.rows))
         self.reuse_summary()
@@ -471,7 +489,8 @@ class LayoutPage(Actions):
         enable(self.solve_button,bool(self.rows))
         enable(self.export_button,bool(self.rows))
         enable(self.service_btn,bool(self.rows))
-        self.export_button.configure(text="导出问题报告" if self.report and not self.report["passed"] and not self.dirty else "导出复核包")
+        blocked=self.report and not output_allowed(self.report)
+        self.export_button.configure(text="导出问题报告" if blocked and not self.dirty else "导出复核包")
         for i,b in enumerate(self.opt_buttons):
             enable(b,i<len(self.options))
             b.configure(text=f'{i+1}  余量 {self.options[i]["reserve"]:.2f}' if i<len(self.options) else f"方案 {i+1}")
@@ -497,7 +516,7 @@ class LayoutPage(Actions):
         if not report:
             color,text=MUTED,"选择左侧元件放入空内腔"
         elif issues:
-            color,text=RED,f'机械冲突   ·   {len(issues)} 条   /   点击下表定位'
+            color,text=RED,f'机械冲突   ·   {len(issues)} 条   /   '+("点「看占位」定位" if self.show_review else "点击下表定位")
         else:
             reserve=report["reserve"]
             tight=reserve<.1

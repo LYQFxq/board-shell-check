@@ -94,7 +94,9 @@ input{accent-color:#146ec6;margin-top:22px} @media print{body{background:#fff}ma
 def html(scene,plan,doc):
     lib=catalog(plan["parts"])
     r=doc["result"]
+    from .layout_reuse import output_allowed
     ok=r["passed"]
+    released=output_allowed(r)
     gap=r["rules"]
     members=r["members"]
     text="已通过所列机械检查" if ok else f'有 {len(r["issues"])} 项需处理'
@@ -117,14 +119,22 @@ def html(scene,plan,doc):
     if reuse:
         rule=reuse["rules"]
         section('旧壳孔窗　/　<a href="旧壳孔窗复核.csv">CSV 表格 ↗</a>',
+            '<p><b>'+("必须沿用原孔窗" if rule.get("required") else "允许提出改壳方案")+
+            '</b>　'+("底图与试件按当前尺寸生成。" if released else "本包仅供查错，未输出底图、坐标表或试件。")+'</p>'+
             f'<p>安装孔中心限差 {n(rule["hole"])} mm，窗口单边预留 {n(rule["edge"])} mm。'
             f'需改动 {reuse["blocking"]} 处，待复核 {reuse["unverified"]} 处。</p>'+
             table("面 基准孔窗 当前孔窗 ΔU ΔV 中心偏移 余量 结果 说明",
                   [(FACES[x["face"]],x["old"] or "—",x["new"] or "—",*map(n,x["delta"] or (None,None)),
                     n(x["shift"]),n(x["reserve"]),REUSE[x["status"]],x["note"]) for x in reuse["rows"]])+
             '<p class="notice">固定装配坐标，按同一元件编号、面和用途一对一匹配。孔余量为中心限差减去偏移，'
-            '窗余量为旧窗覆盖当前轮廓的最小边距减去预留，单位 mm。DXF 和试件对应当前方案。'
+            '窗余量为旧窗覆盖当前轮廓的最小边距减去预留，单位 mm。'
             '旧壳以设定的基准为准，实物尺寸、光路、密封和螺钉装配均需另核。</p>')
+        if r["impact"]:
+            from .layout_reuse import IMPACT_HEADER, impact_cells
+            section('装配变更　/　<a href="装配变更.csv">CSV 表格 ↗</a>',
+                    table(IMPACT_HEADER,[impact_cells(x) for x in r["impact"]])+
+                    '<small>统一使用当前间距要求重算。每个元件显示余量最小的一项，前后约束对象可能不同。'
+                    'S 为接线或维护预留区，实距为负代表相交，余量为实距减要求值。未输入的线束和装拆路径不在此表内。</small>')
     if r["issues"]:
         section("冲突清单",table("元件区域 版本 对象 问题 有符号间距 要求 Z向间距",
             [(i["feature"],i["board"] or "通用",i["against"],LABELS[i["code"]],n(i["actual"]),n(i["required"]),n(i["dz"])) for i in r["issues"]])+
@@ -135,7 +145,7 @@ def html(scene,plan,doc):
     for f in FACES:
         if not any(m["face"]==f for m in members):
             continue
-        link=f'　<a href="{f}.dxf">取用 DXF ↗</a>' if ok else ""
+        link=f'　<a href="{f}.dxf">取用 DXF ↗</a>' if released else ""
         section(FACES[f]+"　/　"+plane(f)+link,chart(scene,r,f)+
                 '<small>蓝框为元件外形，蓝圆为安装孔，绿色为开窗，琥珀色填充为预留。壁板内框供定位，投影相交需结合深度判断。</small>')
     section("排布与最小余量",table("编号 元件 安装面 中心U 中心V 转角 状态 限制来源 余量mm",
@@ -148,7 +158,8 @@ def html(scene,plan,doc):
         changes=table("孔窗标记 变更前 变更后 ΔU ΔV",[(c["feature"],show(c["old"]),show(c["new"]),
                     *map(n,c["delta"] or [None,None])) for c in r["changes"]])
         section("与基准版对比",'<p>改动元件　'+"、".join(c["id"] for c in r["revisions"])+'</p>'+changes+
-            '<small>按元件编号与孔窗次序匹配。换面或增删时不计算跨面位移。仅外形变化时请核对占位。</small>')
+            '<small>'+("按同一元件编号、面和用途一对一匹配。" if reuse else "按元件编号与孔窗次序匹配。")+
+            '换面或增删时不计算跨面位移。仅外形变化时请核对占位。</small>')
     c=r["cooling"]
     if c:
         desc={"insufficient":"自由风量上限不足","unknown":"未提供自由风量","unverified":"实际工作点待实测"}[c["status"]]
@@ -169,7 +180,7 @@ def html(scene,plan,doc):
             section("通风初筛　·　"+desc,
                 f'<p>需带走 {n(c["watts"])} W，允许温升 {n(c["rise"])} K。估算风量 3.1 × 热量 ÷ 温升 = {n(c["required_m3h"])} m³/h。</p>'+
                 '<small>'+c["limit"]+"</small>")
-    if ok:
+    if released:
         section('孔窗坐标　/　<a href="孔窗坐标.csv">CSV 表格 ↗</a>',table("特征 面 类型 U V 尺寸mm",
             [(label,FACES[m["face"]],"安装孔" if "/H" in label else "开窗",n(h[0]),n(h[1]),("Ø" if len(h)==3 else "")+seq(h[2:]))
                 for m in members for label,h in shapes(m)])+

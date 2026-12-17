@@ -9,7 +9,7 @@ from .layout import check, shapes, manual_scene, review_scene, setup
 from .layout_cooling import screen
 from .module_library import val, fields, catalog
 from .module_store import document
-from .layout_reuse import limits, compare, changed_features
+from .layout_reuse import limits, compare, changed_features, impact_rows
 from .trial_link import verify
 
 SCHEMA="board-shell/plan-1"
@@ -115,6 +115,7 @@ def assess(scene,plan):
         if "reuse" in plan:
             report["reuse"]=compare(prev["members"],report["members"],plan["reuse"])
             report["changes"]=changed_features(report["reuse"])
+            report["impact"]=impact_rows(prev,report)
         else:
             report["changes"]=_diff(prev["members"],report["members"])
         old={m["id"]:m for m in prev["members"]}

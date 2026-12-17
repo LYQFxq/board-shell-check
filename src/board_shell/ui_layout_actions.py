@@ -10,6 +10,7 @@ from .input_guard import read_object
 from .layout import manual_scene, review_scene, projection
 from .layout_project import assert_current, decode, write_plan
 from .layout_export import write_bundle
+from .layout_reuse import output_allowed
 from .module_library import KINDS
 from .ui_module_editor import Editor, numbers
 from .ui_design import DesignActions, PROJECT_TYPES
@@ -196,6 +197,9 @@ class Actions(DesignActions):
     def remove(self):
         if not self.selected or not self.apply():
             return
+        if len(self.rows)==1 and self.plan.get("reuse") and not self.confirm(
+                "移除最后一个元件将同时解除旧壳基准。确认移除吗？此操作可撤销。"):
+            return
         self.replace_rows([r for r in self.rows if r["id"]!=self.selected])
         self.note("已从排布移除，元件库保留。可撤销。")
 
@@ -279,7 +283,7 @@ class Actions(DesignActions):
         if not self.apply() or not self.plan or not self.guard():
             return
         modes={"仅底图和报告":[],"带孔窗面板小样":["panel"],"仅孔位骨架":["frame"],"两种都要":["frame","panel"]}[self.print_mode.get()]
-        if not self.report["passed"]:
+        if not output_allowed(self.report):
             modes=[]
         if modes and not self.selected:
             return self.warn("请选中一个要验证孔窗的元件。")
@@ -298,12 +302,15 @@ class Actions(DesignActions):
             self.last=result["path"]
             self.update_buttons()
             th=(self.report["cooling"] or {}).get("thermal")
-            info=("机械复核已导出  " if result["passed"] else "已导出问题报告，无底图或试件  ")
+            info=("机械复核已导出  " if result["output_allowed"] else "已导出问题报告，无底图或试件  ")
             if th:
                 info+=f'转速 {th["settings"]["speed_pct"]:g}% · '+FLAGS[th["status"]]+"  "
                 if th.get("slow_risk"):
                     info+="85% 转速有超温风险  "
-            self.note(info+str(self.last),GREEN if result["passed"] and not th else AMBER)
+            review=self.report.get("reuse",{}).get("status")
+            if result["output_allowed"] and review in ("change","review","empty"):
+                info="已导出当前改壳方案，旧壳孔窗尚未确认。  "+info
+            self.note(info+str(self.last),GREEN if result["output_allowed"] and not th and review in (None,"ok") else AMBER)
         self.run(task,done,"正在回读底图、试件与方案…")
 
     def show_folder(self):

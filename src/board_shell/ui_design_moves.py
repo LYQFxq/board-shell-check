@@ -138,14 +138,16 @@ class MoveActions:
             return
         self.show_review = not self.show_review
         self.focused_cut = None
-        self.fill_results()
+        keep = self.view_face()
+        self.refresh_view()
+        self.face.set(FACES[keep])
         self.paint()
 
     def fill_results(self):
         tree = self.results
         tree.delete(*tree.get_children())
         view = (self.report or {}).get("reuse")
-        if not view:
+        if not view or not view["rows"]:
             self.show_review = False
         self.toggle_review.configure(text="看占位" if self.show_review else "查孔窗")
         self.toggle_review.state(["!disabled" if view and view["rows"] and not self.dirty else "disabled"])
@@ -188,5 +190,9 @@ class MoveActions:
         if other:
             item = min(other, key=lambda i: i["status"] != "change")
             return _shift(item)
+        impact = next((x for x in self.report.get("impact", []) if x["part"] == key), None)
+        if impact and impact["service_changed"] and impact["current"]:
+            x = impact["current"]
+            return f'接线预留变化 · 最紧余量 {x["reserve"]:.3f} mm'
         n = sum(r["feature"].split("/")[0] == key for r in self.report["changes"])
         return f"此件相对基准变更 {n} 处孔窗" if self.plan.get("baseline") else "设为旧壳基准后可核对孔窗。"

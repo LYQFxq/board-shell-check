@@ -6,6 +6,7 @@ from pathlib import Path
 from . import __version__
 from .core import ValidationError
 from .layout_export import write_bundle,replay_bundle
+from .layout_reuse import output_allowed
 from .layout_project import open_plan,assess,baseline,make_plan
 from .layout_solve import solve
 from .module_import import inspect_module
@@ -53,14 +54,14 @@ def main(argv,root):
         if args.command=="scan":
             payload.update(scan=inspect_module(args.model,args.axis,args.depth))
         elif args.command=="verify":
-            result=replay_bundle(args.folder,args.review)
+            result=replay_bundle(args.folder,args.review,expected_plan=project.plan if project else None)
             payload.update(verified=True,passed=result["passed"],issues=len(result["issues"]))
         else:
             if args.pick and not args.auto:
                 raise ValidationError("--pick 需配合 --auto 使用。")
             if args.modes and not args.piece:
                 raise ValidationError("--modes 需指定 --piece 元件编号。")
-            lib=read_catalog(path/"modules.json")
+            lib={} if project else read_catalog(path/"modules.json")
             if args.library:
                 extra=read_catalog(args.library)
                 if {i.upper() for i in extra}&{k.upper() for k in lib}:
@@ -91,6 +92,7 @@ def main(argv,root):
         if args.command in ("verify","run"):
             active=result if args.command=="verify" else r
             payload["mechanical_passed"]=active["passed"]
+            payload["passed"]=payload["output_allowed"]=output_allowed(active)
             if "reuse" in active:
                 payload["reuse"]=active["reuse"]
             thermal=(active["cooling"] or {}).get("thermal") or {}

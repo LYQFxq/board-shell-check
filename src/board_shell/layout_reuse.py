@@ -1,6 +1,7 @@
 """Fixed-datum comparison of a proposed hole pattern against an approved panel pattern."""
 from math import dist, hypot
 
+from .core import ValidationError
 from .layout import EPS, shapes
 from .module_library import fields, val
 
@@ -9,9 +10,21 @@ LABELS = {"ok": "几何符合", "change": "需改动", "review": "待复核", "e
 
 
 def limits(raw):
-    fields(raw, ("hole", "edge"))
-    return dict(hole=val(raw.get("hole"), "安装孔中心限差", 0, 100),
-                edge=val(raw.get("edge"), "窗口单边预留", 0, 100))
+    fields(raw, ("hole", "edge", "required"))
+    if not isinstance(raw.get("required", False), bool):
+        raise ValidationError("必须沿用原孔窗应为勾选项。")
+    setting = dict(hole=val(raw.get("hole"), "安装孔中心限差", 0, 100),
+                   edge=val(raw.get("edge"), "窗口单边预留", 0, 100))
+    if raw.get("required"):
+        setting["required"] = True
+    return setting
+
+
+def output_allowed(report):
+    """Drawing release is separate from the mechanical and thermal results."""
+    view = report.get("reuse")
+    return bool(report["passed"] and (not view or not view["rules"].get("required")
+                                      or view["status"] == "ok"))
 
 
 def edge_gap(old, new):
@@ -117,3 +130,41 @@ def changed_features(review):
     return [dict(feature=r["new"] or r["old"], old=feature(r, "before"),
                  new=feature(r, "after"), delta=r["delta"]) for r in review["rows"]
             if r["before"] != r["after"]]
+
+
+def impact_rows(prior, current):
+    """Compare the full occupied and reserved volumes on the same current rules."""
+    def indexed(report):
+        return {part["id"]:(part, tight) for part, tight in zip(report["members"], report["closest"], strict=True)}
+    old, new = indexed(prior), indexed(current)
+    rows = []
+    for key in sorted(old.keys() | new.keys()):
+        a, before = old.get(key, ({}, None))
+        b, after = new.get(key, ({}, None))
+        body = a.get("box") != b.get("box")
+        service = a.get("service", []) != b.get("service", [])
+        notes = []
+        if not a or not b:
+            notes.append("新增元件" if not a else "移除元件")
+        if body:
+            notes.append("实体占位变化")
+        if service:
+            notes.append("接线预留变化")
+        if before != after:
+            notes.append("最紧约束变化")
+        if notes:
+            rows.append(dict(part=key, body_changed=body, service_changed=service,
+                             previous=before, current=after, note="、".join(notes)))
+    return rows
+
+
+def impact_cells(row):
+    def show(x):
+        if not x:
+            return ("—", "—", "—")
+        who = (x["board"]+" " if x["board"] else "")+x["against"]
+        return (x["feature"]+" / "+who, f'{x["actual"]:.3f}', f'{x["reserve"]:.3f}')
+    return (row["part"], row["note"], *show(row["previous"]), *show(row["current"]))
+
+
+IMPACT_HEADER = "元件 变化 原约束 原实距mm 原余量mm 现约束 现实距mm 现余量mm"

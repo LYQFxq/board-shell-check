@@ -59,3 +59,43 @@ class DesignProjects(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "变化|另存"):
             save_project(self.target, scene, None, expected=token)
         self.assertEqual(self.target.read_bytes(), original)
+
+    def test_approved_snapshot_uses_its_actual_layout_and_protects_fixed_datum(self):
+        from board_shell.design_project import old_panel
+        from board_shell.layout_project import make_plan, write_plan
+        scene=manual_scene([120,76,60])
+        lib=read_catalog(SAMPLES/"modules.json")
+        rows=[dict(id="LENS",part="CAM44",face="front",uv=[60,30])]
+        p=make_plan(scene,lib,rows)
+        old=make_plan(scene,lib,[dict(rows[0],turn=180)],baseline=baseline(p))
+        src=self.root/"原排布.json"
+        write_plan(scene,old,src)
+        save_project(self.target,scene,old)
+        for path in (src,self.target):
+            result=old_panel(scene,p,path)
+            self.assertEqual(result["baseline"],baseline(old))
+            self.assertEqual(assess(scene,result)["changes"][0]["delta"],[6.,0.])
+            self.assertNotIn("baseline",p)
+            other=manual_scene([130,76,60])
+            with self.assertRaisesRegex(ValidationError,"内腔"):
+                old_panel(other,make_plan(other,lib,rows),path)
+        with self.assertRaises(ValidationError):
+            old_panel(scene,p,SAMPLES/"seven.json")
+
+    def test_changed_service_volume_is_visible_even_with_matched_openings(self):
+        from board_shell.layout_project import make_plan
+        from board_shell.layout_export import write_bundle
+        scene = manual_scene([120,76,60])
+        lib=read_catalog(SAMPLES/"modules.json")
+        rows=[dict(id="LENS",part="CAM44",face="front",uv=[60,30])]
+        before=make_plan(scene,lib,rows)
+        lib["CAM44"]["service"]=[[-3.,-2.,7.,3.,2.,77.]]
+        after=make_plan(scene,lib,rows,baseline=baseline(before),reuse=dict(hole=.3,edge=0.))
+        report=assess(scene,after)
+        self.assertFalse(report["passed"])
+        self.assertEqual(report["reuse"]["status"],"ok")
+        self.assertTrue(report["impact"][0]["service_changed"])
+        self.assertLess(report["impact"][0]["current"]["reserve"],0)
+        out=write_bundle(scene,after,self.root/"结果")
+        self.assertIn("接线预留",out["html"].read_text("utf8"))
+        self.assertIn("LENS/S1",(out["path"]/"装配变更.csv").read_text("utf-8-sig"))

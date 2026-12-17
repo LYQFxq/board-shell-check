@@ -12,7 +12,8 @@ import zlib
 from .core import ValidationError
 from .input_guard import read_object
 from .layout import FACES
-from .layout_project import as_bytes, assess, assert_current, decode
+from .layout_project import as_bytes, assess, assert_current, baseline, decode, open_plan
+from .layout_reuse import DEFAULTS
 from .layout_scene import manual_scene, review_scene
 from .module_library import fields
 
@@ -115,6 +116,25 @@ def open_project(path, *, scratch=None):
         except (BadZipFile, EOFError, zlib.error, UnicodeError, RecursionError, NotImplementedError) as exc:
             raise ValidationError("设计工程损坏或版本不受支持，请换用完整的 .bscproj 文件。") from exc
         return Project(*data, sha256(raw).hexdigest(), resources.pop_all())
+
+
+def old_panel(scene, plan, path):
+    """Register actual installed geometry, never the older baseline nested inside it."""
+    assert_current(scene)
+    source = Path(path)
+    if source.suffix.lower() == ".bscproj":
+        with open_project(source) as doc:
+            prior = doc.plan
+    else:
+        review = scene.proof.path.parent if scene["kind"] == "dual" else None
+        _, prior = open_plan(source, {}, review)
+    if not prior:
+        raise ValidationError("所选旧工程没有安装元件，请选择已装配的工程。")
+    if prior["space"] != plan["space"] or prior["sources"] != plan["sources"]:
+        raise ValidationError("内腔尺寸或共壳复核来源不同。请先核对两版装配基准。")
+    proposed = dict(plan, baseline=baseline(prior), reuse=dict(plan.get("reuse", DEFAULTS)))
+    assess(scene, proposed)
+    return proposed
 
 
 def _require_revision(path, expected):

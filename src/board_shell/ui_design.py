@@ -4,9 +4,9 @@ from pathlib import Path
 from tkinter import filedialog
 
 from .core import ValidationError
-from .design_project import open_project, save_project
+from .design_project import open_project, save_project, old_panel
 from .layout import FACES, projection
-from .layout_project import assert_current
+from .layout_project import assert_current, baseline
 from .layout_reuse import LABELS
 from .ui_module_editor import Editor
 from .ui_design_moves import MoveActions
@@ -71,6 +71,39 @@ class DesignActions(MoveActions):
             self.note("已按工程内的尺寸快照重新检查。原模型和元件库后续的修改不会自动覆盖工程。", BLUE)
         self.run(lambda: open_project(path), done, "正在重算工程、元件与孔窗…")
 
+    def compare_dialog(self):
+        if self.busy or self.editor or not self.plan:
+            return
+        path = filedialog.askopenfilename(parent=self.top, filetypes=PROJECT_TYPES,
+                   title="选择同一装配原点和轴向的旧工程，按实际排布比较")
+        if path:
+            self.compare_with(path)
+
+    def compare_with(self, path):
+        if self.editor or not self.apply() or not self.plan or not self.guard():
+            return
+        if not self.confirm("请确认两版装配原点、轴向与安装编号一致。\n将取所选文件的实际排布为旧壳基准，保留当前元件和位置。继续吗？"):
+            return
+        scene, plan = self.scene, self.plan
+
+        def done(candidate):
+            self.record()
+            self.base = candidate["baseline"]
+            self.show_review = True
+            self.set_plan(candidate)
+            self.note(f'已对比 {Path(path).name}。孔窗和接线预留分别检查，未自动对位。可撤销。', BLUE)
+        self.run(lambda: old_panel(scene, plan, path), done, "正在对比旧版孔窗、占位与接线预留…")
+
+    def clear_baseline(self):
+        if self.editor or not self.apply() or not (self.plan or {}).get("reuse"):
+            return
+        if not self.confirm("解除对比将同时取消沿用原孔窗要求。当前排布不变，可以撤销。"):
+            return
+        self.record()
+        self.base = baseline(self.plan)
+        self.set_plan({k:v for k,v in self.plan.items() if k not in ("reuse","baseline")})
+        self.note("已解除旧壳对比。可以修改自由内腔尺寸，或重新指定基准。", AMBER)
+
     def project_editor(self, edit=False):
         if self.busy or self.editor or not self.scene or not self.apply():
             return
@@ -123,7 +156,7 @@ class DesignActions(MoveActions):
             text, color = "要复用原壳，先把原排布设为基准。", MUTED
         else:
             status = view["status"]
-            text = "旧壳孔窗" + LABELS[status]
+            text = ("必须沿用 · " if view["rules"].get("required") else "") + "旧壳孔窗" + LABELS[status]
             if view["blocking"] or view["unverified"]:
                 text += f'   ·   {view["blocking"]} 处需改   {view["unverified"]} 处待核'
             else:

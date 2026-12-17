@@ -97,3 +97,62 @@ class OldPanel(unittest.TestCase):
             self.assertIn("原窗覆盖不足", html)
             self.assertIn("LENS/W1", html)
             self.assertIn("-6", (folder/"旧壳孔窗复核.csv").read_text("utf-8-sig"))
+
+    def test_required_reuse_releases_only_consistent_drawings_and_never_a_false_pass(self):
+        from tempfile import TemporaryDirectory
+        from board_shell.layout_export import write_bundle, replay_bundle
+        rules = dict(hole=.3, edge=0., required=True)
+        def plan():
+            return make_plan(self.scene, self.lib, self.rows, baseline=baseline(self.before), reuse=rules)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            good = write_bundle(self.scene, plan(), root/"吻合", "LENS", ("panel",))
+            self.assertTrue(good["output_allowed"])
+            self.assertTrue((good["path"]/"panel-LENS.stl").is_file())
+            self.rows[0]["turn"] = 180
+            bad = write_bundle(self.scene, plan(), root/"需改窗")
+            self.assertTrue(bad["passed"])
+            self.assertFalse(bad["output_allowed"])
+            self.assertEqual(replay_bundle(bad["path"])["reuse"]["status"], "change")
+            report = bad["html"].read_text("utf8")
+            self.assertIn("必须沿用原孔窗", report)
+            self.assertNotIn("取用 DXF", report)
+            self.assertNotIn("孔窗坐标.csv", report)
+            self.assertNotIn("按元件编号与孔窗次序", report)
+            self.assertFalse(any(p.suffix in (".dxf",".stl") for p in bad["path"].iterdir()))
+            with self.assertRaisesRegex(ValidationError, "旧壳"):
+                write_bundle(self.scene, plan(), root/"误出图","LENS",("panel",))
+            self.assertFalse((root/"误出图").exists())
+            self.rows[0]["turn"] = 0
+            self.lib["CAM44"]["holes"][0][2] += .2
+            self.assertFalse(write_bundle(self.scene, plan(), root/"待核")["output_allowed"])
+            for invalid in (1, "false", None, []):
+                rules["required"] = invalid
+                self.assertRaises(ValidationError, plan)
+
+    def test_cli_project_can_run_without_distributed_library_and_checks_actual_plan_on_replay(self):
+        import json, io
+        from tempfile import TemporaryDirectory
+        from contextlib import redirect_stdout, redirect_stderr
+        from board_shell.design_project import save_project
+        from board_shell.layout_cli import main
+        self.rows[0]["turn"] = 180
+        plan = make_plan(self.scene,self.lib,self.rows,baseline=baseline(self.before),
+                         reuse=dict(hole=.3,edge=0,required=True))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = [root/"blocked.bscproj", root/"other.bscproj"]
+            for path,p in zip(files,(plan,self.before)):
+                save_project(path,self.scene,p)
+            dest = str(root/"report")
+            for cmd in (["run","--output",dest],["verify",dest]):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    main([*cmd,"--project",str(files[0])],root)
+                result = json.loads(out.getvalue())
+                self.assertTrue(result["mechanical_passed"])
+                self.assertFalse(result["output_allowed"])
+                self.assertFalse(result["passed"])
+            with redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                main(["verify",dest,"--project",str(files[1])],root)
+            self.assertIn("方案不一致",err.getvalue())

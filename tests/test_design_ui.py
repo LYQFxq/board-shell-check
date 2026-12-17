@@ -262,3 +262,65 @@ class DesignerUI(unittest.TestCase):
             self.assertEqual(w.selected_row()["uv"],[77.5,30.])
             self.assertEqual(w.report["reuse"]["blocking"],5)
             self.assertFalse(w.canvas.find_withtag("target"))
+
+    def test_load_real_old_geometry_and_export_only_diagnostics_for_fixed_panel(self):
+        from board_shell.layout_project import make_plan, baseline, write_plan
+        from board_shell.module_library import read_catalog
+        from board_shell.layout_scene import manual_scene
+        from board_shell.design_project import save_project
+        w=open_layout(self.app, sample="empty")
+        self.wait(w)
+        scene=manual_scene([120,76,60])
+        lib=read_catalog(SAMPLES/"modules.json")
+        def make(turn):
+            return make_plan(scene, lib, [dict(id="LENS",part="CAM44",face="front",uv=[60,30],turn=turn)])
+        now=make(180)
+        old=dict(make(0),baseline=baseline(now))
+        json_file=self.folder/"旧排布.json"
+        write_plan(scene,old,json_file)
+        target=self.folder/"旧壳.bscproj"
+        save_project(target,scene,old)
+        wrong=self.folder/"另一内腔.bscproj"
+        other=manual_scene([121,76,60])
+        save_project(wrong,other,make_plan(other,lib,old["placements"]))
+        w.load(scene,now,"我的改版")
+        self.assertTrue(w.require_reuse.instate(["disabled"]))
+        for path in (json_file,target):
+            with patch("tkinter.filedialog.askopenfilename",return_value=str(path)):
+                w.compare_button.invoke()
+            self.wait(w)
+            self.assertTrue(w.show_review,w.status.get())
+            self.assertEqual(w.report["reuse"]["blocking"],1)
+            self.assertEqual(w.report["changes"][0]["delta"],[-6.,0.])
+            self.assertEqual(w.selected,"LENS")
+            w.undo()
+            self.assertEqual(w.plan,now)
+        w.redo()
+        w.require_reuse.invoke()
+        w.apply_button.invoke()
+        self.assertEqual(w.export_button.cget("text"),"导出问题报告")
+        w.print_mode.set("两种都要")
+        with patch("tkinter.filedialog.askdirectory",return_value=str(self.folder)):
+            w.export_button.invoke()
+        self.wait(w)
+        self.assertTrue((w.last/"机械复核.html").is_file(),w.status.get())
+        self.assertFalse(list(w.last.glob("*.dxf")))
+        self.assertIn("问题报告",w.status.get())
+        save=self.folder/"改后.bscproj"
+        self.save_new(w,save)
+        w.read_design(save)
+        self.wait(w)
+        self.assertTrue(w.v["require_reuse"].get())
+        self.assertIn("必须",w.reuse_text.get())
+        before=w.plan
+        with patch.object(w,"confirm",return_value=True):
+            w.compare_with(wrong)
+            self.wait(w)
+        self.assertIn("内腔",w.status.get())
+        self.assertEqual(before,w.plan)
+        with patch.object(w,"confirm",return_value=False):
+            w.remove()
+        self.assertEqual(before,w.plan)
+        w.v["x"].set("121")
+        self.assertFalse(w.apply())
+        self.assertEqual(before,w.plan)
