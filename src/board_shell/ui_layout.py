@@ -11,10 +11,11 @@ from .core import ValidationError
 from .layout import FACES, LABELS, manual_scene, plane, projection
 from .layout_project import assess, make_plan, baseline, assert_current, open_plan
 from .layout_solve import solve
+from .layout_reuse import DEFAULTS
 from .module_library import catalog, val, vec
 from .module_store import Shelf
 from .ui_layout_actions import Actions
-from .ui_layout_plot import paint
+from .ui_layout_plot import paint, overlay
 from .ui_layout_form import build
 from .ui_navigation import choice
 from .ui_module_editor import numbers, fmt, choose
@@ -50,6 +51,7 @@ class LayoutPage(Actions):
         self.shelf=Shelf(self.samples/"modules.json")
         self.page=ttk.Frame(self.top,style="Ground.TFrame")
         self.busy=self.active=self.iso=self.changed=self.dirty=False
+        self.document=self.project_path=self.project_token=None
         self.refreshing=True
         self.last=self.scene=self.plan=self.report=self.editor=self.selection_drag=self.base=None
         self.selected=self.focused=self.origin_label=""
@@ -60,10 +62,13 @@ class LayoutPage(Actions):
             return tk.StringVar(self.top,text)
         self.status,self.scene_label,self.part_label,self.count,self.pick_part=s(),s(),s(),s(),s()
         self.selected_label,self.summary,self.details,self.air_text=s(),s(),s(),s()
+        self.reuse_text,self.advice,self.axes_text=s(),s(),s()
+        self.show_review=False
+        self.focused_cut=self.study=self.proposal=self.study_plan=None
         self.choice_label,self.face,self.legend,self.print_mode=s(),s("顶盖"),s(),s("仅底图和报告")
         self.show_fixed=tk.BooleanVar(self.top,True)
         self.show_old=tk.BooleanVar(self.top,True)
-        self.v={k:s() for k in "id face turn u v region gap web wall step x y z fan watts rise depth thickness".split()}
+        self.v={k:s() for k in "id face turn u v region gap web wall step x y z fan watts rise depth thickness hole edge".split()}
         self.v.update(locked=tk.BooleanVar(self.top),rotate=tk.BooleanVar(self.top))
         self.v["thickness"].set("2.4")
         build(self)
@@ -82,7 +87,12 @@ class LayoutPage(Actions):
         self.page.pack(fill="both",expand=True)
         self.active=True
         self.refresh_library("F40")
-        self.sample(sample,self.joint.last if self.joint else None)
+        if sample=="empty":
+            self.load(manual_scene([160,100,60]),None,"未命名工程")
+            self.notebook.select(self.settings)
+            self.note("先核对右侧内腔尺寸，选择安装面，再导入模型或从元件库放入。单位 mm。",BLUE)
+        else:
+            self.sample(sample,self.joint.last if self.joint else None)
 
     def confirm(self,message):
         if self.top.state()=="withdrawn":
@@ -102,6 +112,7 @@ class LayoutPage(Actions):
         if self.editor:
             self.cancel_editor()
         self.active=False
+        self.release_project()
         self.page.destroy()
         self.app.layout_page=None
         for w,settings in self.layout:
@@ -138,7 +149,7 @@ class LayoutPage(Actions):
         meter.pack(fill="x",pady=self.px(10))
         meter.start(16)
         self.stop=threading.Event()
-        if title.startswith("正在排位"):
+        if title.startswith(("正在排位","正在试排")):
             ttk.Button(card,text="停止搜索",command=self.stop.set).pack()
         busy.focus_set()
         def task():
@@ -170,10 +181,24 @@ class LayoutPage(Actions):
             q.put((False,str(exc)))
         self.top.after(24,poll)
 
-    def load(self,scene,plan,label):
+    def load(self,scene,plan,label,document=None,path=None):
+        shared=(self.document and scene.get("kind")=="dual" and self.document.scene.get("kind")=="dual"
+                and self.document.scene.proof.path==scene.proof.path)
+        if not shared:
+            self.release_project()
+            self.document=document
+        self.project_path=path
+        self.project_token=document.token if document else None
+        self.changed=False
+        self.iso=False
+        self.face.set("顶盖")
+        self.view_button.configure(text="轴测")
+        enable(self.home_button,False)
+        self.print_mode.set("仅底图和报告")
         self.selection_drag=None
         self.yaw,self.pitch,self.iso_zoom=32,27,1.
         self.scene,self.origin_label=scene,label
+        self.show_review=bool(plan and plan.get("reuse"))
         self.history.clear()
         self.future.clear()
         self.options=[]
@@ -218,6 +243,9 @@ class LayoutPage(Actions):
         self.editor=ThermalPage(self)
 
     def set_plan(self,plan):
+        self.reset_moves()
+        self.focused_cut=None
+        self.selection_drag=None
         self.plan=plan
         self.report=assess(self.scene,plan) if plan else None
         self.rows=deepcopy(plan["placements"]) if plan else []
@@ -228,13 +256,21 @@ class LayoutPage(Actions):
         self.refreshing=True
         self.dirty=False
         dims=[b-a for a,b in zip(self.scene["box"],self.scene["box"][3:])]
-        self.scene_label.set(f'{self.origin_label}   /   '+" × ".join(f"{d:g}" for d in dims)+" mm")
+        self.show_identity()
         for k,n in zip("xyz",dims):
             self.v[k].set(fmt([n]))
         rules=plan["rules"] if plan else dict(gap=max(1,self.scene["gap_floor"]),wall=.25,web=1.)
         for k,n in rules.items():
             self.v[k].set(fmt([n]))
         self.v["step"].set(fmt([plan["step"] if plan else 2]))
+        reuse=(plan or {}).get("reuse")
+        for k,n in (reuse or DEFAULTS).items():
+            self.v[k].set(fmt([n]))
+            enable(self.inputs[k], bool(reuse))
+        for k in "xyz":
+            enable(self.inputs[k], self.scene["kind"]=="manual")
+        for k in "gap web wall step id u v region locked rotate face turn watts rise depth".split():
+            enable(self.inputs[k],bool(plan))
         fans=[m["id"] for m in self.rows if self.parts[m["part"]]["kind"]=="fan"]
         self.fan_box.configure(values=["关闭"]+fans)
         cooling=(plan and plan.get("cooling")) or dict(fan="关闭",watts=20,rise=10,depth=12)
@@ -246,7 +282,16 @@ class LayoutPage(Actions):
     def mark_dirty(self,*_):
         if self.refreshing or not self.active:
             return
+        self.reset_moves()
+        self.focused_cut=None
+        self.results.delete(*self.results.get_children())
+        self.readout=[]
+        self.toggle_review.state(["disabled"])
+        self.details.set("尚未应用。请复核后查看此件变化。")
         self.dirty=True
+        self.paint()
+        self.show_identity()
+        self.reuse_summary()
         self.last=None
         self.options=[]
         self.info.configure(foreground=AMBER)
@@ -289,10 +334,14 @@ class LayoutPage(Actions):
 
     def freeze(self):
         if self.apply() and self.plan:
+            if self.plan.get("reuse") and self.report["changes"] and not self.confirm(
+                    "将用当前孔窗替换旧壳基准，现有偏差会归零。确认当前排布就是已确认的原壳吗？"):
+                return
             self.record()
+            self.show_review=True
             self.base=baseline(self.plan)
-            self.set_plan(dict(self.plan,baseline=self.base))
-            self.note("已将当前元件及位置设为本次对比基准。",GREEN)
+            self.set_plan(dict(self.plan,baseline=self.base,reuse=self.plan.get("reuse",dict(DEFAULTS))))
+            self.note("已固定旧壳孔窗。中心限差与窗边预留可在规则页修改，示例值请按图纸核对。",GREEN)
 
     def view_face(self):
         return choose(FACES,self.face.get())
@@ -319,6 +368,10 @@ class LayoutPage(Actions):
             for m in rows:
                 if m["id"]==self.selected:
                     key=v["id"].strip()
+                    if m["locked"] and v["locked"] and (
+                            m["face"]!=choose(FACES,v["face"]) or m["turn"]!=int(v["turn"]) or
+                            any(abs(a-b)>1e-7 for a,b in zip(m["uv"],vec([v["u"],v["v"]],2,"元件中心")))):
+                        raise ValidationError("位置已锁定。请先取消锁定，再修改中心、安装面或转角。")
                     m.update(id=key,face=choose(FACES,v["face"]),uv=[v["u"],v["v"]],turn=int(v["turn"]),
                              locked=v["locked"],rotate=v["rotate"])
                     if v["region"].strip():
@@ -333,8 +386,13 @@ class LayoutPage(Actions):
                 if old and old["fan"]==v["fan"] and "system" in old:
                     cooling["system"]=deepcopy(old["system"])
             if not rows:
-                raise ValidationError("先从元件库放入一个元件，再修改排位条件。点撤销可取消当前输入。")
-            plan=make_plan(scene,self.parts,rows,{k:v[k] for k in ("gap","wall","web")},v["step"],cooling,self.base)
+                self.record()
+                self.scene=scene
+                self.set_plan(None)
+                self.note("已应用内腔尺寸。请选择安装面，导入元件或从库中放置。",BLUE)
+                return True
+            reuse={k:v[k] for k in DEFAULTS} if self.plan.get("reuse") else None
+            plan=make_plan(scene,self.parts,rows,{k:v[k] for k in ("gap","wall","web")},v["step"],cooling,self.base,reuse)
             self.record()
             self.scene,self.selected=scene,key
             self.set_plan(plan)
@@ -353,7 +411,7 @@ class LayoutPage(Actions):
         if cooling and not any(m["id"]==cooling["fan"] and parts[m["part"]]["kind"]=="fan"
                                and len(parts[m["part"]]["cuts"])==1 for m in rows):
             cooling=None
-        plan=make_plan(self.scene,parts,rows,rules,step,cooling,self.base) if rows else None
+        plan=make_plan(self.scene,parts,rows,rules,step,cooling,self.base,prev and prev.get("reuse")) if rows else None
         self.record()
         if selected is not None:
             self.selected=selected
@@ -389,7 +447,7 @@ class LayoutPage(Actions):
             return
         option=self.options[index]
         p=self.plan
-        new=make_plan(self.scene,self.parts,option["placements"],p["rules"],p["step"],p["cooling"],self.base)
+        new=make_plan(self.scene,self.parts,option["placements"],p["rules"],p["step"],p["cooling"],self.base,p.get("reuse"))
         self.last=None
         self.changed=True
         self.set_plan(new)
@@ -404,6 +462,9 @@ class LayoutPage(Actions):
             self.choice_label.set(f'风扇余量 {option["fan_reserve"]:.2f} mm   ·   最大遮挡 {option["projection_pct"]:.1f}%   ·   总移动 {option["travel_mm"]:.1f} mm')
 
     def update_buttons(self):
+        enable(self.edit_project_part,bool(self.rows))
+        enable(self.freeze_button,bool(self.rows))
+        self.reuse_summary()
         enable(self.undo_button,bool(self.history or self.dirty))
         enable(self.redo_button,bool(self.future) and not self.dirty)
         enable(self.folder_button,self.last is not None)
@@ -432,12 +493,7 @@ class LayoutPage(Actions):
             key=r["id"]
             self.table.insert("","end",iid=key,values=(key,FACES[r["face"]],"锁定" if r["locked"] else "可调"),
                               tags=("bad" if key in bad else "neutral",))
-        self.readout=issues or (report["closest"] if report else [])
-        for j,i in enumerate(self.readout):
-            text=i["feature"]+(" · "+LABELS[i["code"]] if issues else "")
-            self.results.insert("","end",iid=str(j),values=(text,i["board"] or "—",i["against"],
-                        f'{i["actual"]:.3f}',f'{i["reserve"]:.3f}'),
-                        tags=("bad" if issues else "tight" if i["reserve"]<.1 else "ok",))
+        self.fill_results()
         if not report:
             color,text=MUTED,"选择左侧元件放入空内腔"
         elif issues:
@@ -445,7 +501,9 @@ class LayoutPage(Actions):
         else:
             reserve=report["reserve"]
             tight=reserve<.1
-            color,text=(AMBER if tight else GREEN),("达限 · 余量偏小" if tight else "机械通过")+f"   ·   最小余量 {reserve:.3f} mm"
+            color,text=(AMBER if tight else GREEN),("达限 · 余量偏小" if tight else "当前占位无冲突")+f"   ·   最小余量 {reserve:.3f} mm"
+            if report.get("reuse",{}).get("status") in ("change","review"):
+                color=INK
         self.summary.set(text)
         self.info.configure(foreground=color)
         air=report and report["cooling"]
@@ -482,12 +540,17 @@ class LayoutPage(Actions):
         self.select_member(self.selected)
 
     def select_member(self,key,follow=True):
-        if self.dirty and self.selected!=key:
-            self.warn("请应用位置修改或点撤销后再切换元件。")
-            if self.selected:
-                self.table.selection_set(self.selected)
+        if self.dirty:
+            if self.selected!=key:
+                self.warn("请应用位置修改或点撤销后再切换元件。")
+                if self.selected:
+                    self.table.selection_set(self.selected)
             return
+        if self.selected!=key:
+            self.reset_moves()
+        self.focused_cut=None
         self.selected=key
+        self.enable_moves()
         m=self.selected_row()
         self.refreshing=True
         if m:
@@ -505,8 +568,8 @@ class LayoutPage(Actions):
             U,V=plane(m["face"])
             self.details.set(f"包络  {details}\nU = +{U}   V = +{V}   ·   逆时针转角\n"+
                     f'{len(part["holes"])} 孔    {len(part["cuts"])} 窗    {len(part["service"])} 接线区\n'+
-                    f'相对基准变更 {len(self.report["changes"])} 处孔窗'+
-                    ("\n与库中现版不同，保留方案快照。" if self.shelf.all.get(m["part"])!=part else ""))
+                    self.detail_changes(key)+
+                    ("\n仅使用工程内的尺寸快照。" if self.shelf.all.get(m["part"])!=part else ""))
         else:
             self.selected_label.set("尚未放置元件")
             self.details.set("请先从元件库选择。")
@@ -530,6 +593,8 @@ class LayoutPage(Actions):
                 self.face.set(FACES[self.selected_row()["face"]])
             return self.warn("先应用位置修改或撤销。")
         self.iso=False
+        self.reset_moves()
+        self.focused_cut=None
         enable(self.home_button,False)
         self.selection_drag=None
         self.view_button.configure(text="轴测")
@@ -545,7 +610,11 @@ class LayoutPage(Actions):
         sel=self.results.selection()
         if not sel or self.dirty:
             return
+        if int(sel[0])>=len(self.readout):
+            return
         i=self.readout[int(sel[0])]
+        if self.show_review:
+            return self.locate_cut(i)
         self.focused=i["against"]
         self.select_member(i["part"])
         msg=f'{i["feature"]}  /  {i["board"]} {i["against"]}　实距 {i["actual"]:.3f}　要求 {i["required"]:.3f} mm'
@@ -588,6 +657,7 @@ class LayoutPage(Actions):
                 self.select_member(key)
                 if self.selected_row()["locked"]:
                     return self.note("位置已锁定。取消勾选锁定并应用后才能拖动。",AMBER)
+                self.reset_moves()
                 self.selection_drag=(a,b,*self.selected_row()["uv"])
                 return
 
@@ -602,8 +672,23 @@ class LayoutPage(Actions):
         if self.to_uv:
             a,b=self.to_uv(e.x,e.y)
             self.canvas.delete("target")
-            self.canvas.create_oval(e.x-5,e.y-5,e.x+5,e.y+5,outline=BLUE,width=2,tags="target")
-            self.note(f"松开设为中心 U {u+a-x:.2f}   V {v+b-y:.2f} mm，并重新复核。",BLUE)
+            from .design_moves import probe
+            uv=[round(u+a-x,2),round(v+b-y,2)]
+            try:
+                result=probe(self.scene,self.plan,self.selected,uv)["report"]
+            except ValidationError as exc:
+                return self.warn(exc)
+            item=next(m for m in result["members"] if m["id"]==self.selected)
+            limiting=next(m for m in result["closest"] if m["part"]==self.selected)
+            margin=limiting["reserve"]
+            color=RED if margin<0 else AMBER if margin<.1 else BLUE
+            overlay(self,item,"target",color)
+            msg=f'预览 U {uv[0]:.2f}   V {uv[1]:.2f}   ·   {limiting["against"]} 余量 {margin:.3f} mm'
+            if result.get("reuse"):
+                msg+=f'   ·   旧壳孔窗需改 {result["reuse"]["blocking"]} 处，待核 {result["reuse"]["unverified"]} 处'
+            if result["cooling"]:
+                msg+="   ·   风口遮挡 "+"  ".join(f"{k} {m:.1f}%" for k,m in result["cooling"]["projection_pct"].items())
+            self.note(msg,color)
 
     def release(self,e):
         if not self.selection_drag:

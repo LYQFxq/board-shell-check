@@ -5,6 +5,7 @@ from math import ceil, dist, floor
 from .core import ValidationError
 from .layout import EPS, TURNS, check, inspect_one, member, normal, projection
 from .layout_project import assess
+from .layout_cooling import screen
 from .layout_reuse import compare
 from .layout_solve import _candidates
 from .module_library import catalog
@@ -110,8 +111,10 @@ def explore(scene, plan, key, stop=None):
         trial(candidate["uv"], candidate["turn"])
     options = list(valid.values())
     offers = []
+    result = dict(axes=axes, tested=tested, offers=offers, coarsened=grid["coarsened"],
+                  vent_tested=0, vent_sampled=False)
     if not options:
-        return dict(axes=axes, tested=tested, offers=offers, coarsened=grid["coarsened"])
+        return result
 
     def nearest(c):
         return c["travel"], c["turn"] != row["turn"], -c["reserve"]
@@ -123,7 +126,9 @@ def explore(scene, plan, key, stop=None):
         air = result.get("cooling")
         offers.append(dict(c, goal=reason, passed=result["passed"], conflicts=len(result["issues"]),
                            reuse=(result.get("reuse") or {}).get("status"),
-                           coverage=air["projection_pct"] if air else {}))
+                           coverage=air["projection_pct"] if air else {},
+                           obstructions=len(air["obstructions"]) if air else 0,
+                           thermal=(air.get("thermal") or {}).get("status") if air else None))
 
     if before and plan.get("reuse"):
         for c in sorted(options, key=nearest):
@@ -135,8 +140,28 @@ def explore(scene, plan, key, stop=None):
                 break
     keep(min(options, key=nearest), "少移动")
     keep(min(options, key=lambda c: (-c["reserve"], *nearest(c))), "多留余量")
+    if plan["cooling"]:
+        # A chosen part can block the fan even when that part is not the fan.
+        # Retain the actual geometry of every neighbour when comparing shadows.
+        cooling = {k:v for k,v in plan["cooling"].items() if k!="system"}
+        ordered = sorted(options, key=lambda c: (*c["uv"], c["turn"]))
+        if len(ordered) > 128:
+            result["vent_sampled"] = True
+            ordered = [ordered[round(i*(len(ordered)-1)/127)] for i in range(128)]
+        result["vent_tested"] = len(ordered)
+
+        def blockage(c):
+            if stop and stop():
+                raise ValidationError("已取消选中件试排。")
+            m = member(scene, part, dict(row, uv=c["uv"], turn=c["turn"]))
+            air = screen(scene, parts, dict(members=[*others, m]), cooling, inlets=False)
+            return max(air["projection_pct"].values()), -c["reserve"], *nearest(c)
+
+        rating, best = min(((blockage(c),c) for c in ordered), key=lambda pair:pair[0])
+        if rating[0] + EPS < min(max(o["coverage"].values()) for o in offers):
+            keep(best, "少遮挡")
     for axis, name in enumerate("UV"):
         along = [c for c in options if c["uv"][axis] != start[axis] and c["uv"][1-axis] == start[1-axis]]
         if along:
             keep(min(along, key=nearest), "只动 "+name)
-    return dict(axes=axes, tested=tested, offers=offers, coarsened=grid["coarsened"])
+    return result

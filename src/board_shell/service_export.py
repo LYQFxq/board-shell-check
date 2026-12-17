@@ -132,19 +132,19 @@ def verify_saved(job,record,expected=None):
     return m
 
 
-def _previous_record(job):
-    """Recreate v0.8.0 metadata from freshly recomputed geometry only.
+def _previous_record(job, version="0.8.0"):
+    """Recreate v0.8.x metadata from freshly recomputed geometry only.
 
     No bytes from the saved JSON are used to replace current geometry or
     results. The caller still compares every hash, including the HTML.
     """
     from dataclasses import replace
     from copy import deepcopy
-    if any(r.get("outline_mm") for r in job.study.report["rows"]):
+    if version=="0.8.0" and any(r.get("outline_mm") for r in job.study.report["rows"]):
         raise ValidationError("旧联动记录没有保留异形板框。请重新生成并核对新结论。")
-    trials={key:replace(t,report=dict(t.report,version="0.8.0")) for key,t in job.trials.items()}
+    trials={key:replace(t,report=dict(t.report,version=version)) for key,t in job.trials.items()}
     result=deepcopy(job.report)
-    result["version"]="0.8.0"
+    result["version"]=version
     for row in result["zones"]:
         if row["current"]:
             row["record_sha256"]=fingerprint(trials[row["key"]].report)
@@ -165,8 +165,8 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
         job=plan(s,r["before"]["ref"],workspace,zones=None if r["auto_zone"] else areas,
                  open_copy=r["opened"],baseline=baseline,**options)
-        if r.get("version")=="0.8.0" and job.report["version"]=="0.8.1":
-            job=_previous_record(job)
+        if r.get("version") in ("0.8.0","0.8.1") and job.report["version"]=="0.9.0":
+            job=_previous_record(job,r["version"])
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
             _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))
         verify_saved(job,path,expected)

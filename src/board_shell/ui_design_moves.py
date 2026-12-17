@@ -1,0 +1,192 @@
+"""One-part search and fixed-datum inspection for the layout inspector."""
+from .design_moves import explore, probe
+from .layout import FACES, LABELS
+from .layout_reuse import LABELS as REUSE
+from .thermal import FLAGS
+from .ui_theme import BLUE, RED, AMBER, MUTED, INK
+
+
+def _axis(name, axis):
+    ranges = [f"{a:g}–{b:g}" if a != b else f"{a:g}" for a, b in axis["bands"]]
+    txt = "、".join(ranges[:2]) or "无可用点"
+    if len(ranges) > 2:
+        txt += f" 等 {len(ranges)} 段"
+    return f'{name}   {txt}   /   步长 {axis["step"]:g}'
+
+
+def _shift(item):
+    if not item["delta"]:
+        return item["note"]
+    u, v = item["delta"]
+    return (f'{item["note"]}  ·  U {u:+.3f}   V {v:+.3f} mm'
+            f'  ·  余量 {item["reserve"]:+.3f} mm')
+
+
+def _field(value):
+    return "—" if value is None else f"{value:.3f}"
+
+
+class MoveActions:
+    def reset_moves(self):
+        self.proposal = self.study = self.study_plan = None
+        self.move_list.delete(*self.move_list.get_children())
+        self.accept_move.state(["disabled"])
+        self.axes_text.set("沿 U 和 V 分别找可用采样点，再搜索二维位置和允许的转角。单位 mm。")
+        self.advice.set("选择候选可预览占位和孔窗。点击应用后才改动位置，可撤销。")
+        self.move_hint.configure(foreground=MUTED)
+        self.canvas.delete("preview")
+
+    def enable_moves(self):
+        row = self.selected_row()
+        locked = bool(row and row["locked"])
+        for button in (self.explore_button, self.start_moves):
+            button.state(["!disabled" if row and not locked else "disabled"])
+        if locked:
+            self.advice.set("此件已锁定。先在位置页取消锁定并应用。")
+
+    def explore(self):
+        if self.editor or not self.apply() or not self.selected_row() or not self.guard():
+            return
+        self.reset_moves()
+        key, plan, scene = self.selected, self.plan, self.scene
+        self.notebook.select(self.moves)
+        self.face.set(FACES[self.selected_row()["face"]])
+        if self.iso:
+            self.switch_view()
+        self.paint()
+
+        def done(result):
+            if self.stop.is_set() or self.dirty or self.plan is not plan or self.selected != key:
+                return self.warn("试排已取消或输入有变化，请重新试排。")
+            if not self.guard():
+                return
+            self.study_plan, self.study = plan, result
+            axes = result["axes"]
+            strings = [_axis(k, axes[k]) for k in "UV"]
+            limits = list(dict.fromkeys(x for a in axes.values() for x in a["limits"]))
+            if limits:
+                strings.append("受限于 " + "、".join(limits[:3]))
+            self.axes_text.set("\n".join(strings))
+            summary = f'{key}  ·  试算 {result["tested"]} 次，单轴结果仅代表采样点。'
+            if result["coarsened"] or any(a["coarsened"] for a in axes.values()):
+                summary += "大范围已调粗网格。"
+            if result["vent_sampled"]:
+                summary += "风口按 128 点抽样。"
+            if not result["offers"]:
+                self.advice.set("未找到其他合适位置。可缩小步长、核对中心范围或在位置页允许旋转。")
+                self.move_hint.configure(foreground=AMBER)
+                return self.note(summary+"原位置保留。", AMBER)
+            for j, o in enumerate(result["offers"]):
+                margin = o["reserve"]
+                pos = " / ".join(f"{d:g}" for d in o["uv"])
+                self.move_list.insert("", "end", iid=str(j), values=(o["goal"],pos,f"{margin:.2f}"),
+                                      tags=("tight" if margin < .1 else "neutral",))
+            self.move_list.selection_set("0")
+            self.preview_move()
+            self.note(summary+"图中虚线为预览，表格和导出仍用已应用的位置。", BLUE)
+        self.run(lambda: explore(scene, plan, key, self.stop.is_set), done, "正在试排 "+key+"，固定其他元件…")
+
+    def preview_move(self, event=None):
+        pick = self.move_list.selection()
+        if not self.study or self.busy or not pick or self.dirty or self.plan is not self.study_plan:
+            return
+        option = self.study["offers"][int(pick[0])]
+        self.proposal = probe(self.scene, self.plan, self.selected, option["uv"], option["turn"])
+        report = self.proposal["report"]
+        near = next(d for d in report["closest"] if d["part"] == self.selected)
+        count = len(report["issues"])
+        mm = near["reserve"]
+        lines = [f'预览   {self.selected_row()["turn"]}° → {option["turn"]}°   ·   平移 {option["travel"]:.2f} mm',
+                 f'距 {near["against"]} 余量 {mm:.3f} mm' + (" · 到限" if mm < .0005 else ""),
+                 f"此件可放，全局仍有 {count} 项冲突" if count else "全局占位无冲突"]
+        reuse = report.get("reuse")
+        if reuse:
+            lines.append("旧壳孔窗" + REUSE[reuse["status"]]+f'，需改 {reuse["blocking"]} 处')
+        air = report.get("cooling")
+        if air:
+            lines.append("投影遮挡  " + "  ".join(f"{k} {v:.1f}%" for k, v in option["coverage"].items()))
+            if max(option["coverage"].values()) >= 99.95:
+                lines.append("投影全遮挡，需复核风路")
+            if option["thermal"]:
+                lines.append("风量估算  "+FLAGS[option["thermal"]])
+                if air["thermal"].get("slow_risk"):
+                    lines.append("85% 转速有超温风险")
+            elif air["status"] == "insufficient":
+                lines.append("自由风量上限不足")
+            else:
+                lines.append("工作点和温升待验证")
+        self.advice.set("\n".join(lines))
+        self.move_hint.configure(foreground=AMBER if count or mm < .1 or air and (
+                                 air["obstructions"] or option["thermal"] != "estimate") or
+                                 reuse and reuse["status"] not in ("ok","empty") else INK)
+        self.accept_move.state(["!disabled"])
+        self.paint()
+
+    def apply_move(self):
+        if self.busy or self.dirty or self.editor or not self.proposal or self.plan is not self.study_plan:
+            return
+        if not self.guard():
+            return
+        plan = self.proposal["plan"]
+        self.record()
+        self.set_plan(plan)
+        self.notebook.select(self.inspector)
+        self.note(f"只移动了 {self.selected}。已重算机械占位、孔窗及已设置的通风条件，可撤销。", BLUE)
+
+    def switch_results(self):
+        if self.dirty or not (self.report or {}).get("reuse"):
+            return
+        self.show_review = not self.show_review
+        self.focused_cut = None
+        self.fill_results()
+        self.paint()
+
+    def fill_results(self):
+        tree = self.results
+        tree.delete(*tree.get_children())
+        view = (self.report or {}).get("reuse")
+        if not view:
+            self.show_review = False
+        self.toggle_review.configure(text="看占位" if self.show_review else "查孔窗")
+        self.toggle_review.state(["!disabled" if view and view["rows"] and not self.dirty else "disabled"])
+        if self.show_review:
+            headers = ("基准 → 现件", "安装面", "结论", "偏心", "余量")
+            self.readout = sorted(view["rows"], key=lambda r: ("change","review","ok").index(r["status"]))
+            for j, r in enumerate(self.readout):
+                mark = r["new"] or r["old"]
+                if r["old"] and r["new"] and r["old"] != r["new"]:
+                    mark = r["old"]+" → "+r["new"].split("/")[-1]
+                values = (mark, FACES[r["face"]], REUSE[r["status"]], _field(r["shift"]), _field(r["reserve"]))
+                tree.insert("", "end", iid=str(j), values=values,
+                            tags=({"change":"bad","review":"tight","ok":"ok"}[r["status"]],))
+        else:
+            headers = ("位置 / 问题", "版本", "约束", "实距", "余量")
+            issues = self.report["issues"] if self.report else []
+            self.readout = issues or (self.report["closest"] if self.report else [])
+            for j, r in enumerate(self.readout):
+                name = r["feature"]+(" · "+LABELS[r["code"]] if issues else "")
+                tree.insert("", "end", iid=str(j), values=(name, r["board"] or "—", r["against"],
+                            _field(r["actual"]), _field(r["reserve"])),
+                            tags=("bad" if issues else "tight" if r["reserve"] < .1 else "ok",))
+        for key, label in zip(tree["columns"], headers):
+            tree.heading(key, text=label)
+
+    def locate_cut(self, row):
+        if row["part"] in {r["id"] for r in self.rows}:
+            self.select_member(row["part"], follow=False)
+        self.focused_cut = row
+        self.face.set(FACES[row["face"]])
+        if self.iso:
+            self.switch_view()
+        self.paint()
+        self.note((row["new"] or row["old"])+"   /   "+_shift(row),
+                  {"change":RED, "review":AMBER, "ok":INK}[row["status"]])
+
+    def detail_changes(self, key):
+        rows = (self.report.get("reuse") or {}).get("rows", [])
+        other = [r for r in rows if r["part"] == key and r["status"] != "ok"]
+        if other:
+            item = min(other, key=lambda i: i["status"] != "change")
+            return _shift(item)
+        n = sum(r["feature"].split("/")[0] == key for r in self.report["changes"])
+        return f"此件相对基准变更 {n} 处孔窗" if self.plan.get("baseline") else "设为旧壳基准后可核对孔窗。"

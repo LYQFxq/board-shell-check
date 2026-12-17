@@ -28,7 +28,8 @@ def choose(mapping,text):
 
 
 class Editor:
-    def __init__(self,parent,px,shelf,saved,cancel,item=None,editing=False,dispatch=None):
+    def __init__(self,parent,px,shelf,saved,cancel,item=None,editing=False,dispatch=None,commit=None):
+        self.commit=commit
         self.px,self.shelf,self.saved,self.cancel,self.dispatch=px,shelf,saved,cancel,dispatch
         self.original=item["id"] if item and editing else None
         self.saved_curve={k:item[k] for k in ("pq","pq_source") if item and editing and k in item}
@@ -50,9 +51,10 @@ class Editor:
             return b
         from .ui_navigation import back_link
         back_link(self,header,cancel,px)
-        ttk.Label(header,text="编辑元件" if editing else "新增元件",style="Title.TLabel").pack(side="left")
+        title=("修正选中件" if editing else "导入工程元件") if commit else ("编辑元件" if editing else "新增元件")
+        ttk.Label(header,text=title,style="Title.TLabel").pack(side="left")
         self.save_button=button(header,"保存到我的元件库",self.save,"Action.","right")
-        button(header,"识别 STEP / STL / DXF",self.open_file,"Tint.","right")
+        self.scan_button=button(header,"识别 STEP / STL / DXF",self.open_file,"Tint.","right")
         ttk.Combobox(header,textvariable=self.axis,values=list("ZXY"),state="readonly",width=3).pack(side="right")
         ttk.Label(header,text="识别轴  ",style="Nav.TLabel").pack(side="right")
         self.message=ttk.Label(f,textvariable=self.status,style="Status.TLabel",padding=px(7),anchor="w")
@@ -221,6 +223,8 @@ class Editor:
                 self.note(str(exc),True)
 
     def load_scan(self,scan):
+        self.saved_curve={}
+        self.vars["flow"].set("")
         for key,n in zip("uvd",scan["size"]):
             self.vars[key].set(fmt([n]))
         self.vars["source"].set(f'{scan["format"]} · {scan["axis"].upper()} 轴 · mm · SHA256 {scan["sha256"]}。尺寸与孔用途由用户确认。')
@@ -245,6 +249,8 @@ class Editor:
                 data.update(self.saved_curve)
             for role,row in self.features:
                 data[{"hole":"holes","service":"service"}.get(role,"cuts")].append(row)
+            if self.commit:
+                return self.commit(pattern(data))
             self.shelf.save(pattern(data),editing=self.original)
         except (ValueError,OSError) as exc:
             self.note(str(exc),True)

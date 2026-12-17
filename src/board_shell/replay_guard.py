@@ -5,7 +5,7 @@ from . import __version__
 
 def same_geometry(fresh,saved):
     """An explicitly reviewed version change may be the sole difference."""
-    if saved.get("version") in ("0.7.0","0.8.0") and __version__=="0.8.1" and fresh["schema"] in (
+    if saved.get("version") in ("0.7.0","0.8.0","0.8.1") and __version__=="0.9.0" and fresh["schema"] in (
             "board-shell/trial-1","board-shell/curve-fit-1"):
         saved=dict(saved,version=__version__)
     def canonical(v):

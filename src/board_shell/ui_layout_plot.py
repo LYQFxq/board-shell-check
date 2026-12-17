@@ -12,7 +12,7 @@ def paint(w,evt=None):
     c=w.canvas
     c.delete("all")
     w.hitboxes=[]
-    w.to_uv=None
+    w.to_uv=w.to_xy=None
     W,H=c.winfo_width(),c.winfo_height()
     if not w.scene or W<60 or H<50:
         return
@@ -36,6 +36,7 @@ def paint(w,evt=None):
     l,t=(W-(X-x)*f)/2,(H-(Y-y)*f)/2
     def pos(u,v):
         return l+(u-x)*f,t+(Y-v)*f
+    w.to_xy=pos
     w.to_uv=lambda a,b:((a-l)/f+x,Y-(b-t)/f)
     def shape(s,border,fill="",width=1,dash=(),**kwargs):
         if isinstance(s,dict):
@@ -61,9 +62,7 @@ def paint(w,evt=None):
         for m in w.scene["protected"]:
             if m["face"]==face:
                 shape(m["shape"],"#903b9b","",2)
-    report=w.report
-    if not report:
-        return
+    report=w.report or {"issues":[],"members":[],"changes":[]}
     bad={q["part"] for q in report["issues"]}|{q["against"].split("/")[0] for q in report["issues"] if not q["board"]}
     active=[]
     for m in sorted(report["members"],key=lambda i:i["id"]==w.selected):
@@ -87,6 +86,8 @@ def paint(w,evt=None):
             c.create_line(a-r,b,a+r,b,fill=color)
             c.create_line(a,b-r,a,b+r,fill=color)
         a,b=pos(*m["uv"])
+        if m["cuts"]:
+            b=min(t+(Y-y)*f-p(9),pos(bounds[0],bounds[1])[1]+p(12))
         text=m["id"]+(" · 锁" if m["locked"] else "")
         if (bounds[2]-bounds[0])*f>=len(text)*p(7):
             active.append((a,b,text,color))
@@ -109,6 +110,55 @@ def paint(w,evt=None):
     c.create_text(l-p(13),H/2,text=f"{axes[1]}   {Y-y:g} mm",angle=90,font=(FACE,9),fill=MUTED)
     c.create_text(l,t+(Y-y)*f+p(12),text=f"({x:g}, {y:g})",anchor="w",font=(FACE,9),fill=MUTED)
     c.create_text(W-l,t+(Y-y)*f+p(12),text="+ "+axes[0]+"  →",anchor="e",font=(FACE,9),fill=MUTED)
+    if w.dirty:
+        return
+    review=report.get("reuse",{})
+    selected=w.focused_cut or next((r for r in review.get("rows",()) if r["part"]==w.selected
+                  and r["face"]==face and r["status"]=="change" and r["kind"]=="window"),None)
+    if selected and selected["face"]==face and w.show_old.get() and not w.proposal:
+        old,new=selected["before"],selected["after"]
+        color=RED if selected["status"]=="change" else AMBER if selected["status"]=="review" else BLUE
+        if old:
+            shape(old,AMBER,"",2,(4,3),tags="delta")
+        if new:
+            shape(new,color,"",2,tags="delta")
+        if old and new and selected["shift"]>.0005:
+            a,b=pos(*old[:2])
+            u,v=pos(*new[:2])
+            c.create_line(a,b,u,v,fill=color,width=p(2),arrow="last",tags="delta")
+            cx,cy=(a+u)*.5,(b+v)*.5
+            bounds=next((projection(m["box"],face) for m in report["members"]
+                         if m["id"]==selected["part"] and m["face"]==face),None)
+            headroom=max(0,cy-pos(bounds[0],bounds[3])[1]) if bounds else 0
+            gap=max((max(old[2:])+max(new[2:]))/4*f,headroom,p(10))+p(17)
+            ty=cy-gap if cy-gap>p(18) else cy+gap
+            tx=min(W-p(74),max(p(74),cx))
+            ty=min(H-p(14),max(p(16),ty))
+            c.create_line(cx,cy,tx,ty,fill=color,dash=(2,3),tags="delta")
+            name="窗" if selected["kind"]=="window" else "孔"
+            tag=c.create_text(tx,ty,text=f'{name}偏移 {selected["shift"]:.3f} mm',
+                              font=(FACE,9,"bold"),fill=color,tags="delta")
+            ax,ay,bx,by=c.bbox(tag)
+            bg=c.create_rectangle(ax-p(5),ay-p(2),bx+p(5),by+p(2),fill=WHITE,outline=color,tags="delta")
+            c.tag_lower(bg,tag)
+    if w.proposal:
+        candidate=next(m for m in w.proposal["report"]["members"] if m["id"]==w.selected)
+        if candidate["face"]==face:
+            overlay(w,candidate,"preview","#6344a3")
+            w.legend.set("紫色虚线为试排预览   ·   实线为已应用位置   ·   mm")
+
+
+def overlay(w, item, tag, color):
+    """Draw real footprints including windows and cable keep-outs without replacing the active model."""
+    c,p,pos,face=w.canvas,w.px,w.to_xy,item["face"]
+    for feature in [rect(projection(item["box"],face)), *item["holes"], *item["cuts"],
+                    *(rect(projection(b,face)) for b in item["service"])]:
+        a,b,A,B=box2(feature)
+        draw=c.create_oval if len(feature)==3 else c.create_rectangle
+        draw(*pos(a,B),*pos(A,b),outline=color,dash=(p(4),p(2)),width=p(2),tags=tag)
+    origin=w.selected_row()["uv"]
+    if origin!=item["uv"]:
+        c.create_line(*pos(*origin),*pos(*item["uv"]),fill=color,arrow="last",width=p(2),tags=tag)
 
 
 def _isometric(w,W,H):
@@ -158,6 +208,10 @@ def _isometric(w,W,H):
         a,b=xy(project(middle(m["box"])))
         labels.append((a,b,m["id"],color))
     _callouts(w,W,H,labels)
+    if w.proposal:
+        proposed=next(m for m in w.proposal["report"]["members"] if m["id"]==w.selected)
+        wire(points(proposed["box"]),"#6344a3",w.px(2),(4,3))
+        w.legend.set("紫色虚线为试排预览   ·   左键旋转   ·   滚轮缩放")
     c.create_text(w.px(10),w.px(8),text="占位包络",font=(FACE,9,"bold"),fill=INK,anchor="nw")
     c.create_text(W-w.px(10),w.px(8),text=f"{w.iso_zoom:.0%}",font=(FACE,9,"bold"),fill=INK,anchor="ne")
 

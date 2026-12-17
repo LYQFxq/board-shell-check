@@ -68,3 +68,31 @@ class MoveAdvice(unittest.TestCase):
             self.assertTrue(changed["report"]["passed"])
         self.assertGreater(len(before["issues"]), 0)
         self.assertRaisesRegex(ValidationError, "取消", explore, scene, plan, "FAN1", lambda: True)
+
+    def test_fan_candidates_compare_obstructions_and_explicitly_keep_thermal_risk(self):
+        scene, plan = open_plan(SAMPLES/"thermal.json", self.lib, SAMPLES/"dual")
+        result = explore(scene, plan, "FAN1")
+        self.assertIn("vent_sampled", result)
+        self.assertTrue(result["offers"])
+        self.assertLessEqual(len(result["offers"]), 6)
+        candidate = min(result["offers"], key=lambda r: max(r["coverage"].values()))
+        self.assertLess(max(candidate["coverage"].values()), .5)
+        self.assertEqual(candidate["thermal"], "short")
+        self.assertEqual(candidate["obstructions"], len(probe(
+            scene, plan,"FAN1",candidate["uv"],candidate["turn"])["report"]["cooling"]["obstructions"]))
+        self.assertGreaterEqual(result["vent_tested"], len(result["offers"]))
+        self.assertLessEqual(result["vent_tested"], 128)
+        self.assertTrue(all(o["thermal"]=="short" for o in result["offers"]))
+
+    def test_vent_search_ranks_lower_shadow_before_travel_along_a_free_wall(self):
+        scene = manual_scene([180,100,60])
+        parts = [dict(id="F1", part="F40", face="top", uv=[90.,50.]),
+                 dict(id="S", part="DSP", face="bottom", uv=[90.,50.],locked=True)]
+        plan = make_plan(scene, self.lib, parts, cooling=dict(fan="F1",watts=20,rise=10,depth=42))
+        result = explore(scene, plan, "F1")
+        self.assertTrue(result["vent_sampled"])
+        self.assertEqual(result["vent_tested"],128)
+        self.assertGreater(max(result["offers"][0]["coverage"].values()),90)
+        offer = next(o for o in result["offers"] if o["goal"]=="少遮挡")
+        self.assertEqual(offer["coverage"], {"单机": 0.})
+        self.assertGreater(offer["travel"],35.)

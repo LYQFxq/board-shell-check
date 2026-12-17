@@ -12,11 +12,12 @@ from .layout_project import assert_current, decode, write_plan
 from .layout_export import write_bundle
 from .module_library import KINDS
 from .ui_module_editor import Editor, numbers
+from .ui_design import DesignActions, PROJECT_TYPES
 from .ui_theme import GREEN, AMBER, BLUE
 from .thermal import FLAGS
 
 
-class Actions:
+class Actions(DesignActions):
     def guard(self):
         try:
             assert_current(self.scene)
@@ -240,9 +241,11 @@ class Actions:
     def load_dialog(self):
         if self.busy or not self.discard():
             return
-        path=filedialog.askopenfilename(parent=self.top,title="打开排布方案",filetypes=[("排布方案","*.json")])
+        path=filedialog.askopenfilename(parent=self.top,title="打开设计工程或旧版排布",filetypes=PROJECT_TYPES)
         if not path:
             return
+        if Path(path).suffix.lower()==".bscproj":
+            return self.read_design(path)
         try:
             p=Path(path)
             if p.stat().st_size>8*1024**2:
@@ -263,18 +266,12 @@ class Actions:
                 return
         self.run(lambda:decode(raw,self.shelf.all,review),lambda out:self.load(*out,label),"正在读取排布快照…")
 
-    def save_dialog(self):
-        if not self.apply() or not self.guard():
-            return
+    def save_legacy(self,path):
         if not self.plan:
             return self.warn("请先放置元件。")
-        path=filedialog.asksaveasfilename(parent=self.top,title="另存为新的方案文件",defaultextension=".json")
-        if not path:
-            return
         try:
             write_plan(self.scene,self.plan,path)
-            self.changed=False
-            self.note("已保存方案，含当前元件尺寸快照。共壳方案请保留对应的复核目录。",GREEN)
+            self.note("已另存 JSON 方案。共壳方案需保留复核目录，原工程尚未更新。",GREEN)
         except (OSError,ValueError) as exc:
             self.warn(exc)
 
@@ -299,7 +296,6 @@ class Actions:
             return write_bundle(scene,plan,folder,key,modes,t,self.shelf.verify)
         def done(result):
             self.last=result["path"]
-            self.changed=False
             self.update_buttons()
             th=(self.report["cooling"] or {}).get("thermal")
             info=("机械复核已导出  " if result["passed"] else "已导出问题报告，无底图或试件  ")

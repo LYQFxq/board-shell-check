@@ -23,7 +23,7 @@ def command_bar(app):
     ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=9)
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),
                     ("复查旧报告",app._choose_reference),("局部试打",lambda:open_print(app)),
-                    ("曲面试装",lambda:open_curve(app)),("元件排布",lambda:open_layout(app)),("共壳设计",lambda:open_study(app)),("联动验证",lambda:open_service(app))):
+                    ("曲面试装",lambda:open_curve(app)),("设计工程",lambda:open_layout(app,sample="empty")),("共壳设计",lambda:open_study(app)),("联动验证",lambda:open_service(app))):
         btn=app._button(bar,text,fn,style="Nav.TButton")
         btn.configure(padding=(app._px(8),app._px(5)))
         btn.pack(side="right",padx=(5,0))
@@ -31,7 +31,7 @@ def command_bar(app):
             app.service_button=btn
         if text=="曲面试装":
             app.curve_button=btn
-        if text=="元件排布":
+        if text=="设计工程":
             app.layout_button=btn
 
 

@@ -311,7 +311,7 @@ class ThermalPage:
         try:
             p=w.plan
             lib={**w.parts,self.part["id"]:self.part}
-            plan=make_plan(w.scene,lib,w.rows,p["rules"],p["step"],self.draft,w.base)
+            plan=make_plan(w.scene,lib,w.rows,p["rules"],p["step"],self.draft,w.base,p.get("reuse"))
         except (OSError,ValueError) as exc:
             self.note(str(exc),RED)
             return
