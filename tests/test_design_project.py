@@ -99,3 +99,24 @@ class DesignProjects(unittest.TestCase):
         out=write_bundle(scene,after,self.root/"结果")
         self.assertIn("接线预留",out["html"].read_text("utf8"))
         self.assertIn("LENS/S1",(out["path"]/"装配变更.csv").read_text("utf-8-sig"))
+
+    def test_ambiguous_extra_missing_or_changed_evidence_leaves_no_unpacked_work(self):
+        scene, plan = open_plan(SAMPLES/"lid.json",read_catalog(SAMPLES/"modules.json"),SAMPLES/"dual")
+        save_project(self.target,scene,plan)
+        with zipfile.ZipFile(self.target) as src:
+            files={k:src.read(k) for k in src.namelist()}
+        work=self.root/"临时区"
+        work.mkdir()
+        for i,changes in enumerate(({"unexpected.txt":b"x"},{"review.json":b"other"},
+                                     {"after-A/检查结果.json":None},{"design.json":b"[]"})):
+            dest=self.root/f"坏工程{i}.bscproj"
+            with zipfile.ZipFile(dest,"w") as dst:
+                for key,content in {**files,**changes}.items():
+                    if content is not None:
+                        dst.writestr(key,content)
+            with self.assertRaises(ValidationError):
+                open_project(dest,scratch=work)
+            self.assertFalse(list(work.iterdir()))
+        with open_project(self.target,scratch=work) as doc:
+            self.assertTrue(doc.scene.proof.path.is_relative_to(work))
+        self.assertFalse(list(work.iterdir()))

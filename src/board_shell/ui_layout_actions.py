@@ -22,7 +22,6 @@ class Actions(DesignActions):
     def guard(self):
         try:
             assert_current(self.scene)
-            self.shelf.verify()
             if self.scene["kind"]=="dual" and self.joint and self.origin_label=="当前两版复核":
                 if not self.joint.verify_current() or not self.joint.report_current():
                     raise ValidationError("当前共壳工程已变化，请返回重新读取后再排位。")
@@ -46,11 +45,10 @@ class Actions(DesignActions):
         except (OSError,ValueError) as exc:
             self.warn(exc)
             return
-        scene,shelf=self.scene,self.shelf
+        scene=self.scene
         pair=self.joint.pair if self.joint and self.origin_label=="当前两版复核" else None
         def guard():
             assert_current(scene)
-            shelf.verify()
             if pair:
                 pair.verify()
         open_service(self.app,path=Path(path),handoff=source,guard=guard)
@@ -186,7 +184,8 @@ class Actions(DesignActions):
         face=self.view_face()
         l,b,r,t=projection(self.scene["box"],face)
         try:
-            self.shelf.verify()
+            if key not in self.shelf.builtin:
+                self.shelf.verify()
             self.replace_rows(self.rows+[dict(id=name,part=key,face=face,uv=[(l+r)/2,(b+t)/2])],
                               {**self.parts,key:self.shelf.all[key]},name)
             self.notebook.select(self.inspector)
@@ -216,6 +215,8 @@ class Actions(DesignActions):
             if r["id"]==self.selected:
                 r["part"]=key
         try:
+            if key not in self.shelf.builtin:
+                self.shelf.verify()
             self.replace_rows(rows,{**self.parts,key:self.shelf.all[key]})
             self.note(f"已把 {old} 换成 {key} 并重新复核。",BLUE)
         except (ValueError,OSError) as exc:
@@ -297,7 +298,7 @@ class Actions(DesignActions):
         scene,plan,key=self.scene,self.plan,self.selected
         t=self.v["thickness"].get() if modes else 2.4
         def task():
-            return write_bundle(scene,plan,folder,key,modes,t,self.shelf.verify)
+            return write_bundle(scene,plan,folder,key,modes,t)
         def done(result):
             self.last=result["path"]
             self.update_buttons()

@@ -48,7 +48,7 @@ class LayoutPage(Actions):
     def __init__(self,app,joint):
         self.app,self.top,self.px,self.joint=app,app.root,app._px,joint
         self.samples=app.project_root/"samples"/"layout"
-        self.shelf=Shelf(self.samples/"modules.json")
+        self.shelf=Shelf(self.samples/"modules.json",allow_offline=True)
         self.page=ttk.Frame(self.top,style="Ground.TFrame")
         self.busy=self.active=self.iso=self.changed=self.dirty=False
         self.document=self.project_path=self.project_token=None
@@ -84,7 +84,7 @@ class LayoutPage(Actions):
         self.layout=[(w,w.pack_info()) for w in self.top.pack_slaves()]
         for w,_ in self.layout:
             w.pack_forget()
-        self.top.title("元件排布　·　"+self.title)
+        self.top.title("设计工程　·　"+self.title)
         self.page.pack(fill="both",expand=True)
         self.active=True
         self.refresh_library("F40")
@@ -92,6 +92,8 @@ class LayoutPage(Actions):
             self.load(manual_scene([160,100,60]),None,"未命名工程")
             self.notebook.select(self.settings)
             self.note("先核对右侧内腔尺寸，选择安装面，再导入模型或从元件库放入。单位 mm。",BLUE)
+            if self.shelf.unavailable:
+                self.note("自建元件库读取失败，已保护原文件。可打开现有工程、导入模型或使用内置件。",AMBER)
         else:
             self.sample(sample,self.joint.last if self.joint else None)
 

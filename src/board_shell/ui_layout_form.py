@@ -170,7 +170,7 @@ def build(w):
     w.settings=settings=page("规则")
     air=w.air=page("通风")
     trial=page("试打")
-    book.bind("<<NotebookTabChanged>>",w.paint,add=True)
+    book.bind("<<NotebookTabChanged>>",w.design_tab_changed,add=True)
     ttk.Label(inspector,textvariable=w.selected_label,style="Blue.TLabel",width=10,wraplength=p(245)).pack(fill="x",pady=p(5))
     w.inputs={}
     def field(parent,text,*keys):
@@ -194,8 +194,10 @@ def build(w):
     ttk.Label(moves,textvariable=w.selected_label,style="Blue.TLabel",width=10,wraplength=p(240)).pack(fill="x",pady=p(3))
     w.start_moves=button(line(moves,2),"仅搜索此件，固定其他件",w.explore,"Tint",fill=True)
     ttk.Label(moves,textvariable=w.axes_text,style="Muted.TLabel",width=10,wraplength=p(240)).pack(fill="x",pady=p(5))
-    w.accept_move=button(line(moves,3),"应用此位置并复核",w.apply_move,"Action",fill=True)
-    w.accept_move.master.pack_configure(side="bottom")
+    band=line(moves,3)
+    band.pack_configure(side="bottom")
+    w.dismiss_move=button(band,"取消预览",w.cancel_preview,"Compact")
+    w.accept_move=button(band,"应用并复核",w.apply_move,"Action",fill=True)
     listing=ttk.Frame(moves,height=p(149))
     listing.pack(fill="x")
     w.move_list=grid(listing,[("goal","候选",71),("pos","U / V",100),("margin","余量",56)],4)

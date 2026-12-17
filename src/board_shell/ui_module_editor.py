@@ -20,7 +20,8 @@ def numbers(text):
 
 
 def fmt(items):
-    return "   ".join(f"{n:.6f}".rstrip("0").rstrip(".") for n in items)
+    # Editable fields must round-trip. A cosmetic rounding here moves locked parts.
+    return "   ".join(str(float(n)).removesuffix(".0") for n in items)
 
 
 def choose(mapping,text):

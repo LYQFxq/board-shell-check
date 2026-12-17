@@ -324,3 +324,73 @@ class DesignerUI(unittest.TestCase):
         w.v["x"].set("121")
         self.assertFalse(w.apply())
         self.assertEqual(before,w.plan)
+
+    def test_escape_cancels_preview_and_quick_apply_cannot_rearrange_other_parts(self):
+        from types import SimpleNamespace
+        w=open_layout(self.app,sample="lid")
+        self.wait(w)
+        old=w.plan
+        w.explore_button.invoke()
+        self.wait(w)
+        self.assertIsNotNone(w.proposal)
+        self.app._page_shortcut(SimpleNamespace(keysym="Escape"))
+        self.wait(w)
+        self.assertIsNone(w.proposal)
+        self.assertEqual(old,w.plan)
+        self.assertTrue(w.accept_move.instate(["disabled"]))
+        w.move_list.selection_set("0")
+        self.wait(w)
+        self.assertIsNotNone(w.proposal)
+        final=w.proposal["plan"]
+        self.app._page_shortcut(SimpleNamespace(keysym="Return"))
+        self.wait(w)
+        self.assertEqual(final,w.plan)
+        self.assertFalse(w.options)
+        w.undo()
+        w.explore_button.invoke()
+        self.wait(w)
+        w.notebook.select(w.air)
+        self.wait(w)
+        self.assertIsNone(w.proposal)
+        self.assertEqual(old,w.plan)
+
+    def test_saved_project_stays_editable_with_unavailable_private_library(self):
+        w=open_layout(self.app,sample="seven")
+        self.wait(w)
+        path=self.folder/"七件.bscproj"
+        self.save_new(w,path)
+        w.close()
+        lib=self.folder/"库"/"自建元件.json"
+        lib.parent.mkdir(exist_ok=True)
+        lib.write_bytes(b"bad private library")
+        w=open_layout(self.app,sample="empty")
+        self.assertIsNotNone(w)
+        self.assertIn("元件库",w.status.get())
+        w.read_design(path)
+        self.wait(w)
+        self.assertEqual(len(w.rows),7)
+        w.v["gap"].set("1.1")
+        w.project_save.invoke()
+        self.wait(w)
+        with open_project(path) as doc:
+            self.assertEqual(doc.plan["rules"]["gap"],1.1)
+        self.assertEqual(lib.read_bytes(),b"bad private library")
+        self.assertRaises(ValueError,w.shelf.verify)
+
+    def test_empty_roundtrip_and_exact_position_lock(self):
+        from board_shell.layout_project import make_plan
+        w=open_layout(self.app,sample="empty")
+        self.wait(w)
+        path=self.folder/"空工程.bscproj"
+        self.save_new(w,path)
+        w.read_design(path)
+        self.wait(w)
+        self.assertFalse(w.rows)
+        self.assertFalse(w.selected)
+        p=make_plan(w.scene,w.shelf.all,[dict(id="CAM",face="front",part="CAM44",
+                            locked=True,uv=[50.123456789,30.123456789])])
+        w.load(w.scene,p,"精度")
+        w.v["gap"].set("1.5")
+        self.assertTrue(w.apply(),w.status.get())
+        self.assertEqual(w.plan["placements"],p["placements"])
+        self.assertTrue(w.inputs["watts"].instate(["disabled"]))

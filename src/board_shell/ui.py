@@ -142,6 +142,7 @@ class App:
         self.root.bind("<Control-Return>",self._page_shortcut)
         self.root.bind("<F9>",self._page_shortcut)
         self.root.bind("<Control-s>",self._page_shortcut)
+        self.root.bind("<Escape>",self._cancel_preview,add="+")
         self.summary_var.trace_add("write", self._refresh_scope_summary)
         scale_widget_spacing(self.root, self.display["scale"])
         self._load_preferences()
@@ -157,6 +158,11 @@ class App:
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
         self._poll_id = self.root.after(80, self._poll_events)
+
+    def _cancel_preview(self,event):
+        page=getattr(self,"layout_page",None)
+        if page and not (self.print_page or self.service_page or page.busy or page.editor) and page.proposal:
+            return self._page_shortcut(event)
 
     def _page_shortcut(self,event):
         link=getattr(self,"service_page",None)
@@ -183,10 +189,15 @@ class App:
                 return "break"
             if event.keysym=="F6":
                 layout.close()
+            elif event.keysym=="Escape":
+                layout.cancel_preview()
             elif event.keysym=="s":
                 layout.save_dialog()
             elif event.keysym=="Return":
-                layout.solve_button.invoke()
+                if layout.notebook.select()==str(layout.moves):
+                    (layout.accept_move if layout.proposal else layout.start_moves).invoke()
+                else:
+                    layout.solve_button.invoke()
             return "break"
         test = getattr(self,"print_page",None)
         if test:

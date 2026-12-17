@@ -31,10 +31,28 @@ class MoveActions:
         self.proposal = self.study = self.study_plan = None
         self.move_list.delete(*self.move_list.get_children())
         self.accept_move.state(["disabled"])
+        self.dismiss_move.state(["disabled"])
         self.axes_text.set("沿 U 和 V 分别找可用采样点，再搜索二维位置和允许的转角。单位 mm。")
         self.advice.set("选择候选可预览占位和孔窗。点击应用后才改动位置，可撤销。")
         self.move_hint.configure(foreground=MUTED)
         self.canvas.delete("preview")
+
+    def cancel_preview(self):
+        if self.busy or not self.proposal:
+            return
+        self.proposal = None
+        self.move_list.selection_remove(*self.move_list.selection())
+        self.accept_move.state(["disabled"])
+        self.dismiss_move.state(["disabled"])
+        self.advice.set("已取消预览，位置未变。再选一行可以恢复预览。")
+        self.move_hint.configure(foreground=MUTED)
+        self.note("已取消预览，位置未变。")
+        self.paint()
+
+    def design_tab_changed(self, event=None):
+        if self.notebook.select() != str(self.moves):
+            self.cancel_preview()
+        self.paint()
 
     def enable_moves(self):
         row = self.selected_row()
@@ -120,6 +138,7 @@ class MoveActions:
                                  air["obstructions"] or option["thermal"] != "estimate") or
                                  reuse and reuse["status"] not in ("ok","empty") else INK)
         self.accept_move.state(["!disabled"])
+        self.dismiss_move.state(["!disabled"])
         self.paint()
 
     def apply_move(self):

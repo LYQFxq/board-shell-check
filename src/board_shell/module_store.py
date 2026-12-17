@@ -40,11 +40,18 @@ def _snapshot(path):
 
 
 class Shelf:
-    def __init__(self,builtin,folder=None):
+    def __init__(self,builtin,folder=None,*,allow_offline=False):
         self.folder=Path(folder) if folder is not None else default_folder()
         self.path=self.folder/"自建元件.json"
         self.builtin=read_catalog(builtin)
-        self.reload()
+        try:
+            self.reload()
+        except (ValueError,OSError):
+            if not allow_offline:
+                raise
+            # An unreadable user library must not prevent recovery of independent snapshots.
+            self.unavailable=True
+            self.users,self.all,self.sha={},dict(self.builtin),None
 
     def reload(self):
         sha,raw=_snapshot(self.path)
@@ -57,6 +64,7 @@ class Shelf:
         self.users=items
         self.all={**self.builtin,**items}
         self.sha=sha
+        self.unavailable=False
 
     def _check_ids(self,items):
         ids=[key.upper() for key in (*self.builtin,*items)]
@@ -64,6 +72,8 @@ class Shelf:
             raise ValidationError("元件编号已被使用，请换个编号。")
 
     def verify(self):
+        if self.unavailable:
+            raise ValidationError("自建元件库未载入。请先核对文件，再刷新元件库。")
         if self.sha!=_snapshot(self.path)[0]:
             raise ValidationError("元件库已由其他窗口修改，请先刷新元件库再复核。")
 
