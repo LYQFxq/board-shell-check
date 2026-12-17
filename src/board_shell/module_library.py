@@ -81,7 +81,7 @@ def pressure_curve(raw,free):
 
 
 def pattern(raw):
-    fields(raw,("id","kind","size","name","source","holes","cuts","service","free_air_m3h","pq","pq_source"))
+    fields(raw,("id","kind","size","name","source","holes","cuts","service","fixed_clip","free_air_m3h","pq","pq_source"))
     key=ident(raw.get("id"))
     name=caption(raw.get("name"))
     note=caption(raw.get("source"),"依据",410)
@@ -113,6 +113,23 @@ def pattern(raw):
                 raise ValidationError(f"{label} 与其他孔或窗相交。请核对尺寸及原点。")
             seen.append(s)
             result[group].append(s)
+    clip=raw.get("fixed_clip")
+    # Early copies of this one 44 mm exercise predate the typed world datum.
+    # Both versions used the same shell clip and a right- or left-hand outlet.
+    if "fixed_clip" not in raw and note.startswith(("走线试验 · 圆线静态保守包络", "走线试验 · 圆线保守包络")):
+        clip=dict(face="bottom",turn=0,local=[36,0,3.5],xyz=[96,50,3.5])
+    if "fixed_clip" in raw or clip is not None:
+        fields(clip,("face","turn","local","xyz"))
+        face,turn=clip.get("face"),clip.get("turn")
+        if (face not in ("top","bottom","left","right","front","back") or
+                type(turn) is not int or turn not in (0,90,180,270)):
+            raise ValidationError(f"{key} 固定线夹的安装面或角度无效。")
+        local=vec(clip.get("local"),3,"线夹局部坐标")
+        xyz=vec(clip.get("xyz"),3,"线夹装配坐标")
+        zones=result["service"]
+        if not zones or not all(zones[-1][i]<=x<=zones[-1][i+3] for i,x in enumerate(local)):
+            raise ValidationError(f"{key} 末段预留未包含固定线夹，请从走线试验重新导出。")
+        result["fixed_clip"]=dict(face=face,turn=turn,local=local,xyz=xyz)
     if kind=="intake" and len(result["cuts"])!=1:
         raise ValidationError("每个进风框需要一个圆形或矩形进风窗。螺钉孔不计入进风面积。")
     if kind=="fan":

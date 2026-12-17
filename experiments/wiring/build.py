@@ -45,8 +45,8 @@ def scene_data():
                 sources=scene['sources'], shell=scene['box'], camera=camera, fixed=fixed, plan=plan,
                 cases=change_cases(scene, plan, camera))
 
-def change_cases(scene, plan, origin):
-    """Keep identity-based layout changes separate from the machined hole set."""
+def variants(plan):
+    """Single source for the wire page and the portable desktop examples."""
     def module(p):
         return next(c for c in p['parts']['parts'] if c['id'] == 'CAM44')
 
@@ -55,7 +55,6 @@ def change_cases(scene, plan, origin):
     trials = {'A00': [], 'A01': [], 'A02': [], 'A03': [],
               'C00': [side], 'C01': [back], 'C02': [[-4, -15, 7, 4, -6, 8.2]],
               'C03': [[-30, -4, 3, -22, 4, 4]], 'C04': [back]}
-    cases = {}
     for name, service in trials.items():
         item = deepcopy(plan)
         if name.startswith('C'):
@@ -69,6 +68,13 @@ def change_cases(scene, plan, origin):
             next(p for p in item['placements'] if p['id'] == 'LENS')['turn'] = 180
         if name in ('A03', 'C04'):
             m['cuts'][0][0] += .25
+        yield name,item
+
+
+def change_cases(scene, plan, origin):
+    """Keep identity-based layout changes separate from the machined hole set."""
+    cases = {}
+    for name,item in variants(plan):
         tested = assess(scene, item)
         after = next(c for c in tested['members'] if c['id'] == 'LENS')
         move = [a - b for a, b in zip(after['cuts'][0][:2], origin['cuts'][0][:2])]
@@ -76,6 +82,65 @@ def change_cases(scene, plan, origin):
                            movement=move, service=after['service'],
                            same_holes=origin['face'] == after['face'] and sorted(after['holes']) == sorted(origin['holes']))
     return cases
+
+def thermal_variants():
+    scene, seed = open_plan(SAMPLES/'thermal.json', read_catalog(SAMPLES/'modules.json'), SAMPLES/'dual')
+    parts = catalog(seed['parts'])
+    candidates = solve(scene, parts, seed['placements'], seed['rules'], seed['step'], cooling=seed['cooling'])
+    if len(candidates['options'])!=3:
+        raise ValueError('缺少原五面风扇案例的第三个候选位置。')
+    plan = make_plan(scene, parts, candidates['options'][2]['placements'], seed['rules'],
+                     seed['step'], seed['cooling'])
+    host = next(p for p in plan['parts']['parts'] if p['id']=='CAM44')
+    host['service'] = [[22.,-4.,3.,30.,4.,4.]]
+    plan['baseline'] = deepcopy({key:plan[key] for key in ('parts','placements')})
+    for case,speed,watts in [('T01',100,16.8),('T02',85,16.8),('T03',85,14),('T04',85,16.8)]:
+        current = deepcopy(plan)
+        current['cooling']['system'].update(media='150',area_mm2=2400.,factor=1.5,loss_pa_b=6.,
+                                            speed_pct=speed,watts_b=watts)
+        camera = next(p for p in current['parts']['parts'] if p['id']=='CAM44')
+        camera['service'] = [[-30.,-4.,3.,-22.,4.,4.]]
+        if case=='T04':
+            camera['cuts'][0][0]+=.25
+            camera['service']=[[-4.,-15.,7.,4.,-6.,8.2]]
+        yield case,scene,current
+
+
+def write_projects(path):
+    from board_shell.design_project import open_project, save_project
+    from board_shell.layout_reuse import output_allowed
+    from board_shell.layout_project import decode
+    from itertools import chain
+    import tempfile
+    labels = dict(A00='原安装片', A01='孔序重排', A02='四孔对齐镜头错窗', A03='镜头窗右移',
+                  C00='原右出预留', C01='背部净距不足', C02='背部干涉', C03='接线改到左边', C04='错窗与净距不足',
+                  T01='五面换线满速', T02='原壳降至百分之八十五', T03='降速与减热', T04='错窗干涉与风量不足')
+    if path.exists():
+        raise FileExistsError(path)
+    path.parent.mkdir(exist_ok=True,parents=True)
+    scene,base = reference()
+    index={}
+    with tempfile.TemporaryDirectory(dir=path.parent,prefix='.cases-') as tmp:
+        staging=Path(tmp)/'samples'
+        staging.mkdir()
+        for name,space,plan in chain(((k,scene,p) for k,p in variants(base)),thermal_variants()):
+            plan['reuse']=dict(required=True,hole=.30,edge=0.)
+            _, plan=decode(plan,{},SAMPLES/'dual')
+            filename=f'{name}-{labels[name]}.bscproj'
+            fan=name in ('T01','T02','T03')
+            sample=staging/filename
+            save_project(sample,space,plan,selected='FAN1' if fan else 'LENS',face='top' if fan else 'bottom')
+            with open_project(sample) as loaded:
+                report=assess(loaded.scene,loaded.plan)
+                air=report['cooling'].get('thermal',{})
+                index[name]=dict(project=filename,mechanical=report['passed'],drawings=output_allowed(report),
+                                 features=len(report['reuse']['rows']),window_or_hole_changes=report['reuse']['blocking'],
+                                 thermal=air.get('status','not_evaluated'),air_rise_k={
+                                     row['board']:row['rise_k'] for row in air.get('cases',[])},physical_test=False)
+        (staging/'cases.json').write_text(json.dumps(index,indent=2,ensure_ascii=False)+'\n','utf8')
+        staging.rename(path)
+    print('已生成并读回',len(index),'个独立设计工程。')
+
 
 def snapshot():
     scene = scene_data()
@@ -129,8 +194,11 @@ if __name__ == '__main__':
     group = p.add_mutually_exclusive_group()
     group.add_argument('--output', type=Path, help='新的 HTML 文件路径')
     group.add_argument('--snapshot', type=Path, help='新的 JS 快照路径，供对照')
+    group.add_argument('--projects', type=Path, help='保存含双板复核依据的独立设计案例，新目录')
     args = p.parse_args()
-    if args.output:
+    if args.projects:
+        write_projects(args.projects)
+    elif args.output:
         bundle(args.output)
         print('已生成离线试验页', args.output.name)
     elif args.snapshot:

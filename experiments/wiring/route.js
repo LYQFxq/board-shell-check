@@ -296,7 +296,13 @@
           high(Math.max(x,s)-u+r),high(Math.max(y,t)-v+r+dy),high(h+r)])
       }
     }
+    const host=copy.placements.find(row=>row.id===scene.camera.id)
+    if(!host||host.part!==cam.id||host.face!==scene.camera.face||host.turn!==scene.camera.turn||
+        host.uv[0]!==u||host.uv[1]!==v)throw Error('安装片已移动，请重新生成走线数据')
+    host.locked=true;host.rotate=false
     cam.service=boxes
+    cam.fixed_clip={face:host.face,turn:host.turn,xyz:[...result.clip],
+      local:[result.clip[0]-u,result.clip[1]-v,h-scene.shell[2]]}
     cam.source='走线试验 · 圆线保守包络。外径上偏差 '+result.spec.oversize+'，导向 ±'+
       result.spec.drift+'，线长下偏差量 '+result.spec.shortfall+' mm。未计接头和储线。含预留需 '+
       (Math.ceil(result.selected.required*100)/100).toFixed(2)+' mm。请与同次复核记录一并使用。'
@@ -305,12 +311,12 @@
 
   // Compare guide levels only. Preserve a manually chosen side and stock length.
   // Adjust the last guide towards the camera only as far as the last bend requires.
-  function compare(scene,options={},step=1) {
+  function compare(scene,options={},step=1,{fixedX=false}={}) {
     if(![1,.1].includes(step))throw Error('比选步长只支持 1 或 0.1 毫米')
     const start=analyze(scene,options), s=start.spec
     const result={tested:0,feasible:0,shortest:null,balanced:null,rows:[]}
     if(s.kind!=='round'||s.exit!=='left')return result
-    const guideX=Math.max(86,Math.min(s.guideX,start.clip[0]-1-s.radius))
+    const guideX=fixedX?s.guideX:Math.max(86,Math.min(s.guideX,start.clip[0]-1-s.radius))
     for(let k=150;k<=250;k+=step*10) {
       const offset=k/10
       const {selected:p}=analyze(scene,{...s,offset,guideX})
@@ -326,7 +332,42 @@
     }
     return result
   }
-  const api = {analyze,compare,canReturn,layoutCopy,limits,labels, defaults:Object.freeze(defaults)}
+  const schema = 'board-shell-check/wiring-study-2'
+  const clone = item=>JSON.parse(JSON.stringify(item))
+  // Match the shape of the local data. Only allow insignificant floating-point
+  // differences in regenerated results, never in source or obstacle geometry.
+  function same(expected, candidate, numeric=false) {
+    if(expected===candidate)return true
+    if(numeric && Number.isFinite(expected) && Number.isFinite(candidate))
+      return Math.abs(expected-candidate)<1e-9
+    if(!expected||!candidate||typeof expected!=='object'||typeof candidate!=='object'||
+       Array.isArray(expected)!==Array.isArray(candidate))return false
+    const keys=Object.keys(expected)
+    return keys.length===Object.keys(candidate).length &&
+      keys.every(k=>Object.hasOwn(candidate,k)&&same(expected[k],candidate[k],numeric))
+  }
+  function record(scene,options,{fixedX=false}={}) {
+    if(typeof fixedX!=='boolean')throw Error('请确认右导向是否锁定')
+    const study=analyze(scene,options)
+    return clone({schema,units:'mm',version:scene.version,sources:scene.sources,physicalTest:false,
+      description:'换型静态复核。出线、背面增件、压筋及偏差为试验输入。图示标称中心线，判定覆盖所设极限。长度与净距最差位置可能不同。',
+      scene,study,fixedX,comparison:compare(scene,study.spec,.1,{fixedX}),coarse:compare(scene,study.spec,1,{fixedX})})
+  }
+  // Saved input files are untrusted. Never use their scene, result text or
+  // overlay coordinates for display. All geometry comes from this local build.
+  function recheck(scene,doc){
+    if(doc?.schema!==schema||doc.units!=='mm'||doc.physicalTest!==false||!doc.study?.spec)
+      throw Error('请打开本页导出的走线复核记录 JSON。排布副本请在桌面版打开。')
+    if(doc.version!==scene.version||!same(scene.sources,doc.sources)||!same(scene,doc.scene))
+      throw Error('记录版本、壳体或双板依据不同，未替换当前方案。请用生成该记录的试验页复核。')
+    const spec=doc.study.spec
+    if(!same({...defaults,...spec},spec))throw Error('记录缺少参数，请重新导出。')
+    const verified=record(scene,spec,doc)
+    for(const k of ['study','comparison','coarse'])
+      if(!same(verified[k],doc[k],true))throw Error('记录与现场复算不一致，当前方案未变。请核对原参数后重新导出。')
+    return verified.study
+  }
+  const api = {analyze,compare,recheck,record,canReturn,layoutCopy,limits,labels, defaults:Object.freeze(defaults)}
   if (typeof module !== 'undefined') module.exports = api
   else scope.Wire = api
 })(globalThis)

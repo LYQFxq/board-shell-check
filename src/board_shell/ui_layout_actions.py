@@ -200,6 +200,8 @@ class Actions(DesignActions):
     def remove(self):
         if not self.selected or not self.apply():
             return
+        if self.clip_binding() and not self.confirm("移除此件会同时移除走线占位和固定线夹约束。确认移除吗？可撤销。"):
+            return
         if len(self.rows)==1 and self.plan.get("reuse") and not self.confirm(
                 "移除最后一个元件将同时解除旧壳基准。确认移除吗？此操作可撤销。"):
             return
@@ -211,7 +213,10 @@ class Actions(DesignActions):
         if not self.selected or not key or not self.apply():
             return
         old=self.selected_row()["part"]
-        if (self.selected_row()["locked"] or key in self.parts and self.parts[key]!=self.shelf.all[key]):
+        if self.clip_binding() or self.parts.get(key,{}).get("fixed_clip"):
+            if not self.confirm(f"换用 {key} 会移除原走线与固定线夹约束。同编号位置同步替换，之后要重新核对线路。继续吗？"):
+                return
+        elif self.selected_row()["locked"] or key in self.parts and self.parts[key]!=self.shelf.all[key]:
             if not self.confirm(f"要在锁定位置或已有同编号的情况下换用 {key} 吗？同编号位置会同步新尺寸。"):
                 return
         rows=deepcopy(self.rows)

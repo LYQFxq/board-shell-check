@@ -11,7 +11,53 @@
     limit:{exit:'left',stock:120,extras:'staggered',offset:23,shortfall:1,oversize:.2,drift:.3},
     ribbon:{exit:'left',kind:'flat',radius:2,stock:110}
   }
-  let result=null
+  let result=null, reference=null, extremes=null, revision=0, opened=0
+  const policy=()=>({fixedX:$('fixedX').checked})
+  // A temporary mode must not erase the fields it disables. Read the form
+  // before changing just the requested value. Only active fields enter analysis.
+  function amend(fields){fill({...read(),...fields})}
+  function preset(spec){extremes=null;$('fixedX').checked=true;fill(spec)}
+  function feedback(message,failed=false){
+    const el=$('reopenNote')
+    el.hidden=!message;el.dataset.error=failed?'yes':'no';el.textContent=message
+  }
+  function baseline(){
+    $('pinRecord').disabled=!result
+    $('baseline').hidden=!reference
+    if(!reference)return
+    const old=reference.study.selected, os=reference.study.spec, next=result?.selected
+    const badge=p=>routeName[p.id]+' · '+code[p.status]
+    $('baseCaption').textContent='对照　'+os.stock+' mm 线'+
+      (os.exit==='left'&&os.kind==='round'?'，避让 '+os.offset+' mm':'')+'　'+badge(old)
+    const display=v=>v==null?'—':Math.abs(v)<.1&&v!==0?v.toFixed(3):n(v)
+    const diff=(label,x,y)=>label+' '+display(x)+' → '+display(y)+' mm'
+    $('changes').textContent=next?[badge(next),diff('线长余量',old.balance,next.balance),
+      diff('净空余量',old.worst?.margin,next.worst?.margin)].join('　'):'参数待修正，暂停比较。'
+  }
+  function returnTo(ref){
+    extremes=null
+    $('fixedX').checked=ref.fixedX
+    fill(ref.study.spec)
+    if(result?.spec.kind==='round'&&result.spec.exit==='left')compare(result.spec)
+  }
+  async function reopen(file){
+    if(!file)return
+    const ticket=++opened,was=revision
+    feedback('正在用本地双板数据重新计算…')
+    try{
+      if(!file.size||file.size>2097152)throw Error('请使用 2 MB 以内的完整走线记录。')
+      const raw=await file.text()
+      if(ticket!==opened||was!==revision)return
+      let doc
+      try{doc=JSON.parse(raw.replace(/^\uFEFF/,''))}catch{throw Error('文件并非完整的 JSON 复核记录。当前方案未变。')}
+      const study=W.recheck(S,doc)
+      reference={study,fixedX:doc.fixedX??false}
+      returnTo(reference)
+      feedback('本地复算与记录一致，已设为对照。修改左侧参数即可比较余量。')
+    }catch(err){
+      if(was===revision&&ticket===opened)feedback(err.message||'无法读取记录。当前方案未变。',true)
+    }
+  }
   function read() {
     const o={}
     for(const k of Object.keys(W.defaults)){
@@ -201,21 +247,25 @@
       ['最小净距',w?safe(ref(w.ref))+'　'+gapText(w)+' mm':'—']]
     $('facts').innerHTML=rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
     const a=$('actions');a.replaceChildren();$('optionsResult').replaceChildren()
-    if(fallback)button(a,'other','改走'+routeName[fallback.id].slice(0,2),()=>fill({...s,via:fallback.id}))
+    if(fallback)button(a,'other','改走'+routeName[fallback.id].slice(0,2),()=>amend({via:fallback.id}))
     if(p.balance!=null&&p.balance<0&&p.required+s.shortfall<=500){
       const len=Math.ceil((p.required+s.shortfall)/5)*5
-      button(a,'longer','试换 '+len+' mm 线',()=>fill({...s,stock:len}))
+      button(a,'longer','试换 '+len+' mm 线',()=>amend({stock:len}))
     }
     if(s.kind==='round'&&s.exit==='left')button(a,'compare','比选导向',()=>compare(s))
-    if(p.nominal)button(a,'nominal','只查标称',()=>fill({...s,shortfall:0,drift:0,oversize:0}))
+    if(p.nominal)button(a,'nominal','只查标称',()=>{
+      const {shortfall,drift,oversize}=read();extremes={shortfall,drift,oversize}
+      amend({shortfall:0,drift:0,oversize:0})
+    })
+    else if(extremes)button(a,'restoreTolerance','恢复极限尺寸',()=>{const keep=extremes;extremes=null;amend(keep)})
     if(s.exit==='left' && !fallback && p.status!=='short' && p.status!=='bend')
-      button(a,'switchExit','试改回右出',()=>fill({...s,exit:'right',via:'auto'}))
-    if(s.exit==='right')button(a,'switchExit','试换到左侧',()=>fill({...s,exit:'left',via:'auto'}))
+      button(a,'switchExit','试改回右出',()=>amend({exit:'right'}))
+    if(s.exit==='right')button(a,'switchExit','试换到左侧',()=>amend({exit:'left'}))
   }
 
   function compare(s){
     const o=$('optionsResult')
-    const coarse=W.compare(S,s), v=W.compare(S,s,.1)
+    const coarse=W.compare(S,s,1,policy()), v=W.compare(S,s,.1,policy())
     o.replaceChildren()
     $('window').hidden=false
     const list=$('ladder')
@@ -240,13 +290,16 @@
       item.dataset.state=bin.status; list.append(item)
     }
     const lead='整数档 '+coarse.feasible+' / '+coarse.tested+' 可用，细分后 '+v.feasible+' / '+v.tested+' 可用。'
-    $('rangeNote').textContent=lead+'按离散档位合并相邻结果，未验证档间值。手选方向保留，自动模式会在每档选择一侧。'
+    const rule=policy().fixedX?'右导向 X 锁定在 '+mm(s.guideX)+'。':
+      v.rows[0].guideX===s.guideX?'右导向 X 无需调整。':'比选将右导向 X 从 '+n(s.guideX)+' 改为 '+mm(v.rows[0].guideX)+'，选用后生效。'
+    $('rangeNote').textContent=lead+rule+'只查离散档位。手选方向保留，自动模式每档择一侧。'
     if(!v.feasible){
-      o.textContent=lead+'请复查固定夹位置、障碍与线长。'
+      o.textContent=lead+(s.radius>95-s.guideX&&policy().fixedX?
+        '已固定右导向 X。请核对末端直线，允许移位时可取消固定再比选。':'请复查固定夹位置、障碍与线长。')
       return
     }
     const a=v.shortest,b=v.balanced
-    const move=p=>{fill({...s,offset:p.offset,guideX:p.guideX});compare(readActive())}
+    const move=p=>{amend({offset:p.offset,guideX:p.guideX});compare(readActive())}
     o.textContent=lead+(v.feasible===1?'仅 ':'建议试 ')+mm(b.offset)+'，右导向 X 为 '+mm(b.guideX)+'。净空余量 '+mm(b.margin)+'，线长余量 '+mm(b.balance)+'。'+
       (b.score<.1?'余量不足 0.1 mm，请核实实物或加长线束。':'')
     const d=document.createElement('div');o.append(d)
@@ -277,7 +330,7 @@
     $('compareHint').textContent='共用 '+r.available.common.length+' / '+r.routes.length+' 条　·　净距要求 '+mm(S.gap)
     $('reason').textContent=r.plane==='xy'?'净距为线束表面到障碍的最小距离，负值表示重叠。选中一条路线可单独查看。':
       '扁排线保持宽度方向，仅作竖向翻折。画面中的翻面、接头方向和折弯半径还需用料号资料确认。'
-    for (const el of $('paths').querySelectorAll('button'))el.onclick=()=>fill({...r.spec,via:el.dataset.direction})
+    for (const el of $('paths').querySelectorAll('button'))el.onclick=()=>amend({via:el.dataset.direction})
   }
 
   function evidence(){
@@ -290,10 +343,10 @@
       '<p>背出高度是安装片顶面以上的占位厚度。0.60 mm 留下 0.40 mm 净空，1.20 mm 会重叠 0.20 mm。两者都未计整根线的去向。</p>'
     $('method').innerHTML='<p>同一外壳、两个 PCB 复核快照。安装片中心在 (60, 50)，出线口取左右侧中点，夹点在 (96, 50, 3.5)。本页所有长度均为毫米。夹点和出线口均为假设，未扣接头尺寸。圆线与扁排线使用独立的出线假设。</p>'+
       '<p>圆线中心线高度 3.50。左导向 X 为 29，右导向可以调整。避让距离是路线距 Y = 50 的距离。后侧取正、前侧取负。转弯使用给定半径的圆弧。只比较这两条候选线，不代表所有可能走法。</p>'+
-      '<p>比选按 15 至 25 mm 每 0.1 mm 试算，保留线长、半径与手动选侧。必要时左移右导向以留出端部 1 mm 直线。先在每档比较净空，再从满足项里选最短线和较均衡方案。均衡方案使线长余量与净空余量中的较小值最大。</p>'+
+      '<p>比选按 15 至 25 mm 每 0.1 mm 试算，保留线长、半径与手动选侧。默认固定右导向 X。取消固定后，必要时在比选中左移右导向，为末端留出 1 mm 直线。先在每档比较净空，再从满足项里选最短线和较均衡方案。均衡方案使线长余量与净空余量中的较小值最大。</p>'+
       '<p>输入偏差后用最短有效线长、最大外径和最长路径核对。两个内弯和横段沿 Y 同步平移，按扫过的连续范围查净距。长度与净距的最不利位置可以不同。图示标称中心线，浅色表示移动范围。导向 X、出线口、半径和夹点固定。</p>'+
       '<p>扁排线宽 8，沿 XZ 面绕宽度轴弯折。左出时先直出 4，再折返越过安装片，X = 85 处起做两段反向圆角回到夹点高度。检查翻面净空用厚度的一半膨胀中心线，圆柱取外接框。结果不能代替接触面方向和允许弯曲半径确认。</p>'+
-      '<p>36 个固定检查对象来自 A/B 复核，另含风扇、按键和按键预留。自动选择按两版中较小的净空余量排序。首段离开安装片处豁免本体连接，后续全部检查。中心线进入实体时只给有符号净距上界。其余余量为标称值，判定前不舍入。</p>'+
+      '<p>36 个固定检查对象来自 A/B 复核，另含风扇、按键和按键预留。自动选择按两版中较小的净空余量排序。首段离开安装片处豁免本体连接，后续全部检查。中心线进入实体时只给有符号净距上界。线长按负偏差，圆线按最大外径。两段均随导向移动，长度上限增加两倍偏差量。最小净距复核整个导向偏差区间，可能与最长路径不在同一位置。判定前不舍入。</p>'+
       '<p>附加背面件自 PCB 下表面向下 4，A 版靠后、B 版靠前。底盖压筋从 Z = 0 向上。这里只评估合盖终态的静态包络。线材公差、接插件插拔、松弛和动态压线都需另查。</p>'
   }
   function readActive(){
@@ -302,6 +355,7 @@
     return s
   }
   function render(){
+    revision++;feedback('')
     const s=read(), flat=s.kind==='flat', right=s.exit==='right'
     const disabled = new Set(flat?['diameter','guideX','offset','via']:['thickness'])
     if(right)for(const name of ['radius','via','guideX','offset'])disabled.add(name)
@@ -340,6 +394,7 @@
       $('formError').hidden=false;$('error').hidden=false
       $('formError').textContent=$('error').textContent=e.message
     }
+    baseline()
   }
   function drawer(open) {
     document.body.classList.toggle('adjusting',open)
@@ -351,9 +406,7 @@
   }
   function save(){
     if(!result)return
-    const scene={schema:'board-shell-check/wiring-study-2',units:'mm',version:S.version,sources:S.sources,
-      physicalTest:false, description:'镜头换型的静态包络。出线、背面增件、压筋及偏差均为试验输入。中心线图为标称，余量按输入的偏差下限计算。',
-      scene:S,study:result,comparison:W.compare(S,result.spec,.1),coarse:W.compare(S,result.spec)}
+    const scene=W.record(S,result.spec,policy())
     download(scene,'镜头走线_'+result.spec.kind+'_'+result.selected.id+'.json')
   }
   function download(scene,name){
@@ -373,9 +426,10 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('adjusting'))drawer(false)})
     document.addEventListener('click',e=>{if(e.target===document.body&&document.body.classList.contains('adjusting'))drawer(false)})
     window.addEventListener('resize',()=>{if(innerWidth>1020&&document.body.classList.contains('adjusting'))drawer(false)})
-    for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>fill(presets[b.dataset.preset])
+    for(const b of document.querySelectorAll('[data-preset]'))b.onclick=()=>preset(presets[b.dataset.preset])
     $('params').oninput=e=>{
       const t=e.target
+      if(['shortfall','drift','oversize'].includes(t.id))extremes=null
       if(t.id==='kind')$('radius').value=t.value==='flat'?2:5
       for(const k of ['diameter','radius','thickness','offset','guideX','oversize','drift']){
         if($(k).closest('[hidden]')&&!Number.isFinite($(k).valueAsNumber))$(k).value=W.defaults[k]
@@ -383,7 +437,12 @@
       render()
     }
     $('params').onsubmit=e=>e.preventDefault()
-    $('reset').onclick=()=>fill(presets.reverse)
+    $('reset').onclick=()=>preset(presets.reverse)
+    $('openRecord').onclick=()=>$('loadRecord').click()
+    $('loadRecord').onchange=e=>{const file=e.target.files[0];e.target.value='';reopen(file)}
+    $('pinRecord').onclick=()=>{if(result){reference={study:result,...policy()};feedback('');baseline()}}
+    $('goBack').onclick=()=>{if(reference)returnTo(reference)}
+    $('forget').onclick=()=>{reference=null;feedback('');baseline()}
     $('mark').src=globalThis.CableBrand
     $('save').onclick=save
     $('copyPlan').onclick=()=>{

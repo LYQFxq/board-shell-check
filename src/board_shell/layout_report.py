@@ -176,6 +176,11 @@ def html(scene,plan,doc):
         section("与基准版对比",'<p>改动元件　'+"、".join(c["id"] for c in r["revisions"])+'</p>'+changes+
             '<small>'+("按同一元件编号、面和用途一对一匹配。" if reuse else "按元件编号与孔窗次序匹配。")+
             '换面或增删时不计算跨面位移。仅外形变化时请核对占位。</small>')
+    clips=[(m["id"],seq(lib[m["part"]]["fixed_clip"]["xyz"]),len(m["service"]))
+           for m in members if "fixed_clip" in lib[m["part"]]]
+    if clips:
+        section("机壳固定线夹",table("元件 线夹XYZ_mm 走线包络数",clips)+
+                "<small>坐标相对于机壳。此处仅复核保守占位，线长、导向误差与弯曲请对照同次走线记录。改变安装位置后须重新走线。</small>")
     c=r["cooling"]
     if c:
         desc={"insufficient":"自由风量上限不足","unknown":"未提供自由风量","unverified":"实际工作点待实测"}[c["status"]]

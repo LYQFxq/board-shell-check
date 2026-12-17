@@ -47,6 +47,25 @@ def normal(row):
     return out
 
 
+def _check_clip(scene,part,row):
+    """A clip attaches to the enclosure. Verify the same world position on every path."""
+    clip=part.get("fixed_clip")
+    if not clip:
+        return
+    msg=f'{row["id"]} 已连接机壳固定线夹。请保留原位置和方向，或从走线试验重新导出。'
+    if (not row["locked"] or row["rotate"] or (row["face"],row["turn"])!=(clip["face"],clip["turn"])):
+        raise ValidationError(msg)
+    i,j,k,direction=AXES[row["face"]]
+    xyz=clip["xyz"]
+    a,b,z=clip["local"]
+    x,y=rotate(a,b,row["turn"])
+    u,v=row["uv"]
+    pos=[0.,0.,0.]
+    pos[i],pos[j],pos[k]=u+x,v+y,scene["box"][k+(3 if direction<0 else 0)]+direction*z
+    if any(abs(p-q)>EPS for p,q in zip(pos,xyz)):
+        raise ValidationError(msg)
+
+
 def setup(scene,library,placements,rules=None):
     if not isinstance(placements,list) or not 1<=len(placements)<=48:
         raise ValidationError("请放置 1 至 48 个元件。")
@@ -65,6 +84,7 @@ def setup(scene,library,placements,rules=None):
             raise ValidationError(f"元件库缺少 {key}，请先导入对应元件。")
         if key not in parts:
             parts[key]=pattern(library[key])
+        _check_clip(scene,parts[key],p)
     return parts,rows,settings
 
 

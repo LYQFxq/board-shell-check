@@ -1,4 +1,4 @@
-﻿param([string]$Python = 'python', [string]$DistPath = 'dist', [string]$WorkPath = 'build')
+param([string]$Python = 'python', [string]$DistPath = 'dist', [string]$WorkPath = 'build')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $buildDataRoot = Join-Path (Join-Path $PSScriptRoot $WorkPath) 'local-process-data'
@@ -64,6 +64,35 @@ $startService = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动联动验证.cmd'),$startService,[Text.UTF8Encoding]::new($false))
 $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --curve-ui')
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动曲面试装.cmd'),$startCurve,[Text.UTF8Encoding]::new($false))
+# Build a checked offline reference and editable copies. Never write into a user's project.
+Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
+$gen = Join-Path $buildDataRoot ('examples-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $gen | Out-Null
+$designExamples = Join-Path $gen 'design'
+& $Python -B -X utf8 'experiments/wiring/build.py' --projects $designExamples
+if ($LASTEXITCODE -ne 0) { throw 'Project sample verification failed' }
+$sampleDesign = Join-Path $sampleTarget 'design'
+New-Item -ItemType Directory -Force -Path $sampleDesign | Out-Null
+Get-ChildItem -LiteralPath $designExamples -File | ForEach-Object {
+    Copy-Item -LiteralPath $_.FullName -Destination $sampleDesign -Force
+}
+$wireTarget = Join-Path $runtimeTarget 'experiments\wiring'
+New-Item -ItemType Directory -Force -Path $wireTarget | Out-Null
+& $Python -B -X utf8 'experiments/wiring/build.py' --output (Join-Path $gen 'index.html')
+if ($LASTEXITCODE -ne 0) { throw 'Offline wire calculation differs from the source' }
+Copy-Item -LiteralPath (Join-Path $gen 'index.html') -Destination $wireTarget -Force
+Copy-Item -LiteralPath 'experiments/wiring/README.md' -Destination $wireTarget -Force
+$commands = [ordered]@{
+    '启动设计工程.cmd' = 'start "" "%~dp0板壳校核.exe" --design-ui'
+    '试用旧壳复核.cmd' = 'start "" "%~dp0板壳校核.exe" --design-copy "%~dp0samples\design\A02-四孔对齐镜头错窗.bscproj"'
+    '试用接线换边.cmd' = 'start "" "%~dp0板壳校核.exe" --design-copy "%~dp0samples\design\C03-接线改到左边.bscproj"'
+    '试用五面联查.cmd' = 'start "" "%~dp0板壳校核.exe" --design-copy "%~dp0samples\design\T04-错窗干涉与风量不足.bscproj"'
+    '启动走线试验.cmd' = 'start "" "%~dp0experiments\wiring\index.html"'
+}
+foreach ($item in $commands.GetEnumerator()) {
+    $lines = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"',$item.Value)
+    [IO.File]::WriteAllLines((Join-Path $runtimeTarget $item.Key),$lines,[Text.UTF8Encoding]::new($false))
+}
 Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"
 } finally {
     foreach ($buildVariable in $savedBuildEnvironment.Keys) {

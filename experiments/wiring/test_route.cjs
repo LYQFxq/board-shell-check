@@ -137,6 +137,10 @@ test('machine-readable copy links to the source layout, preserves the baseline a
   assert.deepEqual(plan.sources,base.sources)
   const cam=p=>p.parts.parts.find(k=>k.id==='CAM44')
   assert.equal(cam(plan.baseline).service.length,0)
+  assert.deepEqual(cam(plan).fixed_clip,{face:'bottom',turn:0,xyz:[96,50,3.5],local:[36,0,3.5]})
+  const shifted=structuredClone(base)
+  shifted.plan.placements.find(r=>r.id==='LENS').uv[0]++
+  assert.throws(()=>wire.layoutCopy(shifted,state),/安装片/)
   const boxes=cam(plan).service
   assert.ok(boxes.length>5&&boxes.length<=80)
   assert.deepEqual(boxes[0],[-27,-1,2.5,-21,1,4.5])
@@ -194,4 +198,47 @@ test('continuous swept gap matches dense oracle including the inside of a guide 
     assert.ok(swept.worst.margin<=target+1e-8)
     close(swept.worst.margin,target,.01101)
   }
+})
+
+test('reopen a record by recomputing its actual inputs, including a failed or flat routing',()=>{
+  for(const spec of [worst,{...worst,stock:125,offset:23.3},{...worst,via:'lower',offset:22.4},
+      {exit:'left',kind:'flat',radius:2,stock:110},{exit:'left',radius:9},{}]){
+    const note=JSON.parse(JSON.stringify(wire.record(base,spec)))
+    const reopened=wire.recheck(base,note)
+    assert.deepEqual(reopened,JSON.parse(JSON.stringify(run(spec))))
+    assert.equal(note.physicalTest,false)
+    if(spec.stock===125)assert.equal(note.comparison.feasible,26)
+    note.study.spec.stock=22
+    assert.notEqual(reopened.spec.stock,22)
+  }
+})
+
+test('never import a foreign, partial or edited conclusion as a verified result',()=>{
+  const clean=wire.record(base,worst)
+  for(const mutate of [
+    v=>{v.physicalTest=true},v=>{v.version='older'},v=>{v.sources={}},
+    v=>{v.scene.shell[3]++},v=>{v.scene.camera.uv[0]++},
+    v=>{delete v.study.spec.drift},v=>{v.study.spec.drift=-.3},
+    v=>{v.study.selected.status='ready'},v=>{v.comparison.feasible=101},
+    v=>{v.coarse.rows[0].offset=45},v=>{v.study.spec.untracked=5},
+    v=>{v.study.spec.stock=125},v=>{delete v.study.routes}
+  ]){
+    const bad=JSON.parse(JSON.stringify(clean)); mutate(bad)
+    assert.throws(()=>wire.recheck(base,bad))
+  }
+  for(const v of [undefined,{},null,'record',[],clean.study])assert.throws(()=>wire.recheck(base,v))
+  assert.equal(wire.recheck(base,clean).selected.status,'short')
+})
+
+test('a fixed guide X must not be shifted silently to make a larger bend fit',()=>{
+  const spec={...worst,stock:130,radius:6,guideX:90}
+  const locked=wire.compare(base,spec,.1,{fixedX:true})
+  assert.equal(locked.feasible,0)
+  assert.ok(locked.rows.every(k=>k.status==='bend'&&k.guideX===90))
+  const movable=wire.compare(base,spec,.1,{fixedX:false})
+  assert.ok(movable.feasible>0)
+  assert.equal(movable.balanced.guideX,89)
+  const doc=wire.record(base,spec,{fixedX:true})
+  assert.equal(doc.comparison.feasible,0)
+  assert.equal(wire.recheck(base,doc).selected.status,'bend')
 })

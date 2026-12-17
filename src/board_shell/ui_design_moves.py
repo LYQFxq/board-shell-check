@@ -120,12 +120,18 @@ class MoveActions:
             self.cancel_preview()
         self.paint()
 
+    def clip_binding(self):
+        row=self.selected_row()
+        return self.parts[row["part"]].get("fixed_clip") if row else None
+
     def enable_moves(self):
         row = self.selected_row()
         locked = bool(row and row["locked"])
         for button in (self.explore_button, self.start_moves):
             button.state(["!disabled" if row and not locked else "disabled"])
-        if locked:
+        if self.clip_binding():
+            self.advice.set("此件已连接机壳线夹。请在走线试验重新计算并导出排布副本。")
+        elif locked:
             self.advice.set("此件已锁定。先在位置页取消锁定并应用。")
 
     def explore(self):

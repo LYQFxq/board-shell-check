@@ -489,7 +489,7 @@ class LayoutPage(Actions):
         self.set_air_inputs()
         enable(self.compare_button,bool(self.rows))
         enable(self.clear_base_button,bool((self.plan or {}).get("reuse")))
-        enable(self.edit_project_part,bool(self.rows))
+        enable(self.edit_project_part,bool(self.rows) and not self.clip_binding())
         enable(self.freeze_button,bool(self.rows))
         self.reuse_summary()
         enable(self.undo_button,bool(self.history or self.dirty))
@@ -586,6 +586,11 @@ class LayoutPage(Actions):
         self.selected=key
         self.enable_moves()
         m=self.selected_row()
+        clip=self.clip_binding()
+        for item in ("u","v","face","turn","locked","rotate","region"):
+            enable(self.inputs[item],bool(m) and not clip)
+        enable(self.edit_project_part,bool(m) and not clip)
+        self.edit_project_part.configure(text="固定线夹 · 需重新走线" if clip else "修正选中件的孔窗与尺寸")
         self.refreshing=True
         if m:
             self.table.selection_set(key)
@@ -603,7 +608,8 @@ class LayoutPage(Actions):
             self.details.set(f"包络  {details}\nU = +{U}   V = +{V}   ·   逆时针转角\n"+
                     f'{len(part["holes"])} 孔    {len(part["cuts"])} 窗    {len(part["service"])} 接线区\n'+
                     self.detail_changes(key)+
-                    ("\n仅使用工程内的尺寸快照。" if self.shelf.all.get(m["part"])!=part else ""))
+                    ("\n机壳线夹 XYZ　"+fmt(clip["xyz"])+" mm" if clip else
+                     "\n仅使用工程内的尺寸快照。" if self.shelf.all.get(m["part"])!=part else ""))
         else:
             self.selected_label.set("尚未放置元件")
             self.details.set("请先从元件库选择。")
@@ -690,6 +696,8 @@ class LayoutPage(Actions):
             if l<=a<=r and t<=b<=B:
                 self.select_member(key)
                 if self.selected_row()["locked"]:
+                    if self.clip_binding():
+                        return self.note("线夹固定在机壳上。需改变走线时，请在走线页复算并重新导出。",AMBER)
                     return self.note("位置已锁定。取消勾选锁定并应用后才能拖动。",AMBER)
                 self.reset_moves()
                 self.selection_drag=(a,b,*self.selected_row()["uv"])

@@ -33,6 +33,7 @@
         <label>避让距离<input id="offset" type="number" step=".1" required></label>
         <label>右导向 X<input id="guideX" type="number" step=".5" required></label>
       </div>
+      <label class="keep"><input id="fixedX" type="checkbox" checked>比选时固定右导向 X</label>
     </div>
     <fieldset>
       <legend>按极限尺寸复核</legend>
@@ -53,7 +54,12 @@
   </form>
 </aside>
 <main>
-  <div class="title"><h1>原线能否继续用？</h1><span class="hint" id="meta">正在核对本地数据</span></div>
+  <div class="title"><h1>原线能否继续用？</h1><div class="recordTools">
+    <span class="hint" id="meta">正在核对本地数据</span>
+    <button type="button" id="openRecord">打开复核记录</button>
+    <input type="file" hidden id="loadRecord" accept=".json,application/json">
+    <button type="button" id="pinRecord" disabled>设为对照</button>
+  </div></div>
   <nav aria-label="选择试验工况">
     <button data-preset="original">右出原线</button>
     <button data-preset="reverse">出口换边</button>
@@ -62,6 +68,11 @@
     <button data-preset="limit">线束公差</button>
     <button data-preset="ribbon">扁排线翻折</button>
   </nav>
+  <p id="reopenNote" role="status" hidden></p>
+  <div id="baseline" hidden>
+    <div><b id="baseCaption"></b><span id="changes"></span></div>
+    <div><button type="button" id="goBack">用对照参数</button><button type="button" id="forget">结束对照</button></div>
+  </div>
   <p id="error" role="alert" hidden></p>
   <noscript>请使用启用了 JavaScript 的本机浏览器。没有完成计算。</noscript>
   <div id="output" hidden>

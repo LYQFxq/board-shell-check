@@ -1,8 +1,14 @@
 # 钣金协同工作台 · 板壳校核
 
-**0.8.1 · 2026-12-16 · Windows x64 本地预览**
+**0.9.0 · 2026-12-17 · Windows x64 本地预览**
 
 给结构设计师与 PCB 设计师的装配复核工具。从嘉立创 EDA 专业版原生 `.eprj3` 工程读取板框和安装孔，结合 DXF 底板或 STL 壳体，检查两版板能否共用同一个外壳。按问题位置对照剖面，单独导出需要试装的部位。
+
+## 换型后还能沿用原壳吗？
+
+从[设计复核操作说明](docs/v0.9.0-设计复核.md)开始。便携版可先双击「试用五面联查.cmd」。在同一架构上分别看原壳孔窗、接线占位和 A/B 两种风阻工况。T02 的 23 项孔窗全部匹配，但降速时 B 版估算空气温升超出目标。在 T04 还会看到错窗和后部侵入。排布试件和图纸按机械与旧壳要求拦截，通风判断单列。
+
+走线试验可在 0.1 mm 的步长下比选，读取本地保存的计算记录，再按同一输入复核。含背面模拟增件的示例中，120 mm 线只有 1 个离散档可行，改用 125 mm 后有 26 档。仅建议试装，尚需核实余线和压线。
 
 ## 第一次运行
 
@@ -10,13 +16,15 @@
 
 | 我想先看 | 从仓库根目录启动 | 能看到什么 |
 | --- | --- | --- |
+| 编辑自己的工程 | `python -B -X utf8 run.py --design-ui` | 自建元件、保存 .bscproj、对照旧壳与试排 |
+| 打开 A/B 设计样例 | `python -B -X utf8 experiments/wiring/build.py --projects samples/design` | 在新目录生成 13 份工程，使用设计页「打开工程」或 `--design-copy` 指定其中一份 |
 | 摄像头换型后原线还够不够长 | 浏览器打开 [走线试验目录](experiments/wiring/) 下的 `index.html` | A、B 两版的共同走法，线长和底盖净距。详见[操作与复算](experiments/wiring/README.md) |
 | 异形板与壳体 | `python -B -X utf8 run.py --irregular-ui` | 打开剖面，定位避让槽附近的内筋 |
 | 两版共壳 | `python -B -X utf8 run.py --cohousing-ui` | 复核孔位与开窗约束 |
 | 插拔通道与局部试打 | `python -B -X utf8 run.py --service-ui` | 对比改窗和移动接口，找出需重打的区域 |
 | 元件排布与散热 | `python -B -X utf8 run.py --thermal-ui` | 对照风阻、开口和两版热负荷，结果为估算 |
 
-桌面版使用 Windows x64 与含 Tk 的 Python 3.12。在仓库根目录运行 `python -B -X utf8 run.py` 打开首页。下文的 `.cmd`、`.exe` 指另行构建的便携版。走线试验可独立打开，亮点是将通过的圆线方案作为占位副本交回排布复核，尚未并入桌面版主菜单。
+源码版使用 Windows x64 与含 Tk 的 Python 3.12。便携版已包含桌面运行环境，走线页使用现代浏览器。在仓库根目录运行 `python -B -X utf8 run.py` 打开首页。下文的 `.cmd`、`.exe` 指另行构建的便携版。走线试验可独立打开，亮点是将通过的圆线方案作为占位副本交回排布复核，尚未并入桌面版主菜单。
 
 ## 板框开了避让槽，内筋还会撞吗？
 
@@ -99,9 +107,10 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
 
     python -B -X utf8 run.py
     python -B -X utf8 -m unittest discover -s tests -v
-    node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs
+    python -B -X utf8 -m unittest -v experiments.wiring.test_build
+    node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs experiments/wiring/test_route.cjs
     python -m pip install -r requirements-build.txt
-    ./build.ps1 -Python python -DistPath dist-v081 -WorkPath build-v081
+    ./build.ps1 -Python python -DistPath dist-v090 -WorkPath build-v090
 
 ## 复核程序联动
 
@@ -116,6 +125,6 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
 
 ## 仓库范围与许可
 
-本仓库只公开独立的板壳校核工具、试验代码、样件和配套复核资料。商业工作台、客户图纸和私有运行日志不在公开范围内。样件结果为数字几何验证，不能代替实物试装。
+本包仅包含独立的板壳校核工具、试验代码、样件和配套复核资料。商业工作台、客户图纸和私有运行日志均未纳入。样件结果为数字几何验证，不能代替实物试装。
 
 项目自有代码暂未指定开源许可证。自有品牌、图标与第三方组件的归属见[组件与许可](licenses/说明.md)。

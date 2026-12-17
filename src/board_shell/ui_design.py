@@ -125,6 +125,8 @@ class DesignActions(MoveActions):
         row = self.selected_row() if edit else None
         if edit and not row:
             return self.warn("请先在排布中选择一个元件。")
+        if row and self.clip_binding():
+            return self.warn("选中件连接着固定线夹，修改安装片后需重新计算走线。")
         part = self.parts[row["part"]] if row else None
         self.page.pack_forget()
         self.editor = e = Editor(self.top, self.px, self.shelf, None, self.cancel_editor, part,
