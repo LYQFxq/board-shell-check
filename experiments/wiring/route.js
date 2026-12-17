@@ -2,7 +2,8 @@
 ;(function (scope) {
   'use strict'
   const EPS = 1e-9, PI = Math.PI, H = PI / 2
-  const defaults = {kind:'round', exit:'right', stock:30, reserve:6, radius:5, via:'auto', diameter:2, rib:0, thickness:0.3, extras:'none', guideX:90, offset:18}
+  const defaults = {kind:'round', exit:'right', stock:30, reserve:6, radius:5, via:'auto', diameter:2,
+    rib:0, thickness:0.3, extras:'none', guideX:90, offset:18, shortfall:0, oversize:0, drift:0}
 
   function segment(a,b) {
     return {type:'line', a,b, length:Math.hypot(b[0]-a[0], b[1]-a[1])}
@@ -30,8 +31,8 @@
   }
 
   function measure(id,parts,spec) {
-    const length=parts.reduce((s,p)=>s+p.length,0), required=length+spec.reserve
-    const balance=spec.stock-required
+    const length=parts.reduce((s,p)=>s+p.length,0)+2*spec.drift, required=length+spec.reserve
+    const balance=spec.stock-spec.shortfall-required
     return {id,parts,length,required,balance,status:balance < -EPS ? 'short':'ready'}
   }
 
@@ -115,7 +116,19 @@
     return items
   }
 
-  function distanceTo(item,p,spec,clip) {
+  // Both top bends and the crossbar share a single Y displacement. Use the
+  // union over the full tolerance interval, not just two end positions. The
+  // two variable-length vertical leads have nested ranges. All other leads
+  // and the two outer bends remain fixed. Indexing follows guideRoute.
+  function swept(p,i,spec,id) {
+    if(!spec.drift || i<2 || i>6)return {p,dy:0}
+    if(i!==2&&i!==6)return {p,dy:spec.drift}
+    const end=i===2?'b':'a', q=p[end]
+    const edge=[q[0],q[1]+(id==='upper'?1:-1)*spec.drift]
+    return {p:{...p,[end]:edge},dy:0}
+  }
+
+  function distanceTo(item,p,spec,clip,drift) {
     const b=item.box, pointXY=item.disk && item.disk.slice(0,2)
     if(spec.kind==='flat') {
       // Extrude the capsule in XZ by +/-4 in Y. Cylinder boxes only overestimate.
@@ -125,11 +138,14 @@
       const gap=dy>0?Math.hypot(Math.max(0,edge),dy):edge
       return {gap,inside:dy===0 && q.distance<EPS, at:[q.at[0],clip[1],q.at[1]]}
     }
-    const q=nearest(p,pointXY||b.slice(0,2),pointXY||b.slice(3,5))
+    const lo=pointXY||b.slice(0,2),hi=pointXY||b.slice(3,5)
+    const q=nearest(p,[lo[0],lo[1]-drift],[hi[0],hi[1]+drift])
+    const y=q.at[1]
+    q.at[1]+=clamp(clamp(y,lo[1],hi[1])-y,-drift,drift)
     const xy=Math.max(q.distance-(item.disk ? item.disk[2]/2 : 0),0)
     const dz=outside(clip[2],b[2],b[5])
     const d=Math.hypot(xy,dz)
-    return {gap:d-spec.diameter/2,inside:d<EPS,at:[...q.at,clip[2]]}
+    return {gap:d-(spec.diameter+spec.oversize)/2,inside:d<EPS,at:[...q.at,clip[2]]}
   }
 
   function status(rule,margin=0) {
@@ -141,22 +157,24 @@
   function inspect(route,items,scene,spec,clip) {
     if(!route.parts.length)return
     const checks=[]
+    const sweep=route.parts.map((p,i)=>swept(p,i,spec,route.id))
     const add=(ref,board,req,d)=>checks.push({...d,ref,board,req,margin:d.gap-req})
     for(const item of items) {
       const req=Math.max(item.gap||0,scene.gap)
       let best=null
-      route.parts.forEach((p,i)=>{
+      sweep.forEach(({p,dy},i)=>{
         // Only the initial outward plug lead is joined to its host. Every later
         // primitive is checked against the camera just like the other obstacles.
         if(item.ref==='LENS' && i===0)return
-        const d=distanceTo(item,p,spec,clip)
+        const d=distanceTo(item,p,spec,clip,dy)
         if(!best||d.gap<best.gap)best=d
       })
       if(best)add(item.ref,item.board||'',req,best)
     }
     // Include the mid point of the 180° return as well as quarter-arc endpoints.
-    const flat=spec.kind==='flat', half=flat ? spec.thickness/2 : spec.diameter/2
-    const points=route.parts.flatMap(p=>[p.a,p.b,point(p,.5)]).map(a=>flat?[a[0],clip[1],a[1]]:[...a,clip[2]])
+    const flat=spec.kind==='flat', half=flat ? spec.thickness/2 : (spec.diameter+spec.oversize)/2
+    const points=sweep.flatMap(({p,dy})=>[p.a,p.b,point(p,.5)].flatMap(([x,y])=>
+      dy?[[x,y-dy],[x,y+dy]]:[[x,y]])).map(a=>flat?[a[0],clip[1],a[1]]:[...a,clip[2]])
     for (let i=0;i<6;i++) {
       const k=i%3,sgn=i<3?1:-1
       const gap=a=>sgn*(a[k]-scene.shell[i])-(flat && k===1?4:half)
@@ -173,11 +191,12 @@
     route.status=status(route.worst,route.balance)
   }
   const limits={stock:[1,500],reserve:[0,100],radius:[.5,15],diameter:[.4,4],
-    rib:[0,6],thickness:[.1,1],guideX:[86,92],offset:[15,25]}
+    rib:[0,6],thickness:[.1,1],guideX:[86,92],offset:[15,25],shortfall:[0,50],oversize:[0,1],drift:[0,2]}
   const choices={kind:['round','flat'],exit:['left','right'],via:['auto','lower','upper'],
     extras:['none','b','staggered']}
   const labels={stock:'原线有效长度',reserve:'安装预留',radius:'中心线弯曲半径',diameter:'圆线外径',
-    rib:'底盖压筋高度',thickness:'排线厚度',guideX:'右导向 X',offset:'避让距离'}
+    rib:'底盖压筋高度',thickness:'排线厚度',guideX:'右导向 X',offset:'避让距离',
+    shortfall:'有效线长负偏差量',oversize:'圆线外径正偏差量',drift:'导向避让距离的双向偏差量'}
   function validate(scene,s) {
     for(const k of Object.keys(s))if(!Object.hasOwn(defaults,k))throw Error('无法识别的输入参数')
     for(const [k,v] of Object.entries(choices))if(!v.includes(s[k]))throw Error('输入选项不在试验范围')
@@ -185,7 +204,10 @@
       if(!Number.isFinite(s[k])||s[k]<a||s[k]>b)
         throw Error(labels[k]+'应为 '+a+' 至 '+b+' 毫米')
     }
-    if(s.exit==='left' && s.radius<=(s.kind==='flat'?s.thickness:s.diameter)/2)
+    if(s.shortfall>=s.stock)throw Error('有效线长扣除负偏差后应大于零')
+    if(s.drift&&(s.exit!=='left'||s.kind!=='round'))throw Error('仅左出圆线可用导向位置偏差')
+    if(s.kind==='flat'&&s.oversize)throw Error('排线请按最大厚度输入，不用圆线外径偏差')
+    if(s.exit==='left' && s.radius<=(s.kind==='flat'?s.thickness:s.diameter+s.oversize)/2)
       throw Error('弯曲半径必须大于线厚或线径的一半')
     if(!scene||scene.schema!=='shell-wire-lab/v1'||scene.units!=='mm'||
       !Number.isFinite(scene.gap)||scene.gap<1||!Array.isArray(scene.fixed)||
@@ -219,13 +241,20 @@
       for (const id of ['upper','lower']) {
         const d=y+(id==='upper'?1:-1)*spec.offset
         const knots=[[x0,y],[x0-9,y],[x0-9,d],[spec.guideX,d],[spec.guideX,y],end]
-        const maxRadius=Math.min(9-1,Math.abs(d-y)/2,(spec.guideX-x0+9)/2,end[0]-(spec.guideX)-1)
+        const maxRadius=Math.min(9-1,(spec.offset-spec.drift)/2,(spec.guideX-x0+9)/2,end[0]-(spec.guideX)-1)
         routes.push(spec.radius>maxRadius+EPS ? rejectedBend(id,maxRadius)
           : {...measure(id,guideRoute(knots,spec.radius),spec),maxRadius})
       }
     }
     const items=obstacles(scene,spec)
     for (const r of routes)inspect(r,items,scene,spec,clip)
+    if(spec.drift||spec.shortfall||spec.oversize) {
+      const nominal=analyze(scene,{...spec,drift:0,shortfall:0,oversize:0})
+      for(const r of routes) {
+        const n=nominal.routes.find(q=>q.id===r.id)
+        r.nominal={status:n.status,balance:n.balance,required:n.required,gap:n.worst?.gap??null}
+      }
+    }
     const auto=routes.reduce((a,b)=> (b.worst?.margin ?? -Infinity)>(a.worst?.margin ?? -Infinity)+EPS?b:a)
     const selected=routes.find(p=>p.id===spec.via)||auto
     const channel=Math.min(...scene.fixed.filter(o=>o.ref==='PCB').map(o=>o.box[2]))-scene.camera.box[5]
@@ -255,31 +284,35 @@
       throw Error('来源未匹配，不生成排布副本')
     copy.baseline={parts:structuredClone(copy.parts),placements:structuredClone(copy.placements)}
     const cam=copy.parts.parts.find(k=>k.id===scene.camera.part)
-    const [u,v]=scene.camera.uv, h=result.clip[2], r=result.spec.diameter/2
+    const [u,v]=scene.camera.uv, h=result.clip[2], r=(result.spec.diameter+result.spec.oversize)/2
     const low=x=>Math.floor(x*1000)/1000, high=x=>Math.ceil(x*1000)/1000
     const boxes=[]
-    for(const p of result.selected.parts) {
+    for(const [i,original] of result.selected.parts.entries()) {
+      const {p,dy}=swept(original,i,result.spec,result.selected.id)
       const n=p.type==='arc'?8:1
       for(let j=0;j<n;j++) {
         const [x,y]=point(p,j/n),[s,t]=point(p,(j+1)/n)
-        boxes.push([low(Math.min(x,s)-u-r),low(Math.min(y,t)-v-r),low(h-r),
-          high(Math.max(x,s)-u+r),high(Math.max(y,t)-v+r),high(h+r)])
+        boxes.push([low(Math.min(x,s)-u-r),low(Math.min(y,t)-v-r-dy),low(h-r),
+          high(Math.max(x,s)-u+r),high(Math.max(y,t)-v+r+dy),high(h+r)])
       }
     }
     cam.service=boxes
-    cam.source='走线试验 · 圆线静态保守包络。未计接头、公差及储线。所需长度含预留 '+
+    cam.source='走线试验 · 圆线保守包络。外径上偏差 '+result.spec.oversize+'，导向 ±'+
+      result.spec.drift+'，线长下偏差量 '+result.spec.shortfall+' mm。未计接头和储线。含预留需 '+
       (Math.ceil(result.selected.required*100)/100).toFixed(2)+' mm。请与同次复核记录一并使用。'
     return copy
   }
 
   // Compare guide levels only. Preserve a manually chosen side and stock length.
   // Adjust the last guide towards the camera only as far as the last bend requires.
-  function compare(scene,options={}) {
+  function compare(scene,options={},step=1) {
+    if(![1,.1].includes(step))throw Error('比选步长只支持 1 或 0.1 毫米')
     const start=analyze(scene,options), s=start.spec
     const result={tested:0,feasible:0,shortest:null,balanced:null,rows:[]}
     if(s.kind!=='round'||s.exit!=='left')return result
     const guideX=Math.max(86,Math.min(s.guideX,start.clip[0]-1-s.radius))
-    for(let offset=15;offset<=25;offset++) {
+    for(let k=150;k<=250;k+=step*10) {
+      const offset=k/10
       const {selected:p}=analyze(scene,{...s,offset,guideX})
       const margin=p.worst?.margin??null
       const row={offset,guideX,id:p.id,status:p.status,margin,balance:p.balance,required:p.required,

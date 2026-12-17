@@ -30,10 +30,19 @@
     <div id="guide">
       <label>绕行方向<select id="via"><option value="auto">自动选净空较大的一侧</option><option value="upper">手动指定后侧</option><option value="lower">手动指定前侧</option></select></label>
       <div class="pair">
-        <label>避让距离<input id="offset" type="number" step="1" required></label>
+        <label>避让距离<input id="offset" type="number" step=".1" required></label>
         <label>右导向 X<input id="guideX" type="number" step=".5" required></label>
       </div>
     </div>
+    <fieldset>
+      <legend>按极限尺寸复核</legend>
+      <div class="pair">
+        <label>线长减去<input id="shortfall" type="number" step=".1" required></label>
+        <label id="odRow">外径增加<input id="oversize" type="number" step=".05" required></label>
+        <label id="dyRow">导向 ±<input id="drift" type="number" step=".05" required></label>
+      </div>
+      <p class="small">输入非负偏差量。填 0 只查标称值。导向误差沿 Y 整体移动。</p>
+    </fieldset>
     <fieldset>
       <legend>模拟壳体与改板</legend>
       <label>底盖压筋高度<input type="number" id="rib" step=".1" required></label>
@@ -50,6 +59,7 @@
     <button data-preset="reverse">出口换边</button>
     <button data-preset="press">底盖压筋</button>
     <button data-preset="shared">两版背面件</button>
+    <button data-preset="limit">线束公差</button>
     <button data-preset="ribbon">扁排线翻折</button>
   </nav>
   <p id="error" role="alert" hidden></p>
@@ -64,12 +74,19 @@
       <section class="decision">
         <h2 id="conclusion" aria-live="polite"></h2>
         <p id="note"></p>
+        <div id="limitNote" hidden></div>
         <dl id="facts"></dl>
         <div class="actions" id="actions"></div>
         <div id="optionsResult"></div>
         <div class="handoff"><button id="copyPlan" disabled>导出排布副本</button><small id="handoff"></small></div>
       </section>
     </div>
+    <section class="results" id="window" hidden>
+      <div class="rowHead"><h2>哪几档能共用？</h2><span class="hint">避让距离 15 至 25 mm　·　步长 0.1 mm</span></div>
+      <div id="ranges"></div>
+      <div id="ladder"></div>
+      <p class="small" id="rangeNote"></p>
+    </section>
     <section class="results">
       <div class="rowHead"><h2>两版板的走线结果</h2><span class="hint" id="compareHint"></span></div>
       <div id="paths"></div>

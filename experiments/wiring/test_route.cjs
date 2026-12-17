@@ -144,3 +144,54 @@ test('machine-readable copy links to the source layout, preserves the baseline a
   for(const patch of [{stock:30},{rib:3},{extras:'b'},{kind:'flat',exit:'right'}])
     assert.throws(()=>wire.layoutCopy(base,{...state,...patch}),/副本/)
 })
+
+const worst={exit:'left',stock:120,extras:'staggered',offset:23,shortfall:1,oversize:.2,drift:.3}
+test('same stock, both boards and same side must survive diameter, guide and length extremes',()=>{
+  const a=run(worst)
+  assert.equal(a.selected.nominal.status,'ready')
+  assert.equal(a.selected.status,'short')
+  close(a.selected.balance,119-(119.4159265359+.6))
+  close(a.selected.worst.gap,Math.hypot(2.7,.5)-1.1)
+  const b=run({...worst,offset:22})
+  assert.equal(b.selected.status,'gap')
+  close(b.selected.worst.gap,Math.hypot(1.7,.5)-1.1)
+  const c=run({...worst,offset:22.4})
+  assert.equal(c.available.common.length,2)
+  close(c.selected.balance,.1840734641)
+  close(c.selected.worst.margin,Math.hypot(2.1,.5)-2.1)
+  assert.equal(wire.compare(base,worst).feasible,0)
+  const fine=wire.compare(base,worst,.1)
+  assert.equal(fine.tested,101)
+  assert.equal(fine.feasible,1)
+  close(fine.balanced.offset,22.4)
+  assert.equal(wire.compare(base,{...worst,via:'lower'},.1).balanced.id,'lower')
+  assert.equal(wire.compare(base,{...worst,stock:125},.1).feasible>1,true)
+  assert.throws(()=>wire.compare(base,worst,0),/步长/)
+})
+test('max OD, minimum remaining lead and the full guide interval are enforced',()=>{
+  for (const invalid of [{shortfall:-1},{shortfall:30},{oversize:-.1},{drift:NaN},
+    {drift:.1},{kind:'flat',oversize:.3},{exit:'left',radius:1.1,oversize:.2}])
+    assert.throws(()=>run(invalid))
+  assert.equal(run({stock:21,shortfall:1.01}).selected.status,'short')
+  assert.equal(run({...worst,offset:15,radius:7.5,guideX:86}).selected.status,'bend')
+  const x=wire.layoutCopy(base,{...worst,stock:125,extras:'none'})
+  const boxes=x.parts.parts.find(k=>k.id==='CAM44').service
+  close(Math.max(...boxes.flatMap(b=>[Math.abs(b[1]),Math.abs(b[4])])),24.4,.0011)
+})
+test('continuous swept gap matches dense oracle including the inside of a guide interval',()=>{
+  const scene=structuredClone(base)
+  scene.fixed.push({board:'A',ref:'custom',gap:1,box:[56,72.04,2,58,72.06,5]})
+  const spec={...worst,extras:'none',offset:22.4,via:'upper',drift:1}
+  const a=run(spec,scene).selected
+  close(a.worst.gap,-1.1)
+  assert.ok(a.worst.at[1]>=72.04-1e-8&&a.worst.at[1]<=72.06+1e-8)
+  for (const offset of [17,20,22,23.3,24]) for(const via of ['lower','upper']){
+    const opts={...worst,drift:.55,offset,via}
+    const swept=run(opts).selected
+    const dense=Array.from({length:51},(_,i)=>run({...opts,drift:0,offset:offset-.55+1.1*i/50}).selected)
+    close(swept.balance,Math.min(...dense.map(q=>q.balance)))
+    const target=Math.min(...dense.map(q=>q.worst.margin))
+    assert.ok(swept.worst.margin<=target+1e-8)
+    close(swept.worst.margin,target,.01101)
+  }
+})

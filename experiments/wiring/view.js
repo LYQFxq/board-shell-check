@@ -8,6 +8,7 @@
     original:{},reverse:{exit:'left'},
     press:{exit:'left',stock:110,via:'upper',rib:3},
     shared:{exit:'left',stock:120,extras:'staggered'},
+    limit:{exit:'left',stock:120,extras:'staggered',offset:23,shortfall:1,oversize:.2,drift:.3},
     ribbon:{exit:'left',kind:'flat',radius:2,stock:110}
   }
   let result=null
@@ -112,7 +113,11 @@
       g+='<path d="'+path(p.parts)+'" fill="none" stroke="#91a5b7" stroke-width="3" stroke-dasharray="8 6"/>'
     }
     if(a.parts.length){
-      const thick=Math.max(3,k*(flat?s.thickness:s.diameter))
+      const thick=Math.max(3,k*(flat?s.thickness:s.diameter+s.oversize))
+      if(s.drift)for(const sign of [-1,1]){
+        const d=sign*k*s.drift
+        g+='<path d="'+path(a.parts.slice(3,6))+'" transform="translate(0 '+d+')" fill="none" stroke="'+blue+'" stroke-opacity=".25" stroke-width="'+thick+'" stroke-linecap="round"/>'
+      }
       g+='<path d="'+path(a.parts)+'" fill="none" stroke="'+blue+'" stroke-width="'+thick+'" stroke-linecap="round" stroke-linejoin="round"/>'
       if(a.parts.length>1&&!flat) {
         const y1=Y(50+(a.id==='upper'?1:-1)*s.offset),y2=Y(50)
@@ -175,7 +180,7 @@
       if(p.balance<0)note+='线长也不足。'
     }else if(p.status==='short'){
       msg='原线还差 '+mm(-p.balance)
-      note=r.minimum>s.stock?'即使沿直线连接，含预留也至少要 '+mm(r.minimum)+'。按当前路线应另选更长的线。':
+      note=r.minimum>s.stock-s.shortfall?'即使沿直线连接，含预留也至少要 '+mm(r.minimum)+'。按当前路线应另选更长的线。':
         '沿选定路径的有效长度不足。可调整导向或试用更长的线。'
     }else{
       msg='两版可共用'+(p.id==='straight'?'原路线':p.id==='fold'?'回折路线':routeName[p.id].slice(0,2)+'路线')
@@ -183,17 +188,26 @@
     }
     panel.dataset.state=p.status;panel.textContent=msg
     $('note').textContent=note
-    const rows=[['原线有效长度',mm(s.stock)],['中心线长度',mm(p.length)],
+    $('limitNote').hidden=!p.nominal
+    if(p.nominal){
+      const a=p.nominal
+      $('limitNote').textContent='标称'+code[a.status]+'　→　极限'+code[p.status]+
+        (a.balance==null?'':'　·　线长余量 '+n(a.balance)+' → '+n(p.balance)+' mm')+
+        (a.gap==null?'':'　·　净距 '+n(a.gap)+' → '+n(w?.gap)+' mm')
+      $('limitNote').dataset.state=p.status
+    }
+    const rows=[[s.shortfall?'最短可用线长':'原线有效长度',mm(s.stock-s.shortfall)],[s.drift?'最长中心线':'中心线长度',mm(p.length)],
       ['安装预留',mm(s.reserve)],['所需有效长度',mm(p.required)],
       ['最小净距',w?safe(ref(w.ref))+'　'+gapText(w)+' mm':'—']]
     $('facts').innerHTML=rows.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
     const a=$('actions');a.replaceChildren();$('optionsResult').replaceChildren()
     if(fallback)button(a,'other','改走'+routeName[fallback.id].slice(0,2),()=>fill({...s,via:fallback.id}))
-    if(p.balance!=null&&p.balance<0&&p.required<=500){
-      const len=Math.ceil(p.required/5)*5
+    if(p.balance!=null&&p.balance<0&&p.required+s.shortfall<=500){
+      const len=Math.ceil((p.required+s.shortfall)/5)*5
       button(a,'longer','试换 '+len+' mm 线',()=>fill({...s,stock:len}))
     }
     if(s.kind==='round'&&s.exit==='left')button(a,'compare','比选导向',()=>compare(s))
+    if(p.nominal)button(a,'nominal','只查标称',()=>fill({...s,shortfall:0,drift:0,oversize:0}))
     if(s.exit==='left' && !fallback && p.status!=='short' && p.status!=='bend')
       button(a,'switchExit','试改回右出',()=>fill({...s,exit:'right',via:'auto'}))
     if(s.exit==='right')button(a,'switchExit','试换到左侧',()=>fill({...s,exit:'left',via:'auto'}))
@@ -201,15 +215,40 @@
 
   function compare(s){
     const o=$('optionsResult')
-    const v=W.compare(S,s)
+    const coarse=W.compare(S,s), v=W.compare(S,s,.1)
     o.replaceChildren()
+    $('window').hidden=false
+    const list=$('ladder')
+    list.replaceChildren()
+    const bins=[]
+    for(const q of v.rows){
+      const last=bins.at(-1)
+      if(last&&last.status===q.status)last.end=q.offset
+      else bins.push({start:q.offset,end:q.offset,status:q.status})
+    }
+    const line=document.createElement('div')
+    for(const bin of bins){
+      const b=document.createElement('span')
+      b.style.flex=String(Math.round((bin.end-bin.start)*10)+1)
+      b.dataset.state=bin.status
+      line.append(b)
+    }
+    $('ranges').replaceChildren(line)
+    for(const bin of bins){
+      const item=document.createElement('span')
+      item.textContent=(bin.start===bin.end?bin.start:bin.start+'–'+bin.end)+' mm　'+code[bin.status]
+      item.dataset.state=bin.status; list.append(item)
+    }
+    const lead='整数档 '+coarse.feasible+' / '+coarse.tested+' 可用，细分后 '+v.feasible+' / '+v.tested+' 可用。'
+    $('rangeNote').textContent=lead+'按离散档位合并相邻结果，未验证档间值。手选方向保留，自动模式会在每档选择一侧。'
     if(!v.feasible){
-      o.textContent='保留当前线长、半径与方向约束，'+v.tested+' 档均无共用路线。请检查固定夹位置、障碍与线长。'
+      o.textContent=lead+'请复查固定夹位置、障碍与线长。'
       return
     }
     const a=v.shortest,b=v.balanced
-    const move=p=>fill({...s,offset:p.offset,guideX:p.guideX})
-    o.textContent=v.tested+' 档中 '+v.feasible+' 档满足。较均衡的避让距离为 '+mm(b.offset)+'，右导向 X 为 '+mm(b.guideX)+'。净空余量 '+mm(b.margin)+'，线长余量 '+mm(b.balance)+'。'
+    const move=p=>{fill({...s,offset:p.offset,guideX:p.guideX});compare(readActive())}
+    o.textContent=lead+(v.feasible===1?'仅 ':'建议试 ')+mm(b.offset)+'，右导向 X 为 '+mm(b.guideX)+'。净空余量 '+mm(b.margin)+'，线长余量 '+mm(b.balance)+'。'+
+      (b.score<.1?'余量不足 0.1 mm，请核实实物或加长线束。':'')
     const d=document.createElement('div');o.append(d)
     button(d,'balanced','用 '+n(b.offset)+' mm 方案',()=>move(b))
     if(a.offset!==b.offset)button(d,'shortest','最短路线 · '+n(a.offset)+' mm',()=>move(a))
@@ -251,15 +290,26 @@
       '<p>背出高度是安装片顶面以上的占位厚度。0.60 mm 留下 0.40 mm 净空，1.20 mm 会重叠 0.20 mm。两者都未计整根线的去向。</p>'
     $('method').innerHTML='<p>同一外壳、两个 PCB 复核快照。安装片中心在 (60, 50)，出线口取左右侧中点，夹点在 (96, 50, 3.5)。本页所有长度均为毫米。夹点和出线口均为假设，未扣接头尺寸。圆线与扁排线使用独立的出线假设。</p>'+
       '<p>圆线中心线高度 3.50。左导向 X 为 29，右导向可以调整。避让距离是路线距 Y = 50 的距离。后侧取正、前侧取负。转弯使用给定半径的圆弧。只比较这两条候选线，不代表所有可能走法。</p>'+
-      '<p>比选按 15 至 25 mm 逐毫米试算，保留线长、半径与手动选侧。必要时左移右导向以留出端部 1 mm 直线。先在每档比较净空，再从满足项里选最短线和较均衡方案。均衡方案使线长余量与净空余量中的较小值最大。</p>'+
+      '<p>比选按 15 至 25 mm 每 0.1 mm 试算，保留线长、半径与手动选侧。必要时左移右导向以留出端部 1 mm 直线。先在每档比较净空，再从满足项里选最短线和较均衡方案。均衡方案使线长余量与净空余量中的较小值最大。</p>'+
+      '<p>输入偏差后用最短有效线长、最大外径和最长路径核对。两个内弯和横段沿 Y 同步平移，按扫过的连续范围查净距。长度与净距的最不利位置可以不同。图示标称中心线，浅色表示移动范围。导向 X、出线口、半径和夹点固定。</p>'+
       '<p>扁排线宽 8，沿 XZ 面绕宽度轴弯折。左出时先直出 4，再折返越过安装片，X = 85 处起做两段反向圆角回到夹点高度。检查翻面净空用厚度的一半膨胀中心线，圆柱取外接框。结果不能代替接触面方向和允许弯曲半径确认。</p>'+
       '<p>36 个固定检查对象来自 A/B 复核，另含风扇、按键和按键预留。自动选择按两版中较小的净空余量排序。首段离开安装片处豁免本体连接，后续全部检查。中心线进入实体时只给有符号净距上界。其余余量为标称值，判定前不舍入。</p>'+
       '<p>附加背面件自 PCB 下表面向下 4，A 版靠后、B 版靠前。底盖压筋从 Z = 0 向上。这里只评估合盖终态的静态包络。线材公差、接插件插拔、松弛和动态压线都需另查。</p>'
+  }
+  function readActive(){
+    const s=read()
+    for(const k of Object.keys(s))if($(k).disabled)s[k]=W.defaults[k]
+    return s
   }
   function render(){
     const s=read(), flat=s.kind==='flat', right=s.exit==='right'
     const disabled = new Set(flat?['diameter','guideX','offset','via']:['thickness'])
     if(right)for(const name of ['radius','via','guideX','offset'])disabled.add(name)
+    if(flat||right)disabled.add('drift')
+    if(flat)disabled.add('oversize')
+    $('odRow').hidden=flat
+    $('dyRow').hidden=flat||right
+    $('window').hidden=true
     for(const key of Object.keys(W.defaults)){
       $(key).disabled=disabled.has(key)
       if(disabled.has(key))s[key]=W.defaults[key]
@@ -301,9 +351,9 @@
   }
   function save(){
     if(!result)return
-    const scene={schema:'board-shell-check/wiring-study-1',units:'mm',version:S.version,sources:S.sources,
-      physicalTest:false, description:'镜头换型走线假设，静态标称包络。接线方式、背面增件及压筋等为试验设置。',
-      scene:S,study:result,comparison:W.compare(S,result.spec)}
+    const scene={schema:'board-shell-check/wiring-study-2',units:'mm',version:S.version,sources:S.sources,
+      physicalTest:false, description:'镜头换型的静态包络。出线、背面增件、压筋及偏差均为试验输入。中心线图为标称，余量按输入的偏差下限计算。',
+      scene:S,study:result,comparison:W.compare(S,result.spec,.1),coarse:W.compare(S,result.spec)}
     download(scene,'镜头走线_'+result.spec.kind+'_'+result.selected.id+'.json')
   }
   function download(scene,name){
@@ -327,7 +377,7 @@
     $('params').oninput=e=>{
       const t=e.target
       if(t.id==='kind')$('radius').value=t.value==='flat'?2:5
-      for(const k of ['diameter','radius','thickness','offset','guideX']){
+      for(const k of ['diameter','radius','thickness','offset','guideX','oversize','drift']){
         if($(k).closest('[hidden]')&&!Number.isFinite($(k).valueAsNumber))$(k).value=W.defaults[k]
       }
       render()
