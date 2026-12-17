@@ -36,7 +36,8 @@ class NavigationTests(unittest.TestCase):
         link=w.back_button
         self.assertEqual(link.master.pack_slaves()[0],link)
         self.assertEqual(link.pack_info()["side"],"left")
-        self.assertEqual(link.cget("text"),"‹  返回")
+        self.assertEqual(link.cget("text"),"返回")
+        self.assertTrue(link.cget("image"))
         measure=(link.winfo_reqwidth(),link.winfo_reqheight(),str(link.master.cget("padding")))
         self.dimensions=self.dimensions or measure
         self.assertEqual(measure,self.dimensions)
@@ -52,6 +53,29 @@ class NavigationTests(unittest.TestCase):
         w=open_layout(self.app)
         self.wait(w)
         self.nav(w)
+
+    def test_icons_are_antialiased_at_native_size_and_menu_keeps_commands(self):
+        from board_shell.ui_icons import PATHS,icon,mask
+        from board_shell.ui_theme import INK
+        for name in PATHS:
+            for size in (16,24,32):
+                data=mask(name,size)
+                self.assertEqual(len(data),size*size)
+                self.assertTrue(any(0<a<255 for a in data),name)
+                self.assertTrue(any(a>150 for a in data),name)
+        img=icon(self.root,"open",INK,24)
+        self.assertIs(img,icon(self.root,"open",INK,24))
+        self.assertEqual((img.width(),img.height()),(24,24))
+        w=open_layout(self.app,sample="empty")
+        self.wait(w)
+        self.assertEqual(str(w.example_menu.cget("menu")),str(w.examples))
+        self.assertEqual([w.examples.entrycget(i,"label") for i in range(w.examples.index("end")+1)],
+                         ["共壳风扇","三面共壳","散热案例","七件示例"])
+        self.assertEqual(str(w.inputs["u"].cget("justify")),"right")
+        self.assertTrue(w.project_open.cget("image"))
+        self.assertEqual(str(w.table.column("id","anchor")),"w")
+        self.assertEqual(str(w.results.column("gap","anchor")),"e")
+        w.close()
 
     def test_selected_mode_has_the_same_size_and_rapid_switches_keep_last_choice(self):
         p=open_print(self.app)

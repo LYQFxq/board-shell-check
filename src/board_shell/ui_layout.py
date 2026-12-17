@@ -61,7 +61,7 @@ class LayoutPage(Actions):
         self.document=self.project_path=self.project_token=None
         self.refreshing=True
         self.last=self.scene=self.plan=self.report=self.editor=self.selection_drag=self.base=None
-        self.selected=self.focused=self.origin_label=""
+        self.selected=self.focused=self.origin_label=self.focus_board=""
         self.rows,self.parts,self.history,self.future,self.options=[],{},[],[],[]
         self.yaw,self.pitch=32,27
         self.iso_zoom=1.
@@ -80,6 +80,8 @@ class LayoutPage(Actions):
         self.v.update(locked=tk.BooleanVar(self.top),rotate=tk.BooleanVar(self.top))
         self.v["thickness"].set("2.4")
         build(self)
+        self._trial_part=""
+        self.print_mode.trace_add("write",self.update_trial)
         for k,v in self.v.items():
             if k!="thickness":
                 v.trace_add("write",self.mark_dirty)
@@ -197,6 +199,7 @@ class LayoutPage(Actions):
         if not shared:
             self.release_project()
             self.document=document
+        self.review.reset()
         self.project_path=path
         self.project_token=document.token if document else None
         self.changed=False
@@ -219,8 +222,8 @@ class LayoutPage(Actions):
         if self.selected_row() and self.selected_row()["part"] in self.shelf.all:
             self.refresh_library(self.selected_row()["part"])
         self.changed=False
-        self.note("当前读取的是随包离线复核，未重新启动 EDA。可先看冲突，再点自动排位。" if label=="离线共壳样件" else
-                  "选择库中元件加入安装面，或拖动未锁定件。自动排位保留已锁定位置。")
+        self.note("已载入随包离线结果。核对冲突后，可点「全局排位」。" if label=="离线共壳样件" else
+                  "选择元件和安装面后放入。全局排位保留已锁定位置。")
 
     def sample(self,name,review=None):
         if self.busy or not self.discard():
@@ -238,7 +241,7 @@ class LayoutPage(Actions):
             self.load(*out,label)
             if name=="thermal":
                 self.notebook.select(self.air)
-                self.note("先自动排位，再比较三个风扇位置。点右侧「风阻与温升」调整两版负荷与外置滤棉。",BLUE)
+                self.note("先点「全局排位」比较三个风扇位置。点右侧「风阻与温升」调整两版负荷与外置滤棉。",BLUE)
         self.run(read,loaded,"正在核对元件和来源…")
 
     def open_thermal(self):
@@ -307,6 +310,7 @@ class LayoutPage(Actions):
         self.toggle_review.state(["disabled"])
         self.details.set("尚未应用。请复核后查看此件变化。")
         self.dirty=True
+        self.review.refresh()
         self.paint()
         self.show_identity()
         self.reuse_summary()
@@ -316,7 +320,7 @@ class LayoutPage(Actions):
         self.summary.set("待复核  ·  图上仍为应用前的位置")
         self.air_text.set("输入已变化。重新复核后显示风量与投影。")
         self.air_note.configure(foreground=AMBER)
-        self.note("输入已更改。请先点应用并复核。自动排位和保存也会先检查输入。",AMBER)
+        self.note("参数已修改。应用后重新检查，全局排位和保存也会先检查输入。",AMBER)
         self.update_buttons()
 
     def record(self):
@@ -485,11 +489,27 @@ class LayoutPage(Actions):
         if "goal" in option:
             self.choice_label.set(f'风扇余量 {option["fan_reserve"]:.2f} mm   ·   最大遮挡 {option["projection_pct"]:.1f}%   ·   总移动 {option["travel_mm"]:.1f} mm')
 
+    def update_trial(self,*_):
+        mode=self.print_mode.get()
+        plain=mode=="仅底图和报告"
+        self._trial_part="" if plain else self.selected
+        if self.dirty:
+            msg="参数已改，导出前会重新复核。"
+        elif self.report and not output_allowed(self.report):
+            msg="当前只出问题报告，不生成底图或试件。"
+        elif self.proposal:
+            msg="预览未应用，请先确定试打位置。"
+        elif not plain:
+            msg=f"试打对象  {self.selected}   ·   {mode}" if self.selected else "选中元件后再导出试件。"
+        else:
+            msg="当前不附加 STL。"
+        self.trial_status.set(msg)
+
     def update_buttons(self):
         self.set_air_inputs()
         enable(self.compare_button,bool(self.rows))
         enable(self.clear_base_button,bool((self.plan or {}).get("reuse")))
-        enable(self.edit_project_part,bool(self.rows) and not self.clip_binding())
+        self.sync_part_buttons()
         enable(self.freeze_button,bool(self.rows))
         self.reuse_summary()
         enable(self.undo_button,bool(self.history or self.dirty))
@@ -497,14 +517,14 @@ class LayoutPage(Actions):
         enable(self.folder_button,self.last is not None)
         enable(self.solve_button,bool(self.rows))
         enable(self.export_button,bool(self.rows))
-        enable(self.service_btn,bool(self.rows))
         blocked=self.report and not output_allowed(self.report)
         title="导出问题报告" if blocked and not self.dirty else "导出复核包"
         self.export_button.configure(text=title)
         self.trial_export.configure(text=title)
         enable(self.trial_export,bool(self.rows))
-        self.trial_status.set("参数已改，导出前会重新复核。" if self.dirty else
-                              "当前只出问题报告，不生成底图或试件。" if blocked else "")
+        if self._trial_part and self._trial_part!=self.selected:
+            self.print_mode.set("仅底图和报告")
+        self.update_trial()
         self.update_service_changes()
         for i,b in enumerate(self.opt_buttons):
             enable(b,i<len(self.options))
@@ -514,9 +534,15 @@ class LayoutPage(Actions):
         if not self.options:
             for b in self.opt_buttons:
                 choice(b, False)
-            self.choice_label.set("自动排位最多给出三组可复核位置。")
+            self.choice_label.set("")
+            self.altrow.pack_forget()
+            self.travel.pack_forget()
+        elif not self.altrow.winfo_manager():
+            self.altrow.pack(fill="x",pady=self.px(4))
+            self.travel.pack(fill="x")
 
     def refresh_view(self):
+        self.review.refresh()
         self.count.set(f"{len(self.rows)} 件")
         self.table.delete(*self.table.get_children())
         self.results.delete(*self.results.get_children())
@@ -531,11 +557,12 @@ class LayoutPage(Actions):
         if not report:
             color,text=MUTED,"选择左侧元件放入空内腔"
         elif issues:
-            color,text=RED,f'机械冲突   ·   {len(issues)} 条   /   '+("点「看占位」定位" if self.show_review else "点击下表定位")
+            worst=min(issues,key=lambda row:row["reserve"])
+            color,text=RED,f'机械冲突 {len(issues)} 条   ·   最大欠量 {-worst["reserve"]:.3f} mm'
         else:
             reserve=report["reserve"]
             tight=reserve<.1
-            color,text=(AMBER if tight else GREEN),("达限 · 余量偏小" if tight else "当前占位无冲突")+f"   ·   最小余量 {reserve:.3f} mm"
+            color,text=(AMBER if tight else GREEN),("净距临界" if tight else "占位通过")+f"   ·   最小余量 {reserve:.3f} mm"
             if report.get("reuse",{}).get("status") in ("change","review"):
                 color=INK
         self.summary.set(text)
@@ -552,7 +579,7 @@ class LayoutPage(Actions):
             alert=obstacles or air["status"]!="unverified"
             th=air.get("thermal")
             if th:
-                rows=[f'{r["board"]}   {r["flow_m3h"]:.2f} m³/h   ↑{r["rise_k"]:.2f} K'
+                rows=[f'{r["board"]}   装机 {r["flow_m3h"]:.3f} m³/h   温升 {r["rise_k"]:.2f} K'
                       if r["flow_m3h"] is not None else r["board"]+"   需补测" for r in th["cases"]]
                 blocked="   ".join(f"{k} {v:.1f}%" for k,v in air["projection_pct"].items())
                 model=next(r["part"] for r in self.rows if r["id"]==air["fan"])
@@ -569,9 +596,17 @@ class LayoutPage(Actions):
                 self.summary.set(text+"   ·   "+(FLAGS[th["status"]] if th and th["status"]!="estimate" else note))
         else:
             self.air_note.configure(foreground=MUTED)
-            self.air_text.set("选择带单个风口的风扇。输入由通风带走的热量和可接受的空气温升。留空长度从风扇内侧起算。")
+            self.air_text.set("选用单风口风扇。热负荷填通风需带走的功率，预留深度从风扇内侧量起。")
         self.update_buttons()
         self.select_member(self.selected)
+
+    def sync_part_buttons(self):
+        active=bool(self.selected_row())
+        enable(self.remove_button,active)
+        enable(self.replace_button,active and self.pick_part.get() in self.labels)
+        enable(self.edit_project_part,active and not self.clip_binding())
+        enable(self.service_btn,active)
+        enable(self.apply_button,active or not self.rows or self.dirty)
 
     def select_member(self,key,follow=True):
         if self.dirty:
@@ -580,16 +615,24 @@ class LayoutPage(Actions):
                 if self.selected:
                     self.table.selection_set(self.selected)
             return
+        self.review.clear_link()
         if self.selected!=key:
             self.reset_moves()
         self.focused_cut=None
+        self.focused=""
+        if self._trial_part and self._trial_part!=key:
+            self.print_mode.set("仅底图和报告")
         self.selected=key
+        if not key:
+            self.table.selection_remove(*self.table.selection())
+        self.update_trial()
         self.enable_moves()
         m=self.selected_row()
         clip=self.clip_binding()
+        enable(self.inputs["id"],bool(m))
+        self.sync_part_buttons()
         for item in ("u","v","face","turn","locked","rotate","region"):
             enable(self.inputs[item],bool(m) and not clip)
-        enable(self.edit_project_part,bool(m) and not clip)
         self.edit_project_part.configure(text="固定线夹 · 需重新走线" if clip else "修正选中件的孔窗与尺寸")
         self.refreshing=True
         if m:
@@ -620,6 +663,14 @@ class LayoutPage(Actions):
         self.refreshing=False
         self.paint()
 
+    def select_reference(self,key):
+        if any(r["id"]==key for r in self.rows):
+            self.select_member(key,follow=False)
+            return
+        self.select_member("")
+        self.selected_label.set(key+"  ·  已移除")
+        self.details.set("仅显示改前位置。核对闲置开口与封堵。\n选择当前元件后可编辑参数。")
+
     def select_row(self,event=None):
         selected=self.table.selection()
         if selected and selected[0]!=self.selected and not self.busy:
@@ -632,6 +683,7 @@ class LayoutPage(Actions):
             if self.selected_row():
                 self.face.set(FACES[self.selected_row()["face"]])
             return self.warn("先应用位置修改或撤销。")
+        self.review.clear_link()
         self.iso=False
         self.reset_moves()
         self.focused_cut=None
@@ -640,11 +692,12 @@ class LayoutPage(Actions):
         self.view_button.configure(text="轴测")
         match=next((r["id"] for r in self.rows if r["face"]==self.view_face()),"")
         self.focused=""
-        if match:
-            self.select_member(match)
-        else:
-            self.paint()
-            self.note("这个面还没有元件。可从左侧加入，也可修改选中件的安装面。")
+        self.results.selection_remove(*self.results.selection())
+        self.select_member(match)
+        if not match:
+            self.selected_label.set(self.face.get()+"  ·  未放置元件")
+            self.details.set("从元件库加入，或在已放置列表中选择元件，再调整安装面。")
+            self.note(self.face.get()+"上没有元件。请从元件库放入。")
 
     def focus_issue(self,event=None):
         sel=self.results.selection()
@@ -653,10 +706,15 @@ class LayoutPage(Actions):
         if int(sel[0])>=len(self.readout):
             return
         i=self.readout[int(sel[0])]
+        if event and self.review.follow_result(i):
+            return
         if self.show_review:
             return self.locate_cut(i)
-        self.focused=i["against"]
         self.select_member(i["part"])
+        self.focus_board=i["board"]
+        self.focused=i["against"]
+        self.show_fixed.set(True)
+        self.paint()
         msg=f'{i["feature"]}  /  {i["board"]} {i["against"]}　实距 {i["actual"]:.3f}　要求 {i["required"]:.3f} mm'
         if i["dz"] is not None:
             msg+=f'　Z 向 {i["dz"]:+.3f} mm'

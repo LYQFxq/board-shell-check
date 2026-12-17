@@ -66,6 +66,7 @@ $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动曲面试装.cmd'),$startCurve,[Text.UTF8Encoding]::new($false))
 # Build a checked offline reference and editable copies. Never write into a user's project.
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
 $gen = Join-Path $buildDataRoot ('examples-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $gen | Out-Null
 $designExamples = Join-Path $gen 'design'

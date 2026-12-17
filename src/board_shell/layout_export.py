@@ -35,6 +35,14 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
     from .layout_report import html
     report=assess(scene,plan)
     files={"plan.json":as_bytes(plan)}
+    from .design_review import HEADERS, handover
+    actions=handover(scene,plan,report)
+    stream=io.StringIO()
+    out=csv.writer(stream)
+    out.writerow(HEADERS.split())
+    for row in actions:
+        out.writerow([("'"+v if v.lstrip().startswith(("=","+","-","@")) else v) for v in row])
+    files["改版复核.csv"]=stream.getvalue().encode("utf-8-sig")
     if "reuse" in report:
         from .layout_reuse import LABELS
         stream=io.StringIO()
@@ -106,7 +114,7 @@ def _files(scene,plan,trial_id=None,modes=(),thickness=2.4):
         raise ValidationError("存在机械冲突，只能保存问题报告和可编辑方案。")
     doc=dict(schema="board-shell/layout-review-1",version=__version__,units="mm",physical_test="pending",
              order=order,result=report,trial=proofs)
-    files["机械复核.html"]=html(scene,plan,doc).encode("utf-8")
+    files["机械复核.html"]=html(scene,plan,doc,actions=actions).encode("utf-8")
     doc["files"]={name:hashlib.sha256(data).hexdigest() for name,data in files.items()}
     files["layout.json"]=as_bytes(doc)
     return files,report
@@ -142,7 +150,7 @@ def replay_bundle(folder,review=None,*,expected_plan=None):
     root=Path(folder)
     scene,plan=open_plan(root/"plan.json",{},review)
     if expected_plan is not None and plan != expected_plan:
-        raise ValidationError("复核包与指定工程的方案不一致。自动排位后请用对应的新方案复核。")
+        raise ValidationError("复核包与指定工程的方案不一致。全局排位后请用对应的新方案复核。")
     record=root/"layout.json"
     if record.stat().st_size>32*1024**2:
         raise ValidationError("复核文件超过 32 MiB。")

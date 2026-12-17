@@ -1,5 +1,6 @@
 """One-part search and fixed-datum inspection for the layout inspector."""
 from .design_moves import explore, probe
+from .design_review import format_mm
 from .layout import FACES, LABELS
 from .layout_reuse import LABELS as REUSE, changed_services
 from .thermal import FLAGS
@@ -8,7 +9,7 @@ from .ui_theme import BLUE, RED, AMBER, MUTED, INK
 
 def _axis(name, axis):
     ranges = [f"{a:g}–{b:g}" if a != b else f"{a:g}" for a, b in axis["bands"]]
-    txt = "、".join(ranges[:2]) or "无可用点"
+    txt = "、".join(ranges[:2]) or "无合格采样点"
     if len(ranges) > 2:
         txt += f" 等 {len(ranges)} 段"
     return f'{name}   {txt}   /   步长 {axis["step"]:g}'
@@ -18,12 +19,15 @@ def _shift(item):
     if not item["delta"]:
         return item["note"]
     u, v = item["delta"]
-    return (f'{item["note"]}  ·  U {u:+.3f}   V {v:+.3f} mm'
-            f'  ·  余量 {item["reserve"]:+.3f} mm')
+    def signed(value):
+        number=format_mm(value)
+        return number if number.startswith("-") else "+"+number
+    return (f'{item["note"]}  ·  U {signed(u)}   V {signed(v)} mm'
+            f'  ·  余量 {signed(item["reserve"])} mm')
 
 
 def _field(value):
-    return "—" if value is None else f"{value:.3f}"
+    return "—" if value is None else format_mm(value)
 
 
 class MoveActions:
@@ -48,13 +52,7 @@ class MoveActions:
         item=items[i]
         self.show_old.set(True)
         self.focused=""
-        if item["new"]:
-            self.select_member(item["id"])
-        else:
-            self.table.selection_remove(*self.table.selection())
-            self.select_member("")
-            self.selected_label.set(item["id"]+"  ·  已移除")
-            self.details.set("紫色虚线为旧件的接线预留。\n要编辑当前元件，请先在列表中选择。")
+        self.select_reference(item["id"])
         self.notebook.select(self.inspector)
         self.face.set(FACES[(item["new"] or item["old"])["face"]])
         if self.iso:
@@ -94,7 +92,11 @@ class MoveActions:
         return True
 
     def reset_moves(self):
+        had_preview=bool(self.proposal)
         self.proposal = self.study = self.study_plan = None
+        if had_preview:
+            self.review.refresh()
+            self.reuse_summary()
         self.move_list.delete(*self.move_list.get_children())
         self.accept_move.state(["disabled"])
         self.dismiss_move.state(["disabled"])
@@ -107,6 +109,8 @@ class MoveActions:
         if self.busy or not self.proposal:
             return
         self.proposal = None
+        self.review.refresh()
+        self.reuse_summary()
         self.move_list.selection_remove(*self.move_list.selection())
         self.accept_move.state(["disabled"])
         self.dismiss_move.state(["disabled"])
@@ -152,7 +156,9 @@ class MoveActions:
                 return
             self.study_plan, self.study = plan, result
             axes = result["axes"]
-            strings = [_axis(k, axes[k]) for k in "UV"]
+            turn=self.selected_row()["turn"]
+            strings = [f"固定 {turn}° · 单轴平移 / mm"]
+            strings.extend(_axis(k, axes[k]) for k in "UV")
             limits = list(dict.fromkeys(x for a in axes.values() for x in a["limits"]))
             if limits:
                 strings.append("受限于 " + "、".join(limits[:3]))
@@ -182,12 +188,16 @@ class MoveActions:
             return
         option = self.study["offers"][int(pick[0])]
         self.proposal = probe(self.scene, self.plan, self.selected, option["uv"], option["turn"])
+        self.review.refresh()
+        self.reuse_summary()
         report = self.proposal["report"]
         near = next(d for d in report["closest"] if d["part"] == self.selected)
         count = len(report["issues"])
         mm = near["reserve"]
-        lines = [f'预览   {self.selected_row()["turn"]}° → {option["turn"]}°   ·   平移 {option["travel"]:.2f} mm',
-                 f'距 {near["against"]} 余量 {mm:.3f} mm' + (" · 到限" if mm < .0005 else ""),
+        angle = f'{self.selected_row()["turn"]}° → {option["turn"]}°'
+        motion = "原地转动" if option["travel"]==0 else f'平移 {format_mm(option["travel"])} mm'
+        lines = [f'预览   {angle}  ·  {motion}',
+                 f'距 {near["against"]} 余量 {format_mm(mm)} mm' + (" · 到限" if mm < .0005 else ""),
                  f"此件可放，全局仍有 {count} 项冲突" if count else "全局占位无冲突"]
         reuse = report.get("reuse")
         if reuse:
@@ -243,7 +253,7 @@ class MoveActions:
         self.toggle_review.configure(text="看占位" if self.show_review else "查孔窗")
         self.toggle_review.state(["!disabled" if view and view["rows"] and not self.dirty else "disabled"])
         if self.show_review:
-            headers = ("基准 → 现件", "安装面", "结论", "偏心", "余量")
+            headers = ("基准 / 现件", "安装面", "结论", "偏心", "余量")
             self.readout = sorted(view["rows"], key=lambda r: ("change","review","ok").index(r["status"]))
             for j, r in enumerate(self.readout):
                 mark = r["new"] or r["old"]
@@ -265,8 +275,8 @@ class MoveActions:
             tree.heading(key, text=label)
 
     def locate_cut(self, row):
-        if row["part"] in {r["id"] for r in self.rows}:
-            self.select_member(row["part"], follow=False)
+        self.show_old.set(True)
+        self.select_reference(row["part"])
         self.focused_cut = row
         self.face.set(FACES[row["face"]])
         if self.iso:

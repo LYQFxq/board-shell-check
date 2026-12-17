@@ -3,6 +3,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from .ui_navigation import back_link
+from .ui_theme import DIGITS, BLUE
+from .ui_icons import decorate
 from .ui_theme import FACE, RED, GREEN, AMBER, INK, WASH, WHITE, MUTED, BORDER
 from .service_report import MODES
 
@@ -27,14 +29,17 @@ def tag(host,var,style="Muted",**pack):
 
 def button(w,host,title,command,style="Compact",side="left",grow=False):
     b=ttk.Button(host,text=title,command=command,cursor="hand2",style=style+".TButton")
-    b.pack(side=side,padx=(w.px(3),0) if side=="right" else (0,w.px(3)),
+    glyph={"导出复核包":"export","检查通道":"inspect","试开副本":"box"}.get(title)
+    if glyph:
+        decorate(b,glyph,w.px,BLUE if style=="Tint" else WHITE)
+    b.pack(side=side,padx=(w.px(4),0) if side=="right" else (0,w.px(3)),
            fill="x" if grow else "none",expand=grow)
     w.controls.append(b)
     return b
 
 
 def entry(w,host,var,width=6):
-    e=ttk.Entry(host,textvariable=var,width=width,justify="right")
+    e=ttk.Entry(host,textvariable=var,width=width,justify="right",font=DIGITS)
     e.pack(side="left",fill="x",expand=True,padx=(w.px(5),w.px(3)))
     w.controls.append(e)
     return e
@@ -49,11 +54,11 @@ def combo(w,host,var,values,width=9):
 
 def grid(w,host,cols,rows):
     p=w.px
-    t=ttk.Treeview(host,columns=[k for k,_,_,_ in cols],selectmode="browse",show="headings",height=rows)
+    t=ttk.Treeview(host,columns=[k for k,_,_,_ in cols],selectmode="browse",show="headings",height=rows,style="Measured.Treeview")
     for k,txt,width,anchor in cols:
         t.heading(k,text=txt,anchor=anchor)
         t.column(k,width=p(width),minwidth=p(36),anchor=anchor)
-    for key,color in (("bad",RED),("warn",AMBER),("ok",GREEN),("plain",INK)):
+    for key,color in (("bad",RED),("warn",AMBER),("ok",INK),("plain",INK)):
         t.tag_configure(key,foreground=color)
     scroll=ttk.Scrollbar(host,command=t.yview)
     t.configure(yscrollcommand=scroll.set)
@@ -119,7 +124,7 @@ def header(w):
     label(nav,"联动验证","Title",side="left")
     w.identity=ttk.Label(nav,textvariable=w.source_label,style="Version.TLabel",width=1)
     w.identity.pack(side="left",fill="x",expand=True,padx=p(14))
-    w.footer=foot=ttk.Frame(w.page,style="Ground.TFrame",padding=(p(14),p(8)))
+    w.footer=foot=ttk.Frame(w.page,style="Ground.TFrame",padding=(p(16),p(8)))
     foot.pack(side="bottom",fill="x")
     w.export_btn=button(w,foot,"导出复核包",w.export,"Action","right")
     w.status_label=ttk.Label(foot,textvariable=w.status,style="Status.TLabel",width=2,anchor="w")
@@ -131,12 +136,12 @@ def header(w):
 def build(w):
     p=w.px
     header(w)
-    w.body=main=ttk.Frame(w.page,style="Ground.TFrame",padding=p(10))
+    w.body=main=ttk.Frame(w.page,style="Ground.TFrame",padding=p(12))
     main.pack(fill="both",expand=True)
     main.rowconfigure(0,weight=1)
     main.columnconfigure(1,weight=1)
     main.columnconfigure(0,minsize=p(267))
-    w.left=left=ttk.Frame(main,padding=(p(14),p(7)))
+    w.left=left=ttk.Frame(main,padding=(p(12),p(8)))
     left.grid(row=0,column=0,sticky="nsew",padx=(0,p(10)))
     w.settings=ttk.Frame(left)
     w.settings.pack(fill="both",expand=True)

@@ -4,7 +4,8 @@ import tkinter as tk
 
 from .ui_navigation import back_link
 from .ui_curve_plot import PAPER, PAINT
-from .ui_theme import FACE, MUTED, INK, BORDER, WASH
+from .ui_theme import FACE, MUTED, INK, BORDER, WASH, DIGITS, WHITE, BLUE
+from .ui_icons import decorate
 
 
 def build(w):
@@ -15,7 +16,10 @@ def build(w):
         return f
     def btn(parent,label,fn,style="Compact",side="left",stretch=False):
         b=ttk.Button(parent,text=label,style=style+".TButton",command=fn,cursor="hand2")
-        b.pack(side=side,padx=(0,p(5)),fill="x" if stretch else "none",expand=stretch)
+        glyph={"打开 STL":"open","检查包络":"inspect","导出离线 3D":"export","检查通道":"link"}.get(label)
+        if glyph:
+            decorate(b,glyph,p,BLUE if style=="Tint" else WHITE)
+        b.pack(side=side,padx=(0,p(4)),fill="x" if stretch else "none",expand=stretch)
         w.controls.append(b)
         return b
     def tag(parent,var,style="Muted",pad=4):
@@ -23,7 +27,7 @@ def build(w):
         t.pack(fill="x",pady=p(pad))
         return t
     def entry(parent,var,width):
-        e=ttk.Entry(parent,textvariable=var,width=width,justify="right")
+        e=ttk.Entry(parent,textvariable=var,width=width,justify="right",font=DIGITS)
         e.pack(side="left",padx=(p(3),p(7)),expand=True,fill="x")
         w.controls.append(e)
     def title(parent,text):
@@ -42,7 +46,7 @@ def build(w):
     w.demo_buttons={}
     for name,key in (("改柱复查","dome-clear"),("只改内筋","dome-rib"),("监控原壳","dome"),("鼠标侧键","palm")):
         w.demo_buttons[key]=btn(nav,name,lambda v=key:w.load_demo(v),"Nav","right")
-    foot=ttk.Frame(w.page,style="Ground.TFrame",padding=(p(14),p(7)))
+    foot=ttk.Frame(w.page,style="Ground.TFrame",padding=(p(16),p(8)))
     foot.pack(side="bottom",fill="x")
     w.status_label=ttk.Label(foot,textvariable=w.status,style="Status.TLabel",width=4,anchor="w")
     w.status_label.pack(side="left",fill="x",expand=True)
@@ -52,9 +56,9 @@ def build(w):
     w.open_btn=btn(foot,"查看报告",w.show,"Tint","right")
     btn(foot,"输出目录",w.folder,"Compact","right")
     w.progress=ttk.Progressbar(w.page,mode="indeterminate")
-    w.body=body=ttk.Frame(w.page,style="Ground.TFrame",padding=p(10))
+    w.body=body=ttk.Frame(w.page,style="Ground.TFrame",padding=p(12))
     body.pack(fill="both",expand=True)
-    left=ttk.Frame(body,padding=(p(13),p(5)))
+    left=ttk.Frame(body,padding=(p(12),p(4)))
     left.pack(side="left",fill="y",padx=(0,p(10)))
     title(left,"01   原模型与分件")
     tag(left,w.file_label,"Strong",3)
@@ -105,7 +109,7 @@ def build(w):
     ttk.Label(row,text="每面预留",style="Muted.TLabel").pack(side="left")
     entry(row,w.gap,6)
     w.run_btn=btn(row,"检查包络",w.run,"Action",stretch=True)
-    right=ttk.Frame(body,padding=(p(13),p(9)))
+    right=ttk.Frame(body,padding=(p(12),p(8)))
     right.pack(side="left",fill="both",expand=True)
     row=strip(right,y=2)
     ttk.Label(row,text="内壁定位",style="Section.TLabel").pack(side="left",padx=(0,p(12)))
@@ -130,10 +134,11 @@ def build(w):
     columns=(("board","版次",60),("id","对象",124),("state","判断",102),
              ("pad","单面余量",88),("top","首触 Z",84),("difference","顶面差值",92))
     w.table=t=ttk.Treeview(wrap,columns=[k for k,_,_ in columns],show="headings",
-                           selectmode="browse",height=4)
+                           selectmode="browse",style="Measured.Treeview",height=4)
     for k,text,width in columns:
-        t.heading(k,text=text)
-        t.column(k,width=p(width),anchor="center",minwidth=p(48))
+        align="e" if k in ("pad","top","difference") else "w"
+        t.heading(k,text=text,anchor=align)
+        t.column(k,width=p(width),anchor=align,minwidth=p(48))
     scroll=ttk.Scrollbar(wrap,command=t.yview,orient="vertical")
     t.configure(yscrollcommand=scroll.set)
     scroll.pack(side="right",fill="y")

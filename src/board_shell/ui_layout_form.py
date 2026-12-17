@@ -3,14 +3,18 @@ import tkinter as tk
 from tkinter import ttk
 
 from .layout import FACES
+from .ui_icons import decorate
+from .ui_theme import DIGITS, GUTTER, INSET, MARGIN
 from .ui_theme import WASH, BLUE, RED, AMBER, GREEN, INK, MUTED, NAVY, WHITE, FACE
 
 
 def build(w):
     p=w.px
     root=w.page
-    def button(holder,label,action,prefix="Compact",side="left",fill=False):
+    def button(holder,label,action,prefix="Compact",side="left",fill=False,*,glyph=None):
         b=ttk.Button(holder,text=label,style=prefix+".TButton",command=action,cursor="hand2")
+        if glyph:
+            decorate(b,glyph,p,WHITE if prefix in ("Nav","Action") else BLUE if prefix=="Tint" else INK)
         b.pack(side=side,padx=p(2),fill="x" if fill else "none",expand=fill)
         return b
     def line(host,pad=3):
@@ -24,7 +28,9 @@ def build(w):
         b.pack(side="left",fill="x" if fill else "none",expand=fill,padx=(0,p(3)))
         return b
     def entry(host,var,width=5):
-        b=ttk.Entry(host,textvariable=var,width=width)
+        numeric=var is not w.v["id"] and var is not getattr(w,"query",None)
+        b=ttk.Entry(host,textvariable=var,width=width,justify="right" if numeric else "left",
+                    font=DIGITS if numeric else "TkTextFont")
         b.pack(side="left",fill="x",expand=True,padx=(0,p(3)))
         return b
     def check(host,var,s,cmd=None):
@@ -34,13 +40,21 @@ def build(w):
     def grid(host,columns,count):
         t=ttk.Treeview(host,columns=[key for key,_,_ in columns],height=count,selectmode="browse",show="headings")
         for i,(key,s,width) in enumerate(columns):
-            t.heading(key,text=s,anchor="w")
-            t.column(key,anchor="w",width=p(width),stretch=(i==0),minwidth=p(25))
-        for tag,color in (("bad",RED),("tight",AMBER),("ok",GREEN),("neutral",INK)):
+            align="e" if key in ("gap","more","margin","pos") else "w"
+            t.heading(key,text=s,anchor=align)
+            t.column(key,anchor=align,width=p(width),stretch=(i==0),minwidth=p(25))
+        if "gap" in t["columns"] or "margin" in t["columns"]:
+            t.configure(style="Measured.Treeview")
+        for tag,color in (("bad",RED),("tight",AMBER),("ok",INK),("neutral",INK)):
             t.tag_configure(tag,foreground=color)
         scroll=ttk.Scrollbar(host,orient="vertical",command=t.yview)
-        scroll.pack(side="right",fill="y")
-        t.configure(yscrollcommand=scroll.set)
+        def sync(lo,hi):
+            scroll.set(lo,hi)
+            if float(lo)<=0 and float(hi)>=1:
+                scroll.pack_forget()
+            elif not scroll.winfo_manager():
+                scroll.pack(side="right",fill="y",before=t)
+        t.configure(yscrollcommand=sync)
         t.pack(fill="both",expand=True)
         return t
     nav=ttk.Frame(root,style="Nav.TFrame",padding=(p(12),p(8)))
@@ -51,43 +65,49 @@ def build(w):
         ttk.Label(nav,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(p(12),p(7)))
     label(nav,"设计工程","Title")
     ttk.Label(nav,textvariable=w.scene_label,style="Version.TLabel",width=1).pack(side="left",fill="x",expand=True,padx=p(12))
-    w.export_button=button(nav,"导出复核包",w.export_dialog,"Action","right")
-    w.service_btn=button(nav,"检查通道",w.service_study,"Nav","right")
+    w.export_button=button(nav,"导出复核包",w.export_dialog,"Action","right",glyph="export")
+    w.service_btn=button(nav,"检查通道",w.service_study,"Nav","right",glyph="link")
     w.project_save_as=button(nav,"另存为",lambda:w.save_dialog(True),"Nav","right")
-    w.project_save=button(nav,"保存工程",w.save_dialog,"Nav","right")
-    w.project_open=button(nav,"打开工程",w.load_dialog,"Nav","right")
-    toolbar=ttk.Frame(root,padding=(p(12),p(6)))
+    w.project_save=button(nav,"保存工程",w.save_dialog,"Nav","right",glyph="save")
+    w.project_open=button(nav,"打开工程",w.load_dialog,"Nav","right",glyph="open")
+    toolbar=ttk.Frame(root,padding=(p(INSET),p(4)))
     toolbar.pack(fill="x")
-    button(toolbar,"新建工程",w.new_dialog)
-    w.import_button=button(toolbar,"导入元件模型",w.project_editor,"Tint")
-    button(toolbar,"载入共壳复核",w.review_dialog)
-    w.freeze_button=button(toolbar,"设为旧壳基准",w.freeze)
-    w.undo_button=button(toolbar,"撤销",w.undo)
-    w.redo_button=button(toolbar,"重做",w.redo)
-    ttk.Separator(toolbar,orient="vertical").pack(side="left",fill="y",padx=p(7))
-    button(toolbar,"共壳风扇",lambda:w.sample("lid"))
-    w.triad_button=button(toolbar,"三面共壳",lambda:w.sample("triad"),"Tint")
-    w.thermal_sample=button(toolbar,"散热案例",lambda:w.sample("thermal"),"Tint")
-    button(toolbar,"七件示例",lambda:w.sample("seven"),"Tint")
+    button(toolbar,"新建工程",w.new_dialog,glyph="new")
+    w.import_button=button(toolbar,"导入元件模型",w.project_editor,glyph="box")
+    button(toolbar,"载入共壳复核",w.review_dialog,glyph="joint")
+    w.freeze_button=button(toolbar,"设为旧壳基准",w.freeze,glyph="target")
+    w.undo_button=button(toolbar,"撤销",w.undo,glyph="undo")
+    w.redo_button=button(toolbar,"重做",w.redo,glyph="redo")
+    w.example_menu=ttk.Menubutton(toolbar,text="内置案例",cursor="hand2")
+    examples=tk.Menu(w.example_menu,tearoff=False,font=(FACE,10))
+    w.example_menu.configure(menu=examples)
+    w.example_menu.pack(side="left",padx=p(GUTTER))
+    w.examples=examples
+    for title,name in (("共壳风扇","lid"),("三面共壳","triad"),("散热案例","thermal"),("七件示例","seven")):
+        examples.add_command(label=title,command=lambda key=name:w.sample(key))
     w.folder_button=button(toolbar,"结果目录",w.show_folder,"Ghost","right")
-    bar=ttk.Frame(root,padding=(p(14),p(5)))
+    bar=ttk.Frame(root,padding=(p(MARGIN),p(4)))
     bar.pack(side="bottom",fill="x")
     w.solve_button=button(bar,"全局排位",w.search,"Compact","right")
     w.explore_button=button(bar,"试排选中件",w.explore,"Action","right")
     w.status_label=ttk.Label(bar,textvariable=w.status,style="File.TLabel",width=4)
     w.status_label.pack(side="left",fill="x",expand=True)
     w.status_label.bind("<Configure>",lambda e:w.status_label.configure(wraplength=max(320,e.width-p(10))))
-    body=ttk.Frame(root,style="Ground.TFrame",padding=p(8))
+    body=ttk.Frame(root,style="Ground.TFrame",padding=p(INSET))
     body.pack(fill="both",expand=True)
     body.rowconfigure(0,weight=1)
-    body.columnconfigure(0,minsize=p(245))
+    body.columnconfigure(0,minsize=p(280))
     body.columnconfigure(1,weight=1)
     body.columnconfigure(2,minsize=p(292))
-    left=ttk.Frame(body,padding=p(10))
-    left.grid(row=0,column=0,sticky="nsew")
+    from .ui_design_review import ReviewDesk
+    rail=ttk.Frame(body,padding=p(INSET),width=p(280))
+    rail.grid_propagate(False)
+    rail.grid(row=0,column=0,sticky="nsew")
+    w.review=ReviewDesk(w,rail)
+    left=w.review.parts
     top=line(left,1)
-    label(top,"元件库","Section")
-    w.new_button=button(top,"＋ 新增元件",w.new_part,"Action","right")
+    label(top,"选择元件","Section")
+    w.new_button=button(top,"新增元件",w.new_part,"Tint","right",glyph="add")
     row=line(left,4)
     w.query=tk.StringVar(root)
     label(row,"搜索  ")
@@ -107,7 +127,7 @@ def build(w):
                        ("刷新自建库",w.reload_library),("打开自建库目录",w.open_library),
                        ("归档选中自建件",w.archive_part)]:
         menu.add_command(label=caption,command=fn)
-    w.add_button=button(line(left,4),"＋  放入当前安装面",w.add_part,"Tint",fill=True)
+    w.add_button=button(line(left,4),"放入当前安装面",w.add_part,"Action",fill=True,glyph="add")
     ttk.Separator(left).pack(fill="x",pady=p(5))
     head=line(left,1)
     label(head,"已放置","Section")
@@ -116,21 +136,21 @@ def build(w):
     buttons.pack_configure(side="bottom")
     w.edit_project_part=button(line(left,2),"修正选中件的孔窗与尺寸",lambda:w.project_editor(True),"Tint",fill=True)
     w.edit_project_part.master.pack_configure(side="bottom")
-    button(buttons,"用库中件替换",w.replace_part,fill=True)
-    button(buttons,"移除",w.remove,fill=True)
+    w.replace_button=button(buttons,"用库中件替换",w.replace_part,fill=True)
+    w.remove_button=button(buttons,"移除",w.remove,fill=True)
     listbox=ttk.Frame(left)
     listbox.pack(fill="both",expand=True,pady=p(4))
     w.table=grid(listbox,[("id","编号",73),("face","面",45),("flag","状态",53)],3)
     w.table.bind("<<TreeviewSelect>>",w.select_row)
-    center=ttk.Frame(body,padding=p(9))
-    center.grid(row=0,column=1,sticky="nsew",padx=p(8))
+    center=ttk.Frame(body,padding=p(INSET))
+    center.grid(row=0,column=1,sticky="nsew",padx=p(INSET))
     head=line(center,1)
     w.face_box=combo(head,w.face,list(FACES.values()),5,False)
     w.face_box.bind("<<ComboboxSelected>>",w.view_changed)
     check(head,w.show_fixed,"占位",w.paint)
     check(head,w.show_old,"改前",w.paint)
-    w.view_button=button(head,"轴测",w.switch_view,"Tint","right")
-    w.home_button=button(head,"复位",w.home_iso,"Compact","right")
+    w.view_button=button(head,"轴测",w.switch_view,"Tint","right",glyph="box")
+    w.home_button=button(head,"复位",w.home_iso,"Compact","right",glyph="expand")
     w.home_button.state(["disabled"])
     w.info=ttk.Label(center,textvariable=w.summary,style="Strong.TLabel",width=10)
     w.info.pack(fill="x",pady=p(4))
@@ -151,7 +171,7 @@ def build(w):
     ttk.Label(center,textvariable=w.legend,style="Muted.TLabel",width=6).pack(fill="x",pady=p(3))
     tree=ttk.Frame(center)
     tree.pack(fill="x")
-    w.results=grid(tree,[("name","位置 / 问题",104),("board","版本",47),("ref","约束",77),("gap","实距",60),("more","余量",58)],3)
+    w.results=grid(tree,[("name","位置 / 问题",104),("board","版本",56),("ref","约束",80),("gap","实距",72),("more","余量",72)],3)
     w.results.bind("<<TreeviewSelect>>",w.focus_issue)
     w.results.bind("<Double-Button-1>",w.focus_issue)
     w.altrow=opts=line(center,3)
@@ -160,24 +180,24 @@ def build(w):
     w.travel.pack(fill="x")
     right=ttk.Frame(body,padding=p(8))
     right.grid(row=0,column=2,sticky="nsew")
-    ttk.Style(root).configure("Design.TNotebook.Tab",padding=(p(9),p(5),p(9),p(7)))
+    ttk.Style(root).configure("Design.TNotebook.Tab",padding=(p(8),p(4),p(8),p(8)))
     w.notebook=book=ttk.Notebook(right,style="Design.TNotebook")
     book.pack(fill="both",expand=True)
     def page(name):
-        f=ttk.Frame(book,padding=p(7))
+        f=ttk.Frame(book,padding=p(8))
         book.add(f,text=name)
         return f
     inspector=w.inspector=page("位置")
     moves=w.moves=page("试排")
     w.settings=settings=page("规则")
     air=w.air=page("通风")
-    trial=page("试打")
+    trial=w.trial_tab=page("试打")
     book.bind("<<NotebookTabChanged>>",w.design_tab_changed,add=True)
     ttk.Label(inspector,textvariable=w.selected_label,style="Blue.TLabel",width=10,wraplength=p(245)).pack(fill="x",pady=p(5))
     w.inputs={}
     def field(parent,text,*keys):
         band=line(parent)
-        label(band,text,width=9)
+        label(band,text,width=11 if parent is air else 9)
         for key in keys:
             w.inputs[key]=entry(band,w.v[key],4)
     field(inspector,"放置编号","id")
@@ -189,7 +209,7 @@ def build(w):
     band=line(inspector,5)
     w.inputs["locked"]=check(band,w.v["locked"],"锁定位置")
     w.inputs["rotate"]=check(band,w.v["rotate"],"允许旋转")
-    label(line(inspector),"限制中心范围  U₁  V₁  U₂  V₂（可留空）")
+    label(line(inspector),"中心范围 U1 V1 U2 V2（选填）")
     w.inputs["region"]=entry(line(inspector,1),w.v["region"])
     w.apply_button=button(line(inspector,5),"应用修改并复核",w.apply,"Action",fill=True)
     ttk.Label(inspector,textvariable=w.details,style="Muted.TLabel",width=12,wraplength=p(237),justify="left").pack(fill="x",pady=p(4))
@@ -219,13 +239,13 @@ def build(w):
     field(settings,"窗单边预留","edge")
     w.require_reuse=check(line(settings),w.v["require_reuse"],"必须沿用原孔窗")
     button(line(settings,6),"更新约束并复核",w.apply,"Action",fill=True)
-    ttk.Label(settings,text="固定装配坐标比较。勾选后，孔窗不符或待核时只出问题报告。限差请按图纸核对。",style="Muted.TLabel",wraplength=p(236)).pack(fill="x")
+    ttk.Label(settings,text="按同一基准比对。强制沿用时，孔窗不符或待核将停发底图。",style="Muted.TLabel",wraplength=p(236)).pack(fill="x")
     label(line(air),"风扇与散热","Section")
     w.fan_box=combo(line(air),w.v["fan"],["关闭"],8)
-    field(air,"热负荷 W","watts")
+    field(air,"热负荷  W","watts")
     field(air,"温升 K","rise")
-    field(air,"留空 mm","depth")
-    w.thermal_button=button(line(air,3),"风阻与温升  ›",w.open_thermal,"Action",fill=True)
+    field(air,"风道深度 mm","depth")
+    w.thermal_button=button(line(air,3),"风阻与温升",w.open_thermal,"Action",fill=True,glyph="chart")
     button(line(air,3),"复核风口与投影",w.apply,"Tint",fill=True)
     w.air_note=ttk.Label(air,textvariable=w.air_text,style="Muted.TLabel",width=10,wraplength=p(239))
     w.air_note.pack(fill="x")
@@ -237,4 +257,4 @@ def build(w):
     w.trial_status=tk.StringVar(w.top)
     ttk.Label(trial,textvariable=w.trial_status,style="Muted.TLabel",foreground=AMBER,
               width=10,wraplength=p(232)).pack(fill="x",pady=p(3))
-    ttk.Label(trial,text="面板小样保留孔和窗口，四边另加 2 mm 试件边料。骨架用于 1–4 个孔的孔距，连筋可能跨过开窗。\n\n外壳立板与原件框选请用工作台的「局部试打」。",style="Muted.TLabel",wraplength=p(232)).pack(fill="x")
+    ttk.Label(trial,text="面板保留孔窗，四边各加 2 mm。骨架验证 1–4 个孔，连筋可能跨窗。\n\n保留立板或裁切原件请用「局部试打」。",style="Muted.TLabel",wraplength=p(232)).pack(fill="x")

@@ -64,8 +64,14 @@ class Actions(DesignActions):
             if self.query.get():
                 self.query.set("")
         pairs=sorted(self.shelf.all.items(),key=lambda kv:(kv[0] not in self.shelf.users,kv[0]))
-        self.labels={f'{key}  ·  {part["name"]}':key for key,part in pairs
-                    if query in f'{key} {part["name"]} {KINDS[part["kind"]]}'.casefold()}
+        self.labels={}
+        for key,part in pairs:
+            if query not in f'{key} {part["name"]} {KINDS[part["kind"]]}'.casefold():
+                continue
+            label=f'{key}  ·  {part["name"]}'
+            if key in part["name"] and key in self.shelf.builtin and part["name"] not in self.labels:
+                label=part["name"]
+            self.labels[label]=key
         self.library.configure(values=list(self.labels))
         self.pick_part.set(next((text for text,key in self.labels.items() if key==prefer),next(iter(self.labels),"")))
         self.describe()
@@ -74,6 +80,7 @@ class Actions(DesignActions):
         key=self.labels.get(self.pick_part.get())
         self.edit_button.state(["!disabled" if key in self.shelf.users else "disabled"])
         self.add_button.state(["!disabled" if key else "disabled"])
+        self.replace_button.state(["!disabled" if key and self.selected_row() else "disabled"])
         if not key:
             self.part_label.set("没有匹配项，试试名称、编号或类别。")
             return
@@ -193,7 +200,7 @@ class Actions(DesignActions):
             self.replace_rows(self.rows+[dict(id=name,part=key,face=face,uv=[(l+r)/2,(b+t)/2])],
                               {**self.parts,key:self.shelf.all[key]},name)
             self.notebook.select(self.inspector)
-            self.note(f"已添加 {name}。可拖动调整、指定坐标或点击自动排位。")
+            self.note(f"已添加 {name}。可拖动调整、指定坐标或点击全局排位。")
         except (ValueError,OSError) as exc:
             self.warn(exc)
 
@@ -299,7 +306,8 @@ class Actions(DesignActions):
             modes=[]
         if modes and not self.selected:
             return self.warn("请选中一个要验证孔窗的元件。")
-        folder=filedialog.askdirectory(parent=self.top,title="选择输出父目录，软件会另建子目录")
+        target=f"附加试件  {self.selected} · {self.print_mode.get()}" if modes else ("仅问题报告" if not output_allowed(self.report) else "底图和报告")
+        folder=filedialog.askdirectory(parent=self.top,title=target+"  |  选择父目录，自动新建文件夹")
         if folder:
             self.export_to(Path(folder)/datetime.now().strftime("元件排布-%Y%m%d-%H%M%S-%f"),modes)
 
@@ -315,6 +323,8 @@ class Actions(DesignActions):
             self.update_buttons()
             th=(self.report["cooling"] or {}).get("thermal")
             info=("机械复核已导出  " if result["output_allowed"] else "已导出问题报告，无底图或试件  ")
+            if modes and result["output_allowed"]:
+                info+=f"试件 {key}  "
             if th:
                 info+=f'转速 {th["settings"]["speed_pct"]:g}% · '+FLAGS[th["status"]]+"  "
                 if th.get("slow_risk"):

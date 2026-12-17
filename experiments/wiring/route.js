@@ -372,11 +372,18 @@
   function recheck(scene,doc){
     if(doc?.schema!==schema||doc.units!=='mm'||doc.physicalTest!==false||!doc.study?.spec)
       throw Error('请打开本页导出的走线复核记录 JSON。排布副本请在桌面版打开。')
-    if(doc.version!==scene.version||!same(scene.sources,doc.sources)||!same(scene,doc.scene))
+    // The two bundled scenes differ only in this version field. Compare
+    // against the local scene with its old label, then use current inputs.
+    const compatible=scene.version==='0.9.1'&&doc.version==='0.9.0'
+    const original=compatible?{...scene,version:doc.version}:scene
+    if(doc.version!==original.version||!same(scene.sources,doc.sources)||!same(original,doc.scene))
       throw Error('记录版本、壳体或双板依据不同，未替换当前方案。请用生成该记录的试验页复核。')
     const spec=doc.study.spec
     if(!same({...defaults,...spec},spec))throw Error('记录缺少参数，请重新导出。')
     const verified=record(scene,spec,doc)
+    if(!same({...verified,version:original.version,scene:original,
+              study:doc.study,comparison:doc.comparison,coarse:doc.coarse},doc))
+      throw Error('记录字段或导向设置有变化。请核对来源。')
     for(const k of ['study','comparison','coarse'])
       if(!same(verified[k],doc[k],true))throw Error('记录与现场复算不一致，当前方案未变。请核对原参数后重新导出。')
     return verified.study

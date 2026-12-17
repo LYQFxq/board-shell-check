@@ -115,7 +115,7 @@ def solve(scene,library,placements,rules=None,step=2,stop=None,cooling=None,*,pa
             reserve=min(reserve,worst["reserve"])
     todo=[p for p in rows if not p["locked"]]
     if not todo:
-        return done([],"所有位置均已锁定。需要自动排位时，请先解锁一个元件。")
+        return done([],"所有位置均已锁定。需要全局排位时，请先解锁一个元件。")
     def priority(p):
         w,h,d=parts[p["part"]]["size"]
         return ("region" not in p,-w*h*d,p["id"])

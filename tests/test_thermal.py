@@ -173,6 +173,42 @@ class OperatingPoints(unittest.TestCase):
         self.assertLess(improved["rise_k"],8)
         self.assertEqual(model(watts_b=70)["cases"][1]["sizing"],"change_path")
 
+    def test_shared_resistance_keeps_separate_requirements(self):
+        from board_shell.thermal_view import svg, flow_label, series, curve_labels, demand_position
+        from xml.etree import ElementTree
+        data=model(media="150",area_mm2=2400,factor=1.5,loss_pa_b=6,speed_pct=85)
+        a,b=data["cases"]
+        self.assertLess(a["required_m3h"],a["flow_m3h"])
+        self.assertGreater(b["required_m3h"],b["flow_m3h"])
+        self.assertIn("余",flow_label(a))
+        self.assertIn("缺",flow_label(b))
+        self.assertEqual(demand_position(a),a["required_m3h"])
+        self.assertEqual(len(list(series(data,40))),2)
+        self.assertIn("A / B 风阻重合",curve_labels(data))
+        chart=ElementTree.fromstring(svg(data))
+        self.assertEqual(len(chart.findall("polyline")),2)
+        self.assertEqual(len(chart.findall("circle")),3)
+        self.assertIn("需 3.985",svg(data))
+        self.assertEqual(flow_label(b),"缺 0.653")
+        self.assertIn("需 6.256",svg(data))
+        self.assertNotIn("●",svg(data))
+        for data in [model(),model(loss_pa_b=6.000001)]:
+            self.assertEqual(len(list(series(data,50))),3)
+            self.assertNotIn("重合",svg(data))
+            self.assertIn('stroke-dasharray="7 5"',svg(data))
+
+    def test_unreachable_demands_are_not_pinned_to_the_axis_end(self):
+        from board_shell.thermal_view import svg, flow_label, demand_position
+        for data in (model(watts_b=70),model(area_mm2=30,media="150")):
+            row=data["cases"][1]
+            self.assertIsNone(demand_position(row))
+            self.assertIn("超范围",svg(data))
+        self.assertNotIn("余",flow_label(model(area_mm2=30,media="150")["cases"][1]))
+        single=estimate(DELTA,dict(media="none",ambient_c=30,area_mm2=900,factor=1,ref_m3h=6,loss_pa=0),10.7,8,False)
+        self.assertEqual(svg(single).count("<polyline"),2)
+        self.assertIn("系统风阻",svg(single))
+        self.assertNotIn("B 风阻",svg(single))
+
     def test_plot_is_clipped_including_steep_and_equal_resistance_cases(self):
         for data in (model(),model(loss_pa=100000,ref_m3h=.01),model(loss_pa_b=6),model(area_mm2=30,media="150")):
             xs,ys=axes(data)

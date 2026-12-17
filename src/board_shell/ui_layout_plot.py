@@ -6,6 +6,7 @@ from .layout_dxf import projected,rect
 from .layout_reuse import changed_services
 from .module_library import box2
 from .orbit import frame
+from .ui_theme import UNIT, WASH
 from .ui_theme import INK, BLUE, BLUE_BG, GREEN, GREEN_BG, RED, RED_BG, AMBER, MUTED, WHITE, FACE
 
 
@@ -74,13 +75,13 @@ def paint(w,evt=None):
     if w.show_fixed.get():
         for m in w.scene["fixed"]:
             prior=m["board"]=="B"
-            active=m["ref"]==w.focused
+            active=m["ref"]==w.focused and (not getattr(w,"focus_board","") or m["board"]==w.focus_board)
             hit=(m["board"],m["ref"]) in w.vent_refs
-            shape(projected(m,face),RED if active else "#be6009" if hit else "#a59ab7" if prior else "#92aec3",
+            shape(projected(m,face),RED if active else "#be6009" if hit else "#687e92" if prior else "#92aec3",
                   RED_BG if active else "#fff0c9" if hit else "",2 if active or hit else 1,(3,3) if prior else ())
         for m in w.scene["protected"]:
             if m["face"]==face:
-                shape(m["shape"],"#903b9b","",2)
+                shape(m["shape"],"#6d7e90","",2)
     report=w.report or {"issues":[],"members":[],"changes":[]}
     bad={q["part"] for q in report["issues"]}|{q["against"].split("/")[0] for q in report["issues"] if not q["board"]}
     active=[]
@@ -93,8 +94,8 @@ def paint(w,evt=None):
         w.hitboxes.append((m["id"],bounds))
         sel=m["id"]==w.selected
         conflict=m["id"] in bad
-        color=RED if conflict else BLUE if sel else "#008982"
-        shape(rect(bounds),color,RED_BG if conflict else BLUE_BG if sel else GREEN_BG,2 if sel else 1,
+        color=RED if conflict else BLUE if sel else "#536d86"
+        shape(rect(bounds),color,RED_BG if conflict else BLUE_BG if sel else WASH,2 if sel else 1,
               stipple="gray50" if w.show_fixed.get() else "")
         clip=getattr(w,"parts",{}).get(m["part"],{}).get("fixed_clip")
         for b in m["service"]:
@@ -104,7 +105,7 @@ def paint(w,evt=None):
             i,j=AXES[face][:2]
             _wire_overlay(w,clip,lambda pt:pos(pt[i],pt[j]))
         for tag,h in shapes(m):
-            shape(h,color if "/H" in tag else GREEN,"" if w.show_fixed.get() else WHITE,2)
+            shape(h,color,"" if w.show_fixed.get() else WHITE,2)
             a,b=pos(*h[:2])
             r=min(p(5),min(h[2:])*f*.28)
             c.create_line(a-r,b,a+r,b,fill=color)
@@ -137,14 +138,17 @@ def paint(w,evt=None):
         bg=c.create_rectangle(left-3,top-1,right+3,bottom+1,fill=WHITE,outline="")
         c.tag_lower(bg,tag)
     axes=plane(face)
-    c.create_text(W/2,t-p(12),text=f"{axes[0]}   {X-x:g} mm",font=(FACE,9),fill=MUTED)
-    c.create_text(l-p(13),H/2,text=f"{axes[1]}   {Y-y:g} mm",angle=90,font=(FACE,9),fill=MUTED)
-    c.create_text(l,t+(Y-y)*f+p(12),text=f"({x:g}, {y:g})",anchor="w",font=(FACE,9),fill=MUTED)
-    c.create_text(W-l,t+(Y-y)*f+p(12),text="+ "+axes[0]+"  →",anchor="e",font=(FACE,9),fill=MUTED)
+    c.create_text(W/2,t-p(12),text=f"{axes[0]}   {X-x:g} mm",font=UNIT,fill=MUTED)
+    c.create_text(l-p(13),H/2,text=f"{axes[1]}   {Y-y:g} mm",angle=90,font=UNIT,fill=MUTED)
+    c.create_text(l,t+(Y-y)*f+p(12),text=f"({x:g}, {y:g})",anchor="w",font=UNIT,fill=MUTED)
+    c.create_text(W-l,t+(Y-y)*f+p(12),text="+ "+axes[0],anchor="e",font=UNIT,fill=MUTED)
+    if w.focused:
+        board=(getattr(w,"focus_board","") or "").strip()
+        w.legend.set(f"定位  {board} {w.focused}   /   {w.selected}    ·    实距与余量见下表，单位 mm")
     if w.dirty:
         return
     review=report.get("reuse",{})
-    selected=w.focused_cut or next((r for r in review.get("rows",()) if r["part"]==w.selected
+    selected=w.focused_cut or next((r for r in review.get("rows",()) if not w.focused and not show_air and r["part"]==w.selected
                   and r["face"]==face and r["status"]=="change" and r["kind"]=="window"),None)
     if selected and selected["face"]==face and w.show_old.get() and not w.proposal:
         old,new=selected["before"],selected["after"]

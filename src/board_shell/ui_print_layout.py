@@ -5,6 +5,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import __version__
+from .ui_icons import decorate
+from .ui_theme import DIGITS, UNIT, BLUE_BG
 from .trial_wall import SIDE_NAMES
 from .ui_navigation import back_link
 from .ui_theme import (WHITE, GROUND, BLUE, INK, MUTED, RED, FACE, BORDER, BOLD, SMALL,
@@ -18,12 +20,16 @@ VIEWS = {"XY":"俯视 XY", "XZ":"正视 XZ", "YZ":"侧视 YZ"}
 
 def _button(w, parent, text, cmd, style="Compact.TButton"):
     b = ttk.Button(parent,text=text,command=cmd,style=style,cursor="hand2")
+    glyph={"打开 STL / DXF":"open","关联共壳":"joint","手工孔":"add",
+           "导出 STL 与核验单":"export","生成并核验   Ctrl+Enter":"print"}.get(text)
+    if glyph:
+        decorate(b,glyph,w.px,INK if style=="Compact.TButton" else WHITE)
     w.controls.append(b)
     return b
 
 
 def _entry(w, parent, var, width=6):
-    e = ttk.Entry(parent, textvariable=var, width=width, justify="right", font=(FACE,10))
+    e = ttk.Entry(parent, textvariable=var, width=width, justify="right", font=DIGITS)
     w.controls.append(e)
     return e
 
@@ -63,10 +69,11 @@ def _frame_panel(w,parent):
     table = w.table = ttk.Treeview(wrap,columns=columns,show="headings",height=4,
                                  selectmode="none",cursor="hand2",style="Print.Treeview")
     for key,title,width in zip(columns,("孔号","X","Y","Ø mm"),(72,68,68,66)):
-        table.column(key,width=px(width),minwidth=px(25),stretch=True,anchor="center")
-        table.heading(key,text=title)
-    table.tag_configure("on",background=PALE,foreground="#095c58",font=(FACE,9,"bold"))
-    table.tag_configure("off",background=WHITE,foreground=MUTED)
+        align="e" if key!="label" else "w"
+        table.column(key,width=px(width),minwidth=px(25),stretch=True,anchor=align)
+        table.heading(key,text=title,anchor=align)
+    table.tag_configure("on",background=BLUE_BG,foreground=INK,font=UNIT)
+    table.tag_configure("off",background=WHITE,foreground=MUTED,font=UNIT)
     table.grid(row=0,column=0,sticky="ew")
     scroll=ttk.Scrollbar(wrap,orient="vertical",command=table.yview)
     def resize(a,b):
@@ -82,7 +89,7 @@ def _frame_panel(w,parent):
     row.pack(fill="x",pady=(px(5),0))
     w.face_button = _button(w,row,"立板选孔",w.switch_face,"Tint.TButton")
     w.face_button.pack(side="left",padx=(0,px(3)))
-    w.add_button = _button(w,row,"＋ 手工孔",w.manual_dialog)
+    w.add_button = _button(w,row,"手工孔",w.manual_dialog)
     w.add_button.pack(side="left")
     w.remove_button = _button(w,row,"撤销手工",w.undo_manual,"Ghost.TButton")
     w.remove_button.pack(side="left",padx=px(3))
@@ -179,7 +186,7 @@ def _source(w):
     for label,action in (("立孔样件",w.wall_sample),("示例外壳",w.demo),
                          ("关联共壳",w.choose_review),("打开 STL / DXF",w.choose_stl)):
         _button(w,bar,label,action,"Nav.TButton").pack(side="right",padx=(px(7),0))
-    line=w.source_line=ttk.Frame(w.page,padding=(px(17),px(7)))
+    line=w.source_line=ttk.Frame(w.page,padding=(px(16),px(8)))
     line.pack(fill="x")
     w.scan_button = _button(w,line,"重新识别",w.rescan)
     w.scan_button.pack(side="right")
@@ -197,7 +204,7 @@ def _source(w):
 
 def _workspace(w,group):
     px = w.px
-    tools = ttk.Frame(group,padding=(px(14),px(9)))
+    tools = ttk.Frame(group,padding=(px(12),px(8)))
     tools.pack(fill="x")
     row = ttk.Frame(tools)
     row.pack(side="left")
@@ -238,7 +245,7 @@ def build(w):
     style=ttk.Style(w.top)
     style.configure("Print.Treeview",rowheight=px(26),font=SMALL,background=WHITE,fieldbackground=WHITE)
     _source(w)
-    foot = w.footer = ttk.Frame(w.page,padding=(px(16),px(9)))
+    foot = w.footer = ttk.Frame(w.page,padding=(px(16),px(8)))
     foot.pack(side="bottom",fill="x")
     w.export_button = _button(w,foot,"导出 STL 与核验单",w.export,"Action.TButton")
     w.export_button.pack(side="right")
@@ -255,7 +262,7 @@ def build(w):
     body.columnconfigure(0,minsize=px(327))
     body.columnconfigure(1,weight=1)
     body.rowconfigure(0,weight=1)
-    sidebar = w.sidebar = ttk.Frame(body,padding=(px(14),px(12)))
+    sidebar = w.sidebar = ttk.Frame(body,padding=px(12))
     sidebar.grid(row=0,column=0,sticky="nsew",padx=(0,px(11)))
     buttons = ttk.Frame(sidebar)
     buttons.pack(fill="x")
@@ -269,7 +276,7 @@ def build(w):
     w.frame_fields.pack(fill="both",expand=True)
     right = ttk.Frame(body,style="Ground.TFrame")
     right.grid(row=0,column=1,sticky="nsew")
-    result = ttk.Frame(right,padding=(px(17),px(11)))
+    result = ttk.Frame(right,padding=(px(16),px(12)))
     result.pack(side="bottom",fill="x",pady=(px(10),0))
     row=ttk.Frame(result)
     row.pack(fill="x")

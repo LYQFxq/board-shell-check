@@ -221,6 +221,24 @@ test('reopen a record by recomputing its actual inputs, including a failed or fl
   }
 })
 
+test('recompute a 0.9.0 route from local geometry without trusting old outcomes or labels',()=>{
+  const scene={...base,version:'0.9.0'}
+  const older=wire.record(scene,worst,{fixedX:true})
+  const source=JSON.stringify(older)
+  assert.deepEqual(wire.recheck(base,older),JSON.parse(JSON.stringify(run(worst))))
+  assert.equal(JSON.stringify(older),source)
+  for(const change of [
+    v=>{v.scene.version='0.8.1'}, v=>{v.version=v.scene.version='0.8.1'},
+    v=>{v.sources={}},v=>{v.scene.shell[3]++}, v=>{v.description='已装配'},
+    v=>{v.study.spec.stock=125}, v=>{v.comparison.feasible++},v=>{v.extra=true},
+    v=>{delete v.fixedX},v=>{v.coarse.rows.pop()},v=>{v.physicalTest=true}
+  ]){
+    const copy=JSON.parse(source)
+    change(copy)
+    assert.throws(()=>wire.recheck(base,copy))
+  }
+})
+
 test('never import a foreign, partial or edited conclusion as a verified result',()=>{
   const clean=wire.record(base,worst)
   for(const mutate of [

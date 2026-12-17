@@ -4,13 +4,15 @@ import tkinter as tk
 
 from .ui_theme import BLUE, WHITE, INK, NAVY, BLUE_BG
 
-STEPS = ("#edf5fc", "#e2f0fd", "#dbeeff", "#d6ebff", "#d3eaff")
+STEPS = ("#e1edfb",)
 
 
 def back_link(owner, header, command, px):
-    header.configure(style="Nav.TFrame", padding=(px(14),px(8)))
-    b = owner.back_button = ttk.Button(header, text="‹  返回", command=command, width=7,
+    from .ui_icons import decorate
+    header.configure(style="Nav.TFrame", padding=(px(16),px(8)))
+    b = owner.back_button = ttk.Button(header, text="返回", command=command, width=4,
                                         cursor="hand2", style="Nav.TButton")
+    decorate(b,"back",px,WHITE)
     b.pack(side="left", anchor="n", padx=(0,px(12)))
     if hasattr(owner,"controls") and isinstance(owner.controls,list):
         owner.controls.append(b)
@@ -18,30 +20,11 @@ def back_link(owner, header, command, px):
 
 
 def _change(widget, state, paint):
-    """Five steps under 120 ms. Cancel on deselect, destroy or a new selection."""
+    """Paint synchronously, including during keyboard repeat and undo."""
     if getattr(widget,"_choice_state",None) == state:
         return
     widget._choice_state = state
-
-    def cancel(_event=None):
-        token = getattr(widget, "_fade_job", None)
-        if token is not None:
-            widget.after_cancel(token)
-            widget._fade_job = None
-
-    if not hasattr(widget,"_fade_job"):
-        widget._fade_job = None
-        widget.bind("<Destroy>",cancel,add="+")
-    cancel()
-    def step(i):
-        widget._fade_job = None
-        if widget._choice_state != state:
-            return
-        paint(i)
-        if i < len(STEPS)-1:
-            widget._fade_job = widget.after(24,step,i+1)
-    animate = state and widget.winfo_ismapped() and getattr(widget.winfo_toplevel(),"selection_motion",True)
-    step(0 if animate else len(STEPS)-1)
+    paint(0)
 
 
 def choice(button, on, base="Compact.TButton"):
@@ -54,11 +37,11 @@ def choice(button, on, base="Compact.TButton"):
         style = ttk.Style(button)
         if not style.configure(name,"anchor"):
             color = STEPS[i]
-            style.configure(name, background=color, foreground="#094e88", bordercolor="#6aabd9",
+            style.configure(name, background=color, foreground="#094e88", bordercolor=color,
                             anchor="center", lightcolor=color, darkcolor=color)
             fill = [("disabled","#e7eef4"),("pressed","#bddffc"),("active","#cde7ff"),("!disabled",color)]
             style.map(name, background=fill, lightcolor=fill, darkcolor=fill,
-                      bordercolor=[("disabled","#d7e2e8"),("!disabled","#6aabd9")])
+                      bordercolor=[("disabled","#d7e2e8"),("!disabled",color)])
         button.configure(style=name)
     _change(button, (base,True) if on else False, paint)
 

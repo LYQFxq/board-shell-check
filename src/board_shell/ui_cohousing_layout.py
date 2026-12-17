@@ -3,6 +3,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from .shared import LOCKS
+from .ui_icons import decorate
+from .ui_theme import DIGITS
 from .ui_navigation import back_link, choice, row_label
 from .ui_cohousing_plot import idle, elevations, local_plot
 from .joint_clearance import joint_state
@@ -14,13 +16,16 @@ from .ui_theme import (WHITE, INK, MUTED, BLUE, RED, GREEN, WASH, LINE,
 
 def _button(w,parent,text,action,style="TButton"):
     b = ttk.Button(parent,text=text,command=action,style=style,cursor="hand2")
+    glyph={"读取两版并求解":"inspect","基准与配对":"settings","导出方案与试件":"export"}.get(text)
+    if glyph:
+        decorate(b,glyph,w.app._px,WHITE)
     w.controls.append(b)
     return b
 
 
 def _input(w,block,key,title):
     row = ttk.Frame(block)
-    row.pack(fill="x",pady=w.app._px(2))
+    row.pack(fill="x",pady=w.app._px(1))
     name = w.names[key] = tk.StringVar(w.top)
     b = _button(w,row,title,lambda:w.choose(key),"Compact.TButton")
     b.configure(width=7)
@@ -32,7 +37,7 @@ def _input(w,block,key,title):
 
 def _sidebar(w,body):
     px = w.app._px
-    side = w.side = ttk.Frame(body,padding=px(14))
+    side = w.side = ttk.Frame(body,padding=(px(12),px(8)))
     side.grid(row=0,column=0,sticky="nsew",padx=(0,px(12)))
     title = ttk.Frame(side)
     title.pack(fill="x")
@@ -52,16 +57,16 @@ def _sidebar(w,body):
     for key,caption in (("A","A 原板"),("B","B 改板"),("shell","壳 STL"),("assembly","装配"),("cli","EDA")):
         _input(w,side,key,caption)
     ttk.Label(side,text="切换工况将重置输入文件和限制",style="Muted.TLabel").pack(anchor="w",pady=(px(3),0))
-    ttk.Separator(side).pack(fill="x",pady=px(10))
+    ttk.Frame(side,style="Rule.TFrame",height=px(1)).pack(fill="x",pady=px(8))
     ttk.Label(side,text="02　壳体限制　/　mm",style="Section.TLabel").pack(anchor="w")
     grid = ttk.Frame(side)
-    grid.pack(fill="x",pady=(px(6),px(8)))
+    grid.pack(fill="x",pady=(px(4),px(4)))
     w.entries = []
     for col,(label,var) in enumerate((("每侧附加预留",w.extra),("窗宽上限，可空",w.cap))):
         grid.columnconfigure(col,weight=1,uniform="fields")
         pad = (px(5) if col else 0,0 if col else px(5))
         ttk.Label(grid,text=label,style="Muted.TLabel").grid(row=0,column=col,padx=pad,sticky="w")
-        box = ttk.Entry(grid,textvariable=var,width=10,font=(FACE,10))
+        box = ttk.Entry(grid,textvariable=var,width=10,font=DIGITS,justify="right")
         box.grid(row=1,column=col,padx=pad,pady=(px(3),0),sticky="ew")
         w.controls.append(box)
         w.entries.append(box)
@@ -119,7 +124,7 @@ def _preview(w,body):
                               wraplength=px(604),width=1)
     w.explanation.grid(row=5,sticky="ew",pady=(0,px(6)))
     w.explanation.bind("<Configure>",lambda e:w.explanation.configure(wraplength=max(px(480),e.width-px(2))))
-    ttk.Separator(right).grid(row=6,sticky="ew",pady=(px(3),px(7)))
+    ttk.Frame(right,style="Rule.TFrame",height=px(1)).grid(row=6,sticky="ew",pady=(px(4),px(8)))
     meta = ttk.Frame(right)
     meta.grid(row=7,sticky="ew")
     ttk.Label(meta,text="04　复核明细",style="Section.TLabel").pack(side="left")
@@ -156,7 +161,7 @@ def build(w):
     if w.app.brand is not None:
         ttk.Label(header,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,px(9)))
     ttk.Label(header,text="共壳设计",style="Title.TLabel").pack(side="left")
-    foot = ttk.Frame(top,padding=(px(13),px(9)))
+    foot = ttk.Frame(top,padding=(px(12),px(8)))
     controls(w,header,foot)
     w.subtitle = ttk.Label(header,text="两版 PCB　/　一款直壁壳　/　前窗试件",style="Subtitle.TLabel")
     w.subtitle.pack(side="left",padx=px(14))

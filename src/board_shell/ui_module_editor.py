@@ -6,6 +6,8 @@ from tkinter import ttk, filedialog
 import re
 
 from .core import ValidationError
+from .ui_icons import decorate
+from .ui_theme import DIGITS, UNIT, INSET, LINE
 from .module_import import inspect_module
 from .module_library import KINDS, pattern, vec, val, box2
 from .ui_theme import BLUE, GREEN, RED, AMBER, INK, MUTED, WASH, NAVY, WHITE, FACE, BLUE_BG
@@ -55,22 +57,24 @@ class Editor:
         title=("修正选中件" if editing else "导入工程元件") if commit else ("编辑元件" if editing else "新增元件")
         ttk.Label(header,text=title,style="Title.TLabel").pack(side="left")
         self.save_button=button(header,"保存到我的元件库",self.save,"Action.","right")
-        self.scan_button=button(header,"识别 STEP / STL / DXF",self.open_file,"Tint.","right")
+        decorate(self.save_button,"check" if commit else "save",px,WHITE)
+        self.scan_button=button(header,"识别 STEP / STL / DXF",self.open_file,"Nav.","right")
+        decorate(self.scan_button,"open",px,WHITE)
         ttk.Combobox(header,textvariable=self.axis,values=list("ZXY"),state="readonly",width=3).pack(side="right")
         ttk.Label(header,text="识别轴  ",style="Nav.TLabel").pack(side="right")
         self.message=ttk.Label(f,textvariable=self.status,style="Status.TLabel",padding=px(7),anchor="w")
         self.message.pack(side="bottom",fill="x")
         self.message.bind("<Configure>",lambda e:self.message.configure(wraplength=max(e.width-16,380)))
         content=ttk.Frame(f,style="Ground.TFrame")
-        content.pack(fill="both",expand=True,pady=(px(8),0))
+        content.pack(fill="both",expand=True,padx=px(INSET),pady=(px(INSET),0))
         content.columnconfigure(0,weight=4,uniform="editor")
         content.columnconfigure(1,weight=6,uniform="editor")
         content.rowconfigure(0,weight=1)
-        panel=ttk.Frame(content,padding=px(13))
-        panel.grid(row=0,column=0,sticky="nsew",padx=(0,px(8)))
-        self.right=right=ttk.Frame(content,padding=px(13))
+        panel=ttk.Frame(content,padding=px(INSET))
+        panel.grid(row=0,column=0,sticky="nsew",padx=(0,px(INSET)))
+        self.right=right=ttk.Frame(content,padding=px(INSET))
         right.grid(row=0,column=1,sticky="nsew")
-        ttk.Label(panel,text="01   元件参数    ·    mm",style="Section.TLabel").pack(anchor="w")
+        ttk.Label(panel,text="01    安装包络    /    mm",style="Section.TLabel").pack(anchor="w")
         def line(label,values):
             band=ttk.Frame(panel)
             band.pack(fill="x",pady=px(3))
@@ -80,7 +84,11 @@ class Editor:
                 if key=="kind":
                     entry=ttk.Combobox(band,textvariable=variable,values=list(KINDS.values()),state="readonly",width=8)
                 else:
-                    entry=ttk.Entry(band,textvariable=variable,width=5)
+                    numeric=key in ("u","v","d","flow")
+                    entry=ttk.Entry(band,textvariable=variable,width=5,font=DIGITS if numeric else "TkTextFont",
+                                    justify="right" if numeric else "left")
+                    if key=="flow":
+                        self.flow_entry=entry
                 entry.pack(side="left",fill="x",expand=True,padx=(px(2),0))
                 if key=="id" and self.original:
                     entry.state(["readonly"])
@@ -88,10 +96,14 @@ class Editor:
         p=deepcopy(item or dict(name="",kind="other",size=[40,40,10],source="自主设计，按输入尺寸验证。"))
         line("编号 · 类别",[("id",self.original or ""),("kind",KINDS[p["kind"]])])
         line("名称",[("name",p["name"])])
-        line("宽 · 高 · 深",[ (k,f"{n:g}") for k,n in zip("uvd",p["size"])])
+        line("宽 · 高 · 深",[ (k,fmt([n])) for k,n in zip("uvd",p["size"])])
         line("风量 m³/h",[("flow",str(p.get("free_air_m3h",0)))])
         line("尺寸依据",[("source",p["source"])])
-        ttk.Label(panel,text="外形按内侧包络。仅风扇使用风量，0 表示未知。",style="Muted.TLabel").pack(anchor="w")
+        def update_flow(*_):
+            self.flow_entry.state(["!disabled" if self.vars["kind"].get()==KINDS["fan"] else "disabled"])
+        self.vars["kind"].trace_add("write",update_flow)
+        update_flow()
+        ttk.Label(panel,text="深度从面板向内量。风扇自由风量未知时填 0。",style="Muted.TLabel").pack(anchor="w")
         self.canvas=tk.Canvas(panel,bg=WASH,highlightthickness=0,width=10,height=40)
         self.canvas.pack(fill="both",expand=True,pady=px(7))
         self.canvas.bind("<Configure>",self.preview)
@@ -99,29 +111,32 @@ class Editor:
         every.pack(fill="x")
         ttk.Label(every,text="孔距 U × V × Ø",style="Muted.TLabel").pack(side="left")
         self.array_button=button(every,"加四角孔",self.corners,"Tint.","right")
-        ttk.Entry(every,width=8,textvariable=self.pitch).pack(fill="x",expand=True,padx=px(5))
-        ttk.Label(right,text="02   确认安装孔、开窗与接线空间",style="Section.TLabel").pack(anchor="w")
-        ttk.Label(right,text="选择行后可修改用途。模型识别的圆形先列为待确认，未选用的可移除。",style="Muted.TLabel").pack(anchor="w",pady=px(5))
+        ttk.Entry(every,width=8,textvariable=self.pitch,font=DIGITS).pack(fill="x",expand=True,padx=px(5))
+        ttk.Label(right,text="02    安装孔、开窗与接线空间",style="Section.TLabel").pack(anchor="w")
+        ttk.Label(right,text="点图中编号或表格行核对用途。识别出的圆形需确认或移除。",style="Muted.TLabel").pack(anchor="w",pady=px(5))
         container=ttk.Frame(right)
         container.pack(fill="both",expand=True)
-        self.table=table=ttk.Treeview(container,show="headings",columns=("n","role","data"),height=4,selectmode="extended")
-        for key,title,w in (("n","#",42),("role","用途",86),("data","局部尺寸   /   mm",222)):
+        self.table=table=ttk.Treeview(container,show="headings",columns=("n","role","data"),height=4,selectmode="extended",
+                                   style="Measured.Treeview")
+        for key,title,w in (("n","序号",52),("role","用途",96),("data","局部坐标与尺寸    /    mm",224)):
             table.heading(key,text=title,anchor="w")
             table.column(key,width=px(w),minwidth=px(26),stretch=(key=="data"),anchor="w")
-        scroll=ttk.Scrollbar(container,orient="vertical",command=table.yview)
-        table.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right",fill="y")
-        table.pack(fill="both",expand=True)
-        for key,color in (("pending",AMBER),("hole",BLUE),("service",MUTED),("window",GREEN),("rect",GREEN)):
+        from .ui_theme import auto_scrollbar
+        container.rowconfigure(0,weight=1)
+        container.columnconfigure(0,weight=1)
+        table.grid(row=0,column=0,sticky="nsew")
+        auto_scrollbar(container,table)
+        auto_scrollbar(container,table,"horizontal",row=1,column=0)
+        for key,color in (("pending",AMBER),("hole",INK),("service",INK),("window",INK),("rect",INK)):
             table.tag_configure(key,foreground=color)
         table.bind("<<TreeviewSelect>>",self.select)
         actions=ttk.Frame(right)
         actions.pack(fill="x",pady=px(8))
-        self.all_holes=button(actions,"待确认全作孔",lambda:self.change("hole",True))
+        self.all_holes=button(actions,"待确认项全设为孔",lambda:self.change("hole",True))
         self.to_window=button(actions,"改为圆窗",lambda:self.change("window"))
         button(actions,"改为孔",lambda:self.change("hole"))
         button(actions,"移除选中",lambda:self.change(None),"Ghost.","right")
-        ttk.Separator(right).pack(fill="x",pady=px(4))
+        self.reset_button=button(actions,"还原",self.reset_row,"Tint.","right")
         ttk.Label(right,textvariable=self.hint,style="Muted.TLabel").pack(anchor="w",pady=px(4))
         bar=ttk.Frame(right)
         bar.pack(fill="x")
@@ -131,7 +146,7 @@ class Editor:
         self.update_hint()
         self.add_button=button(bar,"新增",lambda:self.edit(False),"Tint.","right")
         self.modify_button=button(bar,"改选中行",lambda:self.edit(True),"Compact.","right")
-        entry=ttk.Entry(bar,width=8,textvariable=self.value)
+        entry=ttk.Entry(bar,width=8,textvariable=self.value,font=DIGITS)
         entry.pack(fill="x",expand=True,padx=px(4))
         for group,role in (("holes","hole"),("cuts","window"),("service","service")):
             for h in p.get(group,[]):
@@ -149,21 +164,53 @@ class Editor:
         self.table.delete(*self.table.get_children())
         for i,(role,row) in enumerate(self.features):
             self.table.insert("","end",iid=str(i),values=(i+1,ROLES[role],fmt(row)),tags=(role,))
-        self.value.set("")
+        from tkinter.font import Font
+        font=Font(root=self.frame,font=DIGITS)
+        width=max([self.px(224),*(font.measure(fmt(row))+self.px(20) for _,row in self.features)])
+        self.table.column("data",minwidth=width)
         if index is not None:
             self.table.selection_set(str(index))
-            self.table.see(str(index))
-        self.preview()
+        self.read_selection()
 
-    def select(self,event=None):
-        sel=self.table.selection()
-        if len(sel)==1:
-            role,row=self.features[int(sel[0])]
+    def read_selection(self):
+        self.picked=self.table.selection()
+        if len(self.picked)==1:
+            role,row=self.features[int(self.picked[0])]
             self.mode.set(ROLES["hole" if role=="pending" else role])
             self.value.set(fmt(row))
+            self.table.see(self.picked[0])
+        else:
+            self.value.set("")
+        self.loaded=(self.mode.get(),self.value.get())
         self.preview()
 
+    def reset_row(self):
+        self.read_selection()
+        self.note("已还原当前行，特征表未改动。")
+
+    def has_draft(self):
+        mode,value=self.loaded
+        return self.value.get().strip()!=value or bool(value) and self.mode.get()!=mode
+
+    def guard_row(self):
+        if not self.has_draft():
+            return True
+        self.note("尺寸尚未写入。请先点“改选中行”或“新增”，也可点“还原”取消本次输入。",True)
+        return False
+
+    def select(self,event=None):
+        if self.table.selection()==self.picked:
+            return
+        if not self.guard_row():
+            self.table.selection_set(*self.picked)
+            if self.picked:
+                self.table.see(self.picked[0])
+            return
+        self.read_selection()
+
     def change(self,role,all_pending=False):
+        if not self.guard_row():
+            return
         picks={int(s) for s in self.table.selection()}
         if all_pending:
             picks={i for i,(k,_) in enumerate(self.features) if k=="pending"}
@@ -179,6 +226,8 @@ class Editor:
         self.note(f"已处理 {len(picks)} 项。请核对左侧预览并保存。")
 
     def corners(self):
+        if not self.guard_row():
+            return
         try:
             a,b,d=vec(numbers(self.pitch.get()),3,"孔距与孔径",.05,5000)
             if any((x,y) in [(p[0],p[1]) for k,p in self.features if k in ("hole","pending","window")]
@@ -198,6 +247,8 @@ class Editor:
                 sel=self.table.selection()
                 if len(sel)!=1:
                     raise ValidationError("修改时请只选一行。")
+                if self.has_draft() and sel!=self.picked:
+                    raise ValidationError("选中行已改变，请回到原行核对尺寸。")
                 self.features[int(sel[0])]=(role,data)
             else:
                 self.features.append((role,data))
@@ -207,6 +258,8 @@ class Editor:
             self.note(str(exc),True)
 
     def open_file(self):
+        if not self.guard_row():
+            return
         path=filedialog.askopenfilename(parent=self.frame,title="选取毫米单件。DXF 深度使用左侧输入值",
             filetypes=[("元件模型","*.step *.stp *.stl *.dxf")])
         if not path:
@@ -240,11 +293,8 @@ class Editor:
         try:
             if any(role=="pending" for role,_ in self.features):
                 raise ValidationError("还有待确认的圆形，请指定用途或移除。")
-            if self.value.get().strip():
-                sel=self.table.selection()
-                if len(sel)!=1 or self.features[int(sel[0])][0]!=choose(ROLES,self.mode.get()) or fmt(
-                        self.features[int(sel[0])][1])!=self.value.get().strip():
-                    raise ValidationError("有尺寸尚未写入特征表。请点新增或改选中行，再保存元件。")
+            if not self.guard_row():
+                return
             v={k:var.get().strip() for k,var in self.vars.items()}
             data=dict(id=v["id"],name=v["name"],kind=choose(KINDS,v["kind"]),size=[v[k] for k in "uvd"],
                       source=v["source"],holes=[],cuts=[],service=[])
@@ -278,17 +328,18 @@ class Editor:
         def coords(x,y,X,Y):
             return (cx+x*scale,cy-Y*scale,cx+X*scale,cy-y*scale)
         c.create_rectangle(*coords(-a/2,-b/2,a/2,b/2),fill=BLUE_BG,outline=BLUE,width=self.px(2))
-        c.create_line(8,cy,w-8,cy,fill="#99b4cd",dash=(4,4))
-        c.create_line(cx,5,cx,h-5,fill="#99b4cd",dash=(4,4))
-        colors=dict(pending=AMBER,hole=BLUE,window=GREEN,rect=GREEN,service=MUTED)
+        c.create_line(8,cy,w-8,cy,fill=LINE,dash=(4,4))
+        c.create_line(cx,5,cx,h-5,fill=LINE,dash=(4,4))
+        colors=dict(pending=AMBER,hole=MUTED,window=GREEN,rect=GREEN,service=MUTED)
         for i,(kind,row) in enumerate(self.features):
             rect=box2(row) if kind!="service" else (row[0],row[1],row[3],row[4])
             pen=c.create_oval if len(row)==3 else c.create_rectangle
             tag="s"+str(i)
-            color=RED if str(i) in self.table.selection() else colors[kind]
-            pen(*coords(*rect),fill=WHITE if kind!="service" else "",outline=color,
-                dash=(4,2) if kind=="service" else (),width=self.px(2),tags=tag)
+            selected=str(i) in self.table.selection()
+            color=BLUE if selected else colors[kind]
+            pen(*coords(*rect),fill=BLUE if selected and kind=="hole" else WHITE if kind!="service" else "",outline=color,
+                dash=(4,2) if kind=="service" else (),width=self.px(3 if selected else 2),tags=tag)
             x,y,X,Y=coords(*rect)
-            c.create_text((x+X)/2,y-self.px(3),anchor="s",text=str(i+1),fill=color,font=(FACE,8),tags=tag)
+            c.create_text((x+X)/2,y-self.px(3),anchor="s",text=str(i+1),fill=color,font=UNIT,tags=tag)
             c.tag_bind(tag,"<Button-1>",lambda e,j=i:self.table.selection_set(str(j)))
-        c.create_text(w-7,h-4,anchor="se",text=f"U × V    {a:g} × {b:g} mm",fill=NAVY,font=(FACE,9))
+        c.create_text(w-self.px(8),h-self.px(4),anchor="se",text=f"U × V    {fmt([a])} × {fmt([b])} mm",fill=NAVY,font=UNIT)

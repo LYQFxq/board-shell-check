@@ -114,7 +114,7 @@ class LayoutControls(unittest.TestCase):
         from board_shell.layout_export import replay_bundle
         w=open_layout(self.app)
         self.wait(w)
-        w.thermal_sample.invoke()
+        w.examples.invoke("散热案例")
         self.wait(w)
         self.assertIn("AFB0412VA",w.pick_part.get())
         self.assertEqual(w.notebook.select(),str(w.air))
@@ -175,7 +175,7 @@ class LayoutControls(unittest.TestCase):
         from board_shell.ui_layout import open_layout
         w=open_layout(self.app)
         self.wait(w)
-        w.thermal_sample.invoke()
+        w.examples.invoke("散热案例")
         self.wait(w)
         w.solve_button.invoke()
         self.wait(w)
@@ -185,12 +185,33 @@ class LayoutControls(unittest.TestCase):
         e.variant_buttons["150"].invoke()
         for k,v in dict(area_mm2=2400,factor=1.5,loss_pa_b=6).items():
             e.values[k].set(str(v))
+        e.chart.winfo_width=lambda:940
+        e.chart.winfo_height=lambda:410
+        e.plot()
+        self.assertEqual(len(e.chart.find_withtag("curve")),2)
+        self.assertEqual(len(e.chart.find_withtag("intersection")),1)
+        self.assertEqual(len(e.chart.find_withtag("demand")),2)
+        self.assertEqual(len(e.chart.find_withtag("actual")),2)
+        self.assertEqual(str(e.entries["speed_pct"].cget("justify")),"right")
         self.assertIn("85%",e.verdict.cget("text"))
+        e.values["loss_pa_b"].set("9")
+        self.assertEqual(len(e.chart.find_withtag("curve")),3)
+        self.assertEqual(len(e.chart.find_withtag("intersection")),2)
+        e.values["watts_b"].set("75")
+        self.assertEqual(len(e.chart.find_withtag("demand")),1)
+        self.assertEqual(len(e.chart.find_withtag("off_scale")),1)
+        e.values["watts_b"].set("nan")
+        for key in ("curve","intersection","actual","demand","off_scale"):
+            self.assertFalse(e.chart.find_withtag(key))
+        e.values["loss_pa_b"].set("6")
+        e.values["watts_b"].set("16.8")
         self.assertIn("93.9%",e.cards[1][2].cget("text"))
+        e.values["ambient_c"].set("30.123456789")
         e.save_button.invoke()
         self.assertIn("85% 转速有超温风险",w.air_text.get())
         w.thermal_button.invoke()
         e=w.editor
+        self.assertEqual(e.values["ambient_c"].get(),"30.123456789")
         e.values["speed_pct"].set("0")
         self.assertTrue(e.save_button.instate(["disabled"]))
         self.assertFalse(e.cards[1][2].cget("text"))

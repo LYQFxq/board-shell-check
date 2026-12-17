@@ -6,12 +6,14 @@ import struct
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
-GROUND, WHITE, INK, MUTED = "#edf2f7", "#ffffff", "#142d45", "#50687e"
-BORDER, BLUE, RED, GREEN = "#d8e2ed", "#1365bd", "#bb303b", "#087155"
-AMBER, NAVY, WASH = "#865306", "#112c46", "#f4f8fc"
-BLUE_BG, GREEN_BG, RED_BG, AMBER_BG = "#e7f1ff", "#e3f6ef", "#ffecef", "#fff1d6"
-LINE = "#bfcfde"
-FACE = "Microsoft YaHei UI"
+GROUND, WHITE, INK, MUTED = "#eef1f5", "#ffffff", "#172635", "#526477"
+BORDER, BLUE, RED, GREEN = "#e3e9ef", "#155fba", "#ad2935", "#116751"
+AMBER, NAVY, WASH = "#865309", "#15263b", "#f5f7fa"
+BLUE_BG, GREEN_BG, RED_BG, AMBER_BG = "#eaf2fc", "#eef6f3", "#fff0f0", "#fff5df"
+LINE = "#c7d1dc"
+FACE, LATIN, MONO = "Microsoft YaHei UI", "Segoe UI", "Consolas"
+DIGITS, UNIT = (MONO,11), (MONO,10)
+GRID, GUTTER, INSET, MARGIN = 4,8,12,16
 BODY, SMALL, BOLD = (FACE,10), (FACE,9), (FACE,10,"bold")
 
 
@@ -37,7 +39,7 @@ def brand_image(master, path, target):
 def _flat_tabs(app, style):
     """Keep native keyboard/mouse tab handling with a three-pixel selection line."""
     px = app._px
-    edge = px(3)
+    edge = px(2)
     width = edge*2+2
     def tile(bg, line):
         photo = tk.PhotoImage(master=app.root, width=width, height=width)
@@ -45,7 +47,7 @@ def _flat_tabs(app, style):
         photo.put(line, to=(0,width-edge,width,width))
         return photo
     normal, active, selected, focused = app.tab_images = (
-        tile(WHITE,WHITE), tile(WASH,LINE), tile(BLUE_BG,BLUE), tile("#dbeaff",NAVY))
+        tile(WHITE,WHITE), tile(WASH,LINE), tile(WHITE,BLUE), tile(BLUE_BG,BLUE))
     if "Workbench.tab" not in style.element_names():
         style.element_create("Workbench.tab", "image", normal,
                              ("selected","focus",focused), ("selected",selected), ("active",active),
@@ -54,7 +56,7 @@ def _flat_tabs(app, style):
         ("Notebook.padding", {"sticky":"nsew","children":[("Notebook.label", {"sticky":""})]})]})])
     style.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=0,
                     bordercolor=WHITE, lightcolor=WHITE, darkcolor=WHITE)
-    style.configure("TNotebook.Tab", padding=(px(14),px(5),px(14),px(7)), foreground=MUTED,
+    style.configure("TNotebook.Tab", padding=(px(12),px(6),px(12),px(8)), foreground=MUTED,
                     expand=0, font=BOLD, background=WHITE)
     style.map("TNotebook.Tab", expand=[("selected",0)],
               foreground=[("selected","#094e9b"),("active",INK)])
@@ -64,6 +66,7 @@ def install_theme(app):
     root, px = app.root, app._px
     for name in ("TkDefaultFont","TkTextFont","TkMenuFont"):
         tkfont.nametofont(name).configure(family=FACE, size=10)
+    tkfont.nametofont("TkFixedFont").configure(family=MONO,size=11)
     root.option_add("*TCombobox*Listbox.font", "TkTextFont")
     root.option_add("*TCombobox*Listbox.background", WHITE)
     root.option_add("*TCombobox*Listbox.selectBackground", BLUE)
@@ -78,11 +81,12 @@ def install_theme(app):
         ("Caption.",MUTED,WHITE,SMALL), ("File.",INK,WHITE,SMALL), ("Strong.",INK,WHITE,BOLD),
         ("Blue.",BLUE,WHITE,BOLD), ("Kicker.",BLUE,WHITE,(FACE,9,"bold")),
         ("Section.",INK,WHITE,(FACE,11,"bold")), ("Title.",WHITE,NAVY,(FACE,14,"bold")),
-        ("Subtitle.","#d1e3fa",NAVY,(FACE,12)), ("Version.","#aaceef",NAVY,SMALL),
+        ("Subtitle.","#d1e3fa",NAVY,(FACE,12)), ("Version.","#c6d3e2",NAVY,(LATIN,10)),
         ("Nav.",WHITE,NAVY,BODY), ("Result.",INK,WHITE,(FACE,16,"bold")),
         ("Status.",MUTED,GROUND,SMALL), ("Wash.",MUTED,WASH,SMALL),
         ("Hint.",INK,WASH,BODY), ("Subhead.",INK,WHITE,(FACE,13,"bold")),
-        ("Intro.",INK,WHITE,(FACE,20,"bold")), ("Alert.",AMBER,WHITE,BODY)):
+        ("English.",INK,WHITE,(LATIN,10)), ("Metric.",INK,WHITE,DIGITS),
+        ("Intro.",INK,WHITE,(FACE,18,"bold")), ("Alert.",AMBER,WHITE,BODY)):
         style.configure(name+"TLabel", foreground=fg, background=bg, font=font)
 
     def button(prefix,bg,fg,outline,hover,pressed,x,y,font=BODY,disabled=None):
@@ -94,16 +98,28 @@ def install_theme(app):
         style.map(name, background=fills, darkcolor=fills, lightcolor=fills,
                   bordercolor=[("disabled",disabled or WASH),("focus",fg),("active",hover),("!active",outline)],
                   relief=[("pressed","flat")], foreground=[("disabled","#718398" if not disabled else "#a8bbd0")])
-    button("",WHITE,INK,LINE,"#e6f0fc","#cce1fa",10,4)
-    button("Compact.",WHITE,BLUE,BORDER,BLUE_BG,"#cee0fb",8,3,SMALL)
-    button("Ghost.",WHITE,BLUE,WHITE,BLUE_BG,"#cde2fa",8,4)
-    button("Tint.",BLUE_BG,"#094f98",BLUE_BG,"#d6e8fe","#c4dbfa",11,4,BOLD)
-    button("Nav.","#1c3c5d",WHITE,"#365572","#32597e","#0f253c",12,5,BODY,NAVY)
-    button("Primary.",BLUE,WHITE,BLUE,"#0755a9","#063e81",14,8,(FACE,11,"bold"))
-    button("Action.",BLUE,WHITE,BLUE,"#0857ae","#063e81",12,5,BOLD)
-    for name, fg, bg in (("Pass.",GREEN,GREEN_BG),("Fail.",RED,RED_BG),("Warn.",AMBER,AMBER_BG),
+    button("",WASH,INK,WASH,"#e6edf6","#dbe7f4",10,4)
+    button("Compact.",WHITE,INK,WHITE,WASH,"#dce8f6",8,4,SMALL)
+    button("Ghost.",WHITE,MUTED,WHITE,WASH,"#dce8f6",8,4)
+    button("Tint.",WASH,BLUE,WASH,"#e7eef6","#dbe8f8",10,4,BOLD)
+    button("Nav.",NAVY,WHITE,NAVY,"#263c55","#0d1e32",12,6,BODY,NAVY)
+    button("Primary.",BLUE,WHITE,BLUE,"#114f9c","#0c4082",16,8,(FACE,11,"bold"))
+    button("Action.",BLUE,WHITE,BLUE,"#114f9c","#0c4082",12,6,BOLD)
+    for axis in ("Horizontal","Vertical"):
+        style.configure(axis+".TSeparator",background=BORDER,lightcolor=BORDER,darkcolor=BORDER,bordercolor=BORDER)
+    from .ui_icons import icon
+    if "Workbench.drop" not in style.element_names():
+        style.element_create("Workbench.drop","image",icon(root,"down",MUTED,px(16)),sticky="e")
+    style.layout("TMenubutton",[("Menubutton.padding",{"sticky":"nsew","children":[
+        ("Workbench.drop",{"side":"right","sticky":""}),
+        ("Menubutton.focus",{"side":"left","sticky":"nswe","children":[
+            ("Menubutton.label",{"sticky":"nswe"})]})]})])
+    style.configure("TMenubutton",background=WASH,foreground=INK,font=SMALL,arrowsize=px(10),
+                    relief="flat",bordercolor=WASH,lightcolor=WASH,darkcolor=WASH,padding=(px(8),px(4)))
+    style.map("TMenubutton",background=[("active",BLUE_BG)],foreground=[("active",BLUE)])
+    for name, fg, bg in (("Pass.",INK,WASH),("Fail.",RED,RED_BG),("Warn.",AMBER,AMBER_BG),
                          ("Idle.",MUTED,WASH),("Active.",BLUE,BLUE_BG)):
-        button(name,bg,fg,bg,"#dbeafa","#cddff3",9,3,(FACE,9,"bold"))
+        button(name,bg,fg,bg,"#e3ecf6","#d3e5f9",8,4,SMALL)
     for name in ("TEntry","TCombobox"):
         style.configure(name, padding=(px(6),px(4)), bordercolor=LINE, lightcolor=WHITE, darkcolor=WHITE,
                         arrowsize=px(13),arrowcolor=MUTED,foreground=INK,fieldbackground=WHITE,background=WHITE)
@@ -112,11 +128,12 @@ def install_theme(app):
                   bordercolor=[("invalid",RED),("focus",BLUE),("active","#7fa7d5"),("disabled",BORDER)],
                   foreground=[("disabled","#748495"),("readonly",INK)])
     style.configure("Pair.TCombobox", padding=(px(5),px(2)))
+    style.configure("Measured.Treeview",font=DIGITS)
     style.configure("Treeview",background=WHITE,fieldbackground=WHITE,foreground=INK,
-                    rowheight=px(29),borderwidth=0,font=BODY, bordercolor=WHITE, lightcolor=WHITE, darkcolor=WHITE)
-    style.configure("Treeview.Heading",background=GROUND,foreground="#344f67",font=(FACE,9,"bold"),
-                    bordercolor=GROUND, lightcolor=GROUND,darkcolor=GROUND, padding=(px(4),px(5)), relief="flat")
-    style.map("Treeview",background=[("selected","#dcecff")],
+                    rowheight=px(30),borderwidth=0,font=BODY, bordercolor=WHITE, lightcolor=WHITE, darkcolor=WHITE)
+    style.configure("Treeview.Heading",background=WASH,foreground=MUTED,font=SMALL,
+                    bordercolor=WASH,lightcolor=WASH,darkcolor=WASH,padding=(px(4),px(6)),relief="flat")
+    style.map("Treeview",background=[("selected","#e1edfb")],
               foreground=[("selected","#103e72")], bordercolor=[("focus",BLUE)])
     style.map("Treeview.Heading",background=[("active",GROUND)],relief=[("active","flat")])
     style.configure("Horizontal.TProgressbar",background=BLUE,troughcolor=WHITE,bordercolor=WHITE,
@@ -137,13 +154,41 @@ def install_theme(app):
         style.configure(name, troughcolor=WASH, background="#b7c9da", bordercolor=WASH, arrowsize=px(12),
                         arrowcolor=MUTED, relief="flat", lightcolor=WASH, darkcolor=WASH,gripcount=0)
         style.map(name, background=[("active","#8da8bf")])
+    _checks(app,style)
     _flat_tabs(app,style)
     style.configure("TPanedwindow",background=GROUND)
     style.configure("Sash",sashthickness=px(6),sashpad=px(1),gripcount=2)
 
 
+def _checks(app,style):
+    """Keep the native keyboard/focus behaviour while replacing the old cross mark."""
+    from .ui_icons import icon
+    p=app._px
+    n=max(10,p(15))
+    def tile(fill,edge,mark=False):
+        image=tk.PhotoImage(master=app.root,width=n,height=n)
+        image.put(edge,to=(0,0,n,n))
+        d=max(1,p(1))
+        image.put(fill,to=(d,d,n-d,n-d))
+        if mark:
+            stamp=icon(app.root,"check",WHITE,n)
+            image.tk.call(str(image),"copy",str(stamp),"-compositingrule","overlay")
+        return image
+    off,on,hover,disabled,disabled_on=app.check_images=(
+        tile(WHITE,"#95a5b7"),tile(BLUE,BLUE,True),tile(BLUE_BG,BLUE),
+        tile(WASH,BORDER),tile("#708296","#708296",True))
+    if "Workbench.indicator" not in style.element_names():
+        style.element_create("Workbench.indicator","image",off,("disabled","selected",disabled_on),
+                             ("disabled",disabled),("selected",on),("active",hover),sticky="w")
+    style.layout("TCheckbutton",[("Checkbutton.padding",{"sticky":"nswe","children":[
+        ("Workbench.indicator",{"side":"left","sticky":""}),
+        ("Checkbutton.focus",{"side":"left","sticky":"nswe","children":[
+            ("Checkbutton.label",{"sticky":"nswe"})]})]})])
+    style.configure("TCheckbutton",padding=(0,p(2)),focuscolor=BLUE,focusthickness=p(2))
+
+
 def color_rows(table):
-    for tag, fg, bg in (("fail",RED,RED_BG),("incomplete",AMBER,AMBER_BG),("resolved",GREEN,GREEN_BG),
+    for tag, fg, bg in (("fail",RED,RED_BG),("incomplete",AMBER,AMBER_BG),("resolved",INK,WHITE),
                         ("alternate",INK,"#f7fafd")):
         table.tag_configure(tag,foreground=fg,background=bg)
 

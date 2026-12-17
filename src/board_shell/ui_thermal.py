@@ -6,11 +6,13 @@ from tkinter import filedialog, ttk
 
 from .layout_project import make_plan
 from .ui_navigation import back_link, choice
+from .ui_module_editor import fmt
 from .module_library import val
 from .thermal import (FLAGS, FILTERS, estimate, read_fan_csv, advice, comparison,
                       loss_advice, speed_advice, upper_limit)
-from .thermal_view import COLORS, axes, series, value
-from .ui_theme import BLUE, MUTED, AMBER, RED, INK, WASH, BORDER, FACE, WHITE
+from .thermal_view import (COLORS, axes, series, value, curve_labels, flow_track, flow_label, visible_paths)
+from .ui_icons import decorate
+from .ui_theme import BLUE, MUTED, AMBER, RED, INK, BORDER, FACE, WHITE, DIGITS, UNIT, LATIN, LINE
 
 
 class ThermalPage:
@@ -29,14 +31,16 @@ class ThermalPage:
         p=self.px
         self.frame=root=ttk.Frame(owner.top,style="Ground.TFrame")
         root.pack(fill="both",expand=True)
-        nav=ttk.Frame(root,style="Nav.TFrame",padding=(p(14),p(9)))
+        nav=ttk.Frame(root,style="Nav.TFrame",padding=(p(16),p(8)))
         nav.pack(fill="x")
         back_link(self,nav,owner.cancel_editor,p)
         ttk.Label(nav,text="风阻与温升",style="Title.TLabel").pack(side="left",padx=(0,p(15)))
         self.save_button=ttk.Button(nav,text="应用到方案",style="Action.TButton",command=self.apply)
+        decorate(self.save_button,"check",p,WHITE)
         self.save_button.pack(side="right")
         self.import_button=ttk.Button(nav,text="导入风扇曲线 CSV",style="Nav.TButton",command=self.import_csv)
-        self.import_button.pack(side="right",padx=(p(6),p(8)))
+        decorate(self.import_button,"open",p,WHITE)
+        self.import_button.pack(side="right",padx=p(8))
         ttk.Label(nav,text=f'{fan["id"]}   /   {self.part["name"]}   ·   原曲线自由风量 {cooling["free_air_m3h"]:g} m³/h',
                   style="Version.TLabel").pack(side="left")
         self.status=ttk.Label(root,style="Status.TLabel",width=4)
@@ -44,8 +48,8 @@ class ThermalPage:
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=max(200,e.width-p(8))))
         body=ttk.Frame(root,style="Ground.TFrame",padding=(p(12),p(12),p(12),0))
         body.pack(fill="both",expand=True)
-        left=ttk.Frame(body,padding=(p(14),p(8)))
-        left.pack(side="left",fill="y",padx=(0,p(10)))
+        left=ttk.Frame(body,padding=(p(16),p(8)))
+        left.pack(side="left",fill="y",padx=(0,p(12)))
         left.columnconfigure(1,weight=1)
         row=0
         def heading(text):
@@ -54,10 +58,10 @@ class ThermalPage:
             row+=1
         def field(k,label,num):
             nonlocal row
-            var=self.values[k]=tk.StringVar(root,str(num) if k=="media" else f"{num:g}")
+            var=self.values[k]=tk.StringVar(root,str(num) if k=="media" else fmt([num]))
             ttk.Label(left,text=label,style="Sheet.TLabel",width=15).grid(row=row,column=0,sticky="w")
             entry=(ttk.Combobox(left,state="readonly",textvariable=var,values=[t[0] for t in FILTERS.values()],width=14)
-                   if k=="media" else ttk.Entry(left,width=12,textvariable=var))
+                   if k=="media" else ttk.Entry(left,width=12,textvariable=var,font=DIGITS,justify="right"))
             entry.grid(row=row,column=1,sticky="ew",pady=p(1))
             self.entries[k]=entry
             row+=1
@@ -103,7 +107,7 @@ class ThermalPage:
         right.pack(fill="both",expand=True)
         head=ttk.Frame(right)
         head.pack(fill="x")
-        ttk.Label(head,style="Section.TLabel",text="装机工作点  /  估算").pack(side="left")
+        ttk.Label(head,style="Section.TLabel",text="装机工作点与需求风量  /  估算").pack(side="left")
         self.verdict=ttk.Label(head,style="Strong.TLabel")
         self.verdict.pack(side="right")
         self.cards=[None]*(2 if self.dual else 1)
@@ -123,10 +127,11 @@ class ThermalPage:
             band.pack(side="bottom",fill="x",pady=(p(6),0))
             strip=ttk.Frame(band,style="Wash.TFrame")
             strip.pack(fill="x")
-            title=ttk.Label(strip,style="Hint.TLabel",font=(FACE,11,"bold"),foreground=COLORS[i+1])
-            title.pack(side="left")
+            title=ttk.Label(strip,style="Hint.TLabel",font=(FACE,10,"bold"),foreground=INK,width=3)
             flag=ttk.Label(strip,style="Hint.TLabel",font=(FACE,10,"bold"))
             flag.pack(side="right")
+            title.pack(side="left",fill="x",expand=True)
+            title.bind("<Configure>",lambda e,t=title:t.configure(wraplength=max(180,e.width-p(4))))
             details=ttk.Label(band,style="Hint.TLabel",width=2)
             details.pack(fill="x",pady=(p(3),0))
             details.bind("<Configure>",lambda e,t=details:t.configure(wraplength=max(160,e.width-p(4))))
@@ -221,7 +226,7 @@ class ThermalPage:
             self.plot()
             return
         if not cases:
-            self.note("风量上限不能代替风扇曲线。需导入同型号、同电压的曲线，或返回排布打开「散热案例」。",AMBER)
+            self.note("风量上限不能代替风扇曲线。需导入同型号、同电压的曲线，或从「内置案例」载入散热案例。",AMBER)
             self.plot()
             return
         self.save_button.state(["!disabled"])
@@ -238,7 +243,8 @@ class ThermalPage:
         for row,(headline,tag,detail) in zip(cases,self.cards):
             key=row["board"]
             geom=self.vent["projection_pct"][key]
-            headline.configure(text=f'{key}   ·   {row["watts"]:g} W      {value(row["flow_m3h"])} / 需 {row["required_m3h"]:.2f} m³/h      温升 {value(row["rise_k"])} K')
+            headline.configure(text=f'{key}   {row["watts"]:g} W     需 {value(row["required_m3h"],3)}    装机 {value(row["flow_m3h"],3)}    '
+                                    f'{flow_label(row)} m³/h     温升 {value(row["rise_k"])} K')
             tag.configure(text=FLAGS[row["status"]],foreground=tone(row["status"]))
             if row["flow_m3h"] is None:
                 detail.configure(text="面速将超过 2.5 m/s。请增大有效面积或补充滤棉压降数据。")
@@ -254,7 +260,7 @@ class ThermalPage:
                                  f'排风 {row["exhaust_c"]:.1f} °C   {label} {margin} K   ·   {advice(row)}   ·   {loss_advice(row)}\n'
                                  f'{capacity}   ·   {speed_advice(row)}   ·   对照 {alt["speed_pct"]:g}% 转速 {temp}')
         ports="   ".join(f'{o["id"]} {o["area_mm2"]:.0f} mm² / 投影 {max(o["projection_pct"].values()):.1f}%' for o in self.vent["intakes"][:3])
-        self.foot.configure(text=(ports or "未绑定进风框，图纸面积未核")+"   ·   投影仅作几何提示，回流与器件热点需另测。\n"+result["source"])
+        self.foot.configure(text=(ports or "未绑定进风框，图纸面积未核")+"   ·   风量差按原值计算，投影仅示占位，回流与热点待测。\n"+result["source"])
         self.note("按同风扇相似定律估算，转速比与 PWM 占空比不同。热负荷保持输入值。低转速能否稳定运行、实际风量和温升需实测。")
         if not self.owner.report["passed"]:
             self.note("当前仍有机械冲突。此处只比较热工况，返回后请先完成排位。",AMBER)
@@ -272,33 +278,59 @@ class ThermalPage:
         w,h=c.winfo_width(),c.winfo_height()
         if w<p(210) or h<p(90):
             return
-        def text(x,y,word,anchor="center",color=MUTED):
-            c.create_text(x,y,anchor=anchor,text=word,fill=color,font=(FACE,9))
+        def text(x,y,word,anchor="center",color=MUTED,font=(FACE,9),tag="label"):
+            c.create_text(x,y,anchor=anchor,text=word,fill=color,font=font,tags=(tag,))
         data=self.result
         if not data or not data["cases"]:
             text(w/2,h/2,"输入有效参数后显示曲线" if not data else "外贴有效面积超过开窗上限" if data["status"]=="opening" else "需要同型号风扇的静压曲线")
             return
         X,Y=axes(data)
-        L,R,T,B=p(44),w-p(48),p(33),h-p(28)
+        tracks=h>=p(148)
+        count=len(data["cases"])
+        L,R,T=p(44),w-p(50),p(32)
+        B=h-p(28+count*20 if tracks else 28)
         x=lambda q:L+(R-L)*q/X[-1]
         y=lambda pressure:B-(B-T)*pressure/Y[-1]
-        text(0,p(11),"Pa","w")
-        text(w-p(2),B+p(15),"m³/h","e")
-        for i,label in enumerate([f'风扇 {data["settings"]["speed_pct"]:g}%']+[r["board"]+" 风阻" for r in data["cases"]]):
-            text(L+p(118)*i,p(11),"●  "+label,"w",COLORS[i])
+        text(0,p(11),"Pa","w",font=(LATIN,9))
+        text(w-p(2),B+p(14),"m³/h","e",font=(LATIN,9))
+        for i,label in enumerate(curve_labels(data)):
+            xx=L+p(108)*i
+            options=dict(dash=(p(6),p(4))) if i==2 else {}
+            c.create_line(xx,p(11),xx+p(22),p(11),fill=COLORS[i],width=p(2),**options)
+            text(xx+p(28),p(11),label,"w",INK,tag="curve_label")
+        if tracks and w>=p(535):
+            text(R,p(11),"竖线为需求   圆点为装机风量","e")
         for n in X:
             c.create_line(x(n),T,x(n),B,fill=BORDER)
-            text(x(n),B+p(15),f"{n:g}")
-        for n in Y:
+            text(x(n),B+p(14),f"{n:g}",font=UNIT)
+        for i,n in enumerate(Y):
+            if i and i<len(Y)-1 and (B-T)/(len(Y)-1)<p(18) and i%2:
+                continue
             c.create_line(L,y(n),R,y(n),fill=BORDER)
-            text(L-p(7),y(n),f"{n:g}","e")
+            text(L-p(7),y(n),f"{n:g}","e",font=UNIT)
         for i,(color,pts,mark) in enumerate(series(data,Y[-1])):
-            options=dict(dash=(p(6),p(3))) if i==2 else {}
-            c.create_line(*[a for q,dp in pts for a in (x(q),y(dp))],width=p(2.5),fill=color,**options)
+            options=dict(dash=(p(6),p(4))) if i==2 else {}
+            c.create_line(*[a for q,dp in pts for a in (x(q),y(dp))],width=p(2),fill=color,tags=("curve",),**options)
             if mark:
-                u,v,r=x(mark[0]),y(mark[1]),p(6) if i==1 else p(4)
-                c.create_line(u,v,u,B,fill=color,dash=(4,3))
-                c.create_oval(u-r,v-r,u+r,v+r,outline=WHITE,width=p(1),fill=color)
+                u,v,r=x(mark[0]),y(mark[1]),p(5) if i==1 else p(4)
+                c.create_line(u,v,u,B,fill=color,dash=(p(4),p(3)))
+                c.create_oval(u-r,v-r,u+r,v+r,outline=WHITE,width=p(1),fill=color,tags=("intersection",))
+        if tracks:
+            for i,row in enumerate(data["cases"]):
+                demand,actual,_=flow_track(row)
+                cy=B+p(36+i*20)
+                color=COLORS[min(i+1,len(visible_paths(data)))]
+                text(L-p(7),cy,row["board"],"e",INK)
+                c.create_line(L,cy,R,cy,fill=LINE)
+                if actual is not None:
+                    u,r=x(actual),p(4)
+                    c.create_line(L,cy,u,cy,fill=color,width=p(2))
+                    c.create_oval(u-r,cy-r,u+r,cy+r,fill=color,outline=WHITE,tags=("actual",))
+                if demand is not None:
+                    u=x(demand)
+                    c.create_line(u,cy-p(7),u,cy+p(7),fill=INK,width=p(2),tags=("demand",))
+                else:
+                    text(R+p(4),cy,"超范围","w",AMBER,tag="off_scale")
 
     def apply(self):
         self.refresh()

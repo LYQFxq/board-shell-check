@@ -170,7 +170,7 @@ class DesignActions(MoveActions):
         if self.dirty:
             text, color = "孔窗待复核，请先应用修改", AMBER
         elif not view:
-            text, color = "要复用原壳，先把原排布设为基准。", MUTED
+            text, color = "未设旧壳基准 · 仅校核当前排布", MUTED
         else:
             status = view["status"]
             text = ("必须沿用 · " if view["rules"].get("required") else "") + "旧壳孔窗" + LABELS[status]
@@ -179,5 +179,7 @@ class DesignActions(MoveActions):
             else:
                 text += f'   ·   {len(view["rows"])} 处'
             color = {"change": RED, "ok": GREEN}.get(status, AMBER)
+        if self.proposal and not self.dirty:
+            text = "当前表格 · " + text
         self.reuse_text.set(text)
         self.reuse_label.configure(foreground=color)

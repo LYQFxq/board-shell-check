@@ -11,7 +11,12 @@ from .thermal_view import report_section
 
 
 def n(raw):
-    return "—" if raw is None else f"{raw:.3f}".rstrip("0").rstrip(".")
+    if raw is None:
+        return "—"
+    if abs(raw)<.0005:
+        from .layout import EPS
+        return "0" if abs(raw)<=EPS else f"{raw:.4g}"
+    return f"{raw:.3f}".rstrip("0").rstrip(".")
 
 
 def seq(items):
@@ -19,9 +24,22 @@ def seq(items):
 
 
 def table(headers,rows):
+    labels=headers.split()
     def cells(tag,values):
-        return "<tr>"+"".join(f"<{tag}>{escape(str(t))}</{tag}>" for t in values)+"</tr>"
-    return ('<div class="scroll"><table><thead>'+cells("th",headers.split())+'</thead><tbody>'+
+        line=[]
+        for i,value in enumerate(values):
+            text=str(value)
+            attrs=""
+            if tag=="td":
+                label=labels[i] if i<len(labels) else "值"
+                attrs=f' data-label="{escape(label)}"'
+                if any(a.isdigit() for a in text) and all(a in "0123456789. +%−-×°" for a in text):
+                    attrs+=' class="metric"'
+                elif text in ("需改","待核"):
+                    attrs+=' class="change"' if text=="需改" else ' class="pending"'
+            line.append(f"<{tag}{attrs}>{escape(text)}</{tag}>")
+        return "<tr>"+"".join(line)+"</tr>"
+    return ('<div class="scroll"><table><thead>'+cells("th",labels)+'</thead><tbody>'+
             "".join(cells("td",row) for row in rows)+"</tbody></table></div>")
 
 
@@ -78,51 +96,97 @@ def chart(scene,report,face):
 
 
 STYLE="""
-*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:#183550;font:15px/1.65 "Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
-main{margin:auto;max-width:1130px;padding:30px 16px}header{background:#102e48;color:white;border-radius:12px;padding:28px}
-header p{color:#d1e5fa}h1,h2,p{margin:0 0 .6em}h1{font-size:28px;letter-spacing:.5px}h2{font-size:19px}
-section{margin:16px 0;background:white;padding:22px;border-radius:11px;border:1px solid #dae4ee;break-inside:avoid}
+*{box-sizing:border-box}body{margin:0;background:#eef1f5;color:#172635;font:15px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{margin:auto;max-width:1152px;padding:24px 16px}header{background:#15263b;color:white;border-radius:8px;padding:24px}
+header p{color:#d1e5fa}h1,h2,p{margin:0 0 .6em}h1{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 24px;font-size:28px;letter-spacing:.5px}
+h1 .counts{display:flex;flex-wrap:wrap;gap:0 20px;font-variant-numeric:tabular-nums}
+.counts>*{white-space:nowrap}h2{font-size:19px}
+section{margin:16px 0;background:white;padding:24px;border-radius:8px;break-inside:avoid}
 .kicker{font-size:13px;letter-spacing:2px;font-weight:bold;color:#a1d8fc}strong{color:#75dfc3}.negative{color:#ffafac}
 p,td,small{overflow-wrap:anywhere}.chips{display:flex;gap:12px;flex-wrap:wrap}.chips b{flex:1;min-width:130px;padding:12px;background:#204664;border-radius:6px}
-a{color:#145fac;text-decoration:none;font-weight:600}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:9px 11px;border-bottom:1px solid #e1eaf2;max-width:35em}
-th{background:#e9f1fa;color:#325379;white-space:nowrap}tr:nth-child(2n){background:#f8fafc}.scroll{overflow:auto}
+a{color:#145fac;text-decoration:none;font-weight:600}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #e1eaf2;max-width:35em}
+th{background:#f5f7fa;color:#526477;white-space:nowrap}
+td.metric{font:15px Consolas,monospace;text-align:right;white-space:nowrap;overflow-wrap:normal}
+@media(max-width:700px){section,header{padding:12px}section{margin:8px 0}main{padding:8px}h1{font-size:22px}}
+tr:nth-child(2n){background:#f8fafc}.scroll{overflow:auto}
 small,label{color:#526980;font-size:13px}label{margin-right:20px;cursor:pointer}.notice{border-left:4px solid #d4992a;background:#fff8e9;padding:12px}
-svg{display:block;width:100%;background:#f6f9fc;margin:12px auto;border-radius:9px}
+svg{display:block;width:100%;background:#f5f7fa;margin:12px auto;border-radius:4px}
 svg rect,svg circle{stroke-width:1.8;fill:none;stroke:#8a9db2}.boundary{stroke:#415a72;fill:#fff}.target{stroke-width:1;fill:#8194a715;stroke:#9faebb}.vA{stroke:#7baacc}.vB{stroke:#8b75a9;stroke-dasharray:6 4}
 .body{fill:#136bc122;stroke:#1964b1}.bad{fill:#b9213322;stroke:#b22e3c}.service,.prior{stroke-dasharray:6 4;stroke:#c6872b}.service{fill:#efa12c22}
 .hole,.cut{stroke:#166ccd;fill:#fff}.cut{stroke:#07816d;fill:#e1f6ee}.protected{stroke:#993592}.prior{stroke-width:2}
 svg text{font:600 16px 'Microsoft YaHei UI',sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4;fill:#183550}
 .prior-service{stroke:#8542a1;stroke-dasharray:8 5;stroke-width:2.4;fill:none}
 #a:not(:checked)~section .vA,#b:not(:checked)~section .vB,#p:not(:checked)~section .prior,#p:not(:checked)~section .prior-service{display:none}
-input{accent-color:#146ec6;margin-top:22px} @media print{body{background:#fff}main{padding:0}header{color:#132e48;background:white}header p,.kicker,strong,.negative{color:#14304b}.chips b{background:#eef3f8}.scroll{overflow:visible}td,th{padding:4px;font-size:10px}tr{break-inside:avoid}}
+input{accent-color:#146ec6;margin-top:22px} @media print{body{background:#fff}main{padding:0}header{color:#132e48;background:white}header p,.kicker,strong,.negative{color:#14304b}.chips b{background:#eef3f8}.scroll{overflow:visible}td,th,td.metric{padding:4px;font-size:10px}tr{break-inside:avoid}}
+td.change{color:#ad2935;font-weight:bold;white-space:nowrap}td.pending{color:#865309;white-space:nowrap}
+.chips b{font-variant-numeric:tabular-nums}header p:last-of-type{margin:12px 0 16px}
+h2 a{font-size:15px}h2,h3{break-after:avoid}nav{display:flex;gap:8px 20px;flex-wrap:wrap;margin:16px 0 0}
+nav a{font-size:14px}a:focus-visible,.figure:focus-visible{outline:2px solid #155fba;outline-offset:2px}
+section:target h2{color:#155fba}.figure{max-width:100%;overflow-x:auto;break-inside:avoid}
+.figure svg{min-width:756px}svg text{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}
+@media screen and (max-width:820px){
+  .figure:before{content:"左右滑动查看全图";font-size:13px;color:#526477}
+  table,tbody{display:block;width:100%}thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;padding:12px}
+  tbody td,tbody td.metric{display:grid;grid-template-columns:6.4em minmax(0,1fr);gap:8px;align-items:baseline;
+    border:0;min-width:0;max-width:none;padding:4px 0;text-align:left;white-space:normal;overflow-wrap:anywhere}
+  td:before{content:attr(data-label);color:#526477;font:13px/1.6 "Segoe UI","Microsoft YaHei UI",sans-serif}
+  td[data-label="依据"],td[data-label="下一步"],td[data-label="说明"],td[data-label="元件名称"]{grid-column:1/-1}
+  .chips{gap:8px}.chips b{padding:8px;font-size:14px}h2{font-size:18px}
+}
+@media screen and (max-width:610px){tbody tr{grid-template-columns:1fr;padding:12px 8px}h1{line-height:1.45;flex-direction:column}h1 .counts{font-size:19px;gap:0 16px}}
+@media print{nav{display:none}header,section{padding:12px 16px;margin:8px 0}
+section:first-of-type{break-inside:auto}h1{font-size:23px}h2{font-size:17px}
+header,p,small{font-size:12px;line-height:1.45}.chips b{padding:8px}
+td,th,td.metric{font-size:11px;line-height:1.42;padding:4px}
+.figure{overflow:visible}.figure svg{min-width:0}table{break-inside:auto}thead{display:table-header-group}}
 """
 
 
-def html(scene,plan,doc):
+def html(scene,plan,doc,actions=None):
     lib=catalog(plan["parts"])
     r=doc["result"]
     from .layout_reuse import output_allowed
+    from .design_review import HEADERS, handover
+    if actions is None:
+        actions=handover(scene,plan,r)
+    needs=sum(row[0]=="需改" for row in actions)
+    pending=sum(row[0]=="待核" for row in actions)
     ok=r["passed"]
     released=output_allowed(r)
     gap=r["rules"]
     members=r["members"]
-    text="已通过所列机械检查" if ok else f'有 {len(r["issues"])} 项需处理'
+    text="已通过所列机械检查" if ok else f'机械冲突 {len(r["issues"])} 项'
     reuse=r.get("reuse")
     if reuse:
         from .layout_reuse import LABELS as REUSE
         text=("当前排布净距符合" if ok else text)+"　·　旧壳孔窗"+REUSE[reuse["status"]]
     title="两版 PCB 共壳" if scene["kind"]=="dual" else "自由内腔"
     size=seq([b-a for a,b in zip(scene["box"],scene["box"][3:])])
+    status=(r.get("cooling") or {}).get("thermal",{}).get("status")
+    heat=FLAGS[status] if status else ("仅初筛" if r.get("cooling") else "未设置")
+    release="可出机械参考图" if released else "仅导出问题报告"
     page=['<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
           '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\'">',
           '<title>元件排布 · 机械复核</title><style>'+STYLE+'</style><main>',
           f'<header><p class="kicker">钣金协同工作台　/　板壳校核　v{doc["version"]}</p>',
-          f'<h1>{title}　·　<strong class="{"" if ok and (not reuse or reuse["status"]=="ok") else "negative"}">{text}</strong></h1>',
+          f'<h1>{title} <span class="counts"><strong class="{"negative" if needs else ""}">需改 {needs} 项</strong> <span>待核 {pending} 项</span></span></h1>',
+          f'<p>{text}　·　通风 {heat}　·　{release}</p>',
           f'<p>内腔 {size} mm　·　{len(members)} 个元件　·　安装基准沿装配坐标正向投影</p>',
           f'<div class="chips"><b>装配净距　{n(gap["gap"])} mm</b><b>侧壁预留　{n(gap["wall"])} mm</b>',
           f'<b>孔窗留边　{n(gap["web"])} mm</b><b>最小余量　{n(r["reserve"])} mm</b></div></header>']
+    directory_index=len(page)
+    navigation=[]
     def section(title,body):
-        page.append("<section><h2>"+title+"</h2>"+body+"</section>")
+        key=f"section-{len(navigation)+1}"
+        name=title.split("　/")[0].split("　·")[0]
+        navigation.append((key,name))
+        body=body.replace("<svg ",'<div class="figure" tabindex="0" role="group" aria-label="图形，可横向滚动"><svg ').replace("</svg>","</svg></div>")
+        page.append(f'<section id="{key}"><h2>'+title+"</h2>"+body+"</section>")
+    section('改版复核　/　<a href="改版复核.csv">交接清单</a>',
+            '<p>仅检查已录入的装配条件。扩窗按原面板逐处试算，保持其余旧孔窗不变。'
+            '未计制造公差与刀具。机械出图、通风估算和实物验收分开判断。</p>'+
+            table(HEADERS,actions))
     if reuse:
         rule=reuse["rules"]
         section('旧壳孔窗　/　<a href="旧壳孔窗复核.csv">CSV 表格 ↗</a>',
@@ -213,4 +277,7 @@ def html(scene,plan,doc):
     section("尺寸来源与适用范围",table("编号 包络mm 依据",[(p["id"],seq(p["size"]),p["source"]) for p in lib.values()])+
             "<p>"+escape(" ".join(scene["notes"]))+"</p><small>仅覆盖输入的包络、预留区与面板几何。装配顺序、线缆弯曲、紧固件、电气、热性能和整机实物待实测。</small>")
     page.append('<small>工作文件　<a href="plan.json">方案</a>　<a href="layout.json">复核数据与校验值</a></small></main></html>')
+    links="".join(f'<a href="#{key}">{escape(name)}</a>' for key,name in navigation
+                  if name in {"改版复核","旧壳孔窗","冲突清单","接线预留对比","风阻与温升","孔窗坐标","尺寸来源与适用范围"})
+    page.insert(directory_index,'<nav aria-label="报告目录">'+links+'</nav>')
     return "".join(page)

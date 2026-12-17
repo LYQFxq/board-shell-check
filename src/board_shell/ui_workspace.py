@@ -3,7 +3,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import __version__
-from .ui_theme import WHITE, INK, MUTED, WASH, FACE, brand_image
+from .ui_theme import WHITE, INK, MUTED, WASH, FACE, BLUE, GUTTER, INSET, MARGIN, brand_image
+from .ui_icons import decorate
 
 
 def command_bar(app):
@@ -12,21 +13,26 @@ def command_bar(app):
     from .ui_layout import open_layout
     from .ui_curve import open_curve
     from .ui_service import open_service
-    bar=ttk.Frame(app.root, style="Nav.TFrame", padding=(16,9))
+    bar=ttk.Frame(app.root, style="Nav.TFrame", padding=(MARGIN,GUTTER))
     bar.pack(fill="x")
     app.brand=brand_image(app.root,app.project_root/"assets"/"workbench.ico",app._px(32))
     if app.brand is not None:
-        ttk.Label(bar, image=app.brand,style="Nav.TLabel").pack(side="left",padx=(0,10))
+        ttk.Label(bar, image=app.brand,style="Nav.TLabel").pack(side="left",padx=(0,INSET))
     ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
-    tk.Frame(bar,bg="#527292",width=app._px(1),height=app._px(19)).pack(side="left",padx=15)
+    tk.Frame(bar,bg="#527292",width=app._px(1),height=app._px(19)).pack(side="left",padx=MARGIN)
     ttk.Label(bar,text="板壳校核",style="Subtitle.TLabel").pack(side="left")
-    ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=9)
+    ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=GUTTER)
+    glyphs={"设计工程":"layout","联动验证":"link","曲面试装":"curve","局部试打":"print","共壳设计":"joint"}
+    app.module_buttons={}
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),
                     ("复查旧报告",app._choose_reference),("局部试打",lambda:open_print(app)),
                     ("曲面试装",lambda:open_curve(app)),("设计工程",lambda:open_layout(app,sample="empty")),("共壳设计",lambda:open_study(app)),("联动验证",lambda:open_service(app))):
         btn=app._button(bar,text,fn,style="Nav.TButton")
-        btn.configure(padding=(app._px(8),app._px(5)))
-        btn.pack(side="right",padx=(5,0))
+        btn.configure(padding=(6,6),cursor="hand2")
+        if text in glyphs:
+            decorate(btn,glyphs[text],app._px,WHITE)
+        app.module_buttons[text]=btn
+        btn.pack(side="right",padx=(4,0))
         if text=="联动验证":
             app.service_button=btn
         if text=="曲面试装":
@@ -37,7 +43,7 @@ def command_bar(app):
 
 def section(parent,index,caption):
     band=ttk.Frame(parent)
-    ttk.Label(band,text=index,style="Blue.TLabel").pack(side="left",padx=(0,7))
+    ttk.Label(band,text=index,style="Blue.TLabel").pack(side="left",padx=(0,GUTTER))
     ttk.Label(band,text=caption,style="Section.TLabel").pack(side="left")
     return band
 
@@ -186,7 +192,7 @@ def start_panel(app):
     panel.grid(row=0,column=0,sticky="nsew")
     panel.columnconfigure(0,weight=1)
     panel.rowconfigure(0,weight=1)
-    intro=ttk.Frame(panel, style="Wash.TFrame",padding=(12,10))
+    intro=ttk.Frame(panel, style="Wash.TFrame",padding=(INSET,GUTTER))
     intro.grid(row=0,column=0,sticky="nsew")
     intro.rowconfigure(0,weight=1)
     intro.columnconfigure(0,weight=6,uniform="intro")
@@ -196,34 +202,36 @@ def start_panel(app):
     art.bind("<Configure>", lambda e:illustrate(art,e.width,e.height))
     message=ttk.Frame(intro,style="Wash.TFrame")
     message.grid(row=0,column=1,sticky="w",padx=(8,0))
-    ttk.Label(message,text="板壳装配预检",background=WASH,style="Blue.TLabel").pack(anchor="w")
-    ttk.Label(message,text="从一块 PCB 开始",background=WASH,style="Intro.TLabel").pack(anchor="w",pady=(6,10))
-    how=ttk.Label(message,style="Hint.TLabel",text="读取嘉立创 EDA 工程，叠合底板图纸或模型截面。\n确认孔位配对，再查板框、元件与壳体的间距。",
+    ttk.Label(message,text="嘉立创 EDA 专业版",background=WASH,style="Blue.TLabel").pack(anchor="w")
+    ttk.Label(message,text="PCB 与底板对位",background=WASH,style="Intro.TLabel").pack(anchor="w",pady=(GUTTER,INSET))
+    how=ttk.Label(message,style="Hint.TLabel",text="输入 1:1 毫米 DXF 或 STL 截面。\n按图纸设置原点、旋向和孔中心容差。",
                   justify="left",wraplength=app._px(320))
     how.pack(anchor="w")
     intro.bind("<Configure>",lambda e:how.configure(wraplength=max(160,round(e.width*5/11)-app._px(36))))
-    app._button(message,"选择 .eprj3 工程",lambda:app.choose_project(),style="Action.TButton").pack(anchor="w",pady=(18,6))
-    ttk.Label(message,text="通过本机 EDA 读取工程副本",style="Wash.TLabel").pack(anchor="w")
+    open_file=app._button(message,"打开 .eprj3",lambda:app.choose_project(),style="Action.TButton")
+    decorate(open_file,"open",app._px,WHITE).pack(anchor="w",pady=(MARGIN,GUTTER))
+    ttk.Label(message,text="只读原件，在副本中提取板框与孔位",style="Wash.TLabel").pack(anchor="w")
     caption=ttk.Frame(panel)
-    caption.grid(row=1,column=0,sticky="ew",pady=(16,9))
-    ttk.Label(caption,text="用样例试一遍",style="Section.TLabel").pack(side="left")
-    ttk.Label(caption,text="载入后读取孔位，确认配对再检查",style="Caption.TLabel").pack(side="left",padx=(12,0))
+    caption.grid(row=1,column=0,sticky="ew",pady=(MARGIN,GUTTER))
+    ttk.Label(caption,text="内置案例",style="Section.TLabel").pack(side="left")
+    ttk.Label(caption,text="下方为样件条件，载入后按实际读取结果判定",style="Caption.TLabel").pack(side="left",padx=(12,0))
     samples=ttk.Frame(panel)
     samples.grid(row=2,column=0,sticky="ew",pady=(0,5))
     app.sample_shortcuts={}
     valid={item["id"] for item in app.sample_cases}
     for key,text,description in (
-            ("h3-offset","H3 孔位偏移","观察两个孔中心的偏差"),
-            ("stl-right-v-notch","底板凹口越界","四孔对齐，板边仍可能越界"),
-            ("local-rib","加强筋与 C4 干涉","查看平面位置与高度重叠")):
+            ("h3-offset","H3 孔位偏移","沿 X 轴右移 2 mm"),
+            ("stl-right-v-notch","底板凹口越界","Z = −1.5 mm 截面 · 4 孔"),
+            ("local-rib","加强筋与 C4 干涉","比较加强筋与电容的 Z 向净距")):
         if key not in valid:
             continue
         index=len(app.sample_shortcuts)
         samples.columnconfigure(index,weight=1,uniform="demos")
         link=app._button(samples,text=text,style="Tint.TButton",command=lambda value=key:app.load_sample(value))
-        link.grid(row=0,column=index,sticky="ew",padx=(0,8))
+        decorate(link,("target","layers","box")[index],app._px,BLUE)
+        link.grid(row=0,column=index,sticky="ew",padx=(0,GUTTER))
         app.sample_shortcuts[key]=link
-        ttk.Label(samples,text=description,style="Caption.TLabel").grid(row=1,column=index,pady=(7,0),padx=(0,8))
+        ttk.Label(samples,text=description,style="Caption.TLabel").grid(row=1,column=index,pady=(GUTTER,0),padx=(0,GUTTER))
     app.plot_panes.grid_remove()
 
 

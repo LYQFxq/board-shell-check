@@ -4,7 +4,7 @@ from math import ceil, floor, log10
 
 from .thermal import FLAGS, FILTERS, advice, comparison, loss_advice, speed_advice, upper_limit
 
-COLORS = ("#1563b6", "#117962", "#bd4c1d")
+COLORS = ("#155fba", "#167163", "#705737")
 
 
 def value(v,digits=2):
@@ -24,9 +24,50 @@ def axes(data):
     return ([i*qs for i in range(ceil(qmax/qs)+1)],[i*ps for i in range(ceil(pmax/ps)+1)])
 
 
+def visible_paths(data):
+    """Only merge identical calculated paths, never similar rounded readouts."""
+    rows=data["cases"]
+    if len(rows)==2 and rows[0]["resistance"]==rows[1]["resistance"]:
+        return rows[:1]
+    return rows
+
+
+def curve_labels(data):
+    labels=[f'风扇 {data["settings"]["speed_pct"]:g}%']
+    paths=visible_paths(data)
+    if len(paths)<len(data["cases"]):
+        return labels+["A / B 风阻重合"]
+    return labels+[row["board"]+" 风阻" if row["board"]!="单机" else "系统风阻" for row in paths]
+
+
+def demand_position(row):
+    """Do not clamp a demand beyond either the fan or the filter data."""
+    target=row["required_m3h"]
+    return target if target<=row["resistance"][-1][0] else None
+
+
+def flow_label(row):
+    if row["flow_m3h"] is None:
+        return "待测"
+    delta=row["flow_m3h"]-row["required_m3h"]
+    if abs(delta)<1e-10:
+        return "持平"
+    return ("余 " if delta>0 else "缺 ")+value(abs(delta),3).lstrip("+")
+
+
+def flow_track(row):
+    """Common horizontal scale. Tick = demand, circle = operating point."""
+    q=demand_position(row)
+    actual=row["flow_m3h"]
+    title="需 "+value(row["required_m3h"],3)
+    if q is None:
+        title+="  超范围"
+    return q,actual,title
+
+
 def series(data,pmax):
     yield COLORS[0],data["curve"],None
-    for color,row in zip(COLORS[1:],data["cases"]):
+    for color,row in zip(COLORS[1:],visible_paths(data)):
         path=[]
         for q,p in row["resistance"]:
             if p>pmax:
@@ -39,16 +80,21 @@ def series(data,pmax):
 
 def svg(data):
     X,Y=axes(data)
-    x=lambda q: 76+834*q/X[-1]
+    x=lambda q: 76+734*q/X[-1]
     y=lambda p: 310-261*p/Y[-1]
-    parts=['<svg viewBox="0 0 1000 363" role="img" aria-label="风扇静压和系统阻力交点">',
-           '<text x="6" y="25">Pa</text><text x="933" y="337">m³/h</text>']
-    for i,txt in enumerate(["风扇静压"]+[r["board"]+" 版风阻" if r["board"]!="单机" else "系统风阻" for r in data["cases"]]):
-        parts.append(f'<text x="{320+170*i}" y="25" style="fill:{COLORS[i]}">● {txt}</text>')
+    height=363+32*len(data["cases"])
+    parts=[f'<svg viewBox="0 0 1000 {height}" role="img" aria-label="风扇静压和系统阻力交点，竖线为需求，圆点为装机风量">',
+           '<text x="6" y="25">Pa</text><text x="834" y="337">m³/h</text>',
+           '<text x="895" y="25" text-anchor="end">竖线为需求　圆点为装机风量</text>']
+    for i,txt in enumerate(curve_labels(data)):
+        xx=76+i*168
+        dash=' stroke-dasharray="7 5"' if i==2 else ''
+        parts.append(f'<path d="M{xx} 19h30" stroke="{COLORS[i]}" stroke-width="3"{dash}/>'
+                     f'<text x="{xx+39}" y="25">{escape(txt)}</text>')
     for q in X:
-        parts.append(f'<path d="M{x(q)} 49V310" stroke="#dce6ee"/><text text-anchor="middle" x="{x(q)}" y="338">{q:g}</text>')
+        parts.append(f'<path d="M{x(q)} 49V310" stroke="#e4e9ee"/><text text-anchor="middle" x="{x(q)}" y="338">{q:g}</text>')
     for p in Y:
-        parts.append(f'<path d="M76 {y(p)}H910" stroke="#dce6ee"/><text text-anchor="end" x="65" y="{y(p)+6}">{p:g}</text>')
+        parts.append(f'<path d="M76 {y(p)}H810" stroke="#e4e9ee"/><text text-anchor="end" x="65" y="{y(p)+6}">{p:g}</text>')
     for i,(color,path,mark) in enumerate(series(data,Y[-1])):
         pts=" ".join(f"{x(q):.3f},{y(p):.3f}" for q,p in path)
         dash=' stroke-dasharray="7 5"' if i==2 else ''
@@ -56,7 +102,19 @@ def svg(data):
         if mark:
             q,p=mark
             parts.append(f'<path stroke="{color}" stroke-dasharray="5 5" d="M{x(q)} {y(p)}V310"/>'
-                         f'<circle cx="{x(q)}" cy="{y(p)}" r="{4 if i==2 else 7}" style="fill:{color};stroke:white;stroke-width:1.5"><title>{q:.2f} m³/h · {p:.2f} Pa</title></circle>')
+                         f'<circle cx="{x(q)}" cy="{y(p)}" r="{5 if i==2 else 7}" style="fill:{color};stroke:white;stroke-width:1.5"><title>{q:.2f} m³/h · {p:.2f} Pa</title></circle>')
+    for i,row in enumerate(data["cases"]):
+        q,actual,label=flow_track(row)
+        y0=366+i*32
+        color=COLORS[min(i+1,len(visible_paths(data)))]
+        parts.append(f'<text x="65" y="{y0+6}" text-anchor="end">{escape(row["board"])}</text>'
+                     f'<path d="M76 {y0}H810" stroke="#d6dfe7"/>')
+        if actual is not None:
+            parts.append(f'<path d="M76 {y0}H{x(actual)}" stroke="{color}" stroke-width="3"/>'
+                         f'<circle cx="{x(actual)}" cy="{y0}" r="6" style="fill:{color};stroke:white;stroke-width:1.5"><title>装机 {value(actual,3)} m³/h</title></circle>')
+        if q is not None:
+            parts.append(f'<path d="M{x(q)} {y0-10}v20" stroke="#172635" stroke-width="2.5"/>')
+        parts.append(f'<text x="830" y="{y0+6}" style="font:16px Consolas,monospace">{escape(label)}</text>')
     return "".join(parts)+"</svg>"
 
 
@@ -88,9 +146,11 @@ def report_section(air,table):
             f'参考流量为 {spec["ref_m3h"]:g} m³/h，其余压降由用户给定，不含滤棉。</p>'
             +caution
             +svg(data)
-            +table("版本 热量W 需风量m³/h 工作点m³/h 静压Pa 温升K 排风°C 余量K 判读",
-                   [(r["board"],r["watts"],*(value(r[k]) for k in ("required_m3h","flow_m3h","pressure_pa","rise_k","exhaust_c","margin_k")),
+            +table("版本 热量W 需风量m³/h 工作点m³/h 风量差m³/h 静压Pa 温升K 排风°C 余量K 判读",
+                   [(r["board"],r["watts"],value(r["required_m3h"],3),value(r["flow_m3h"],3),flow_label(r),
+                     *(value(r[k]) for k in ("pressure_pa","rise_k","exhaust_c","margin_k")),
                      FLAGS[r["status"]]) for r in rows])
+            +'<small>风量差按未取整的装机风量减需求风量计算。超范围表示需求超过当前风扇或滤材的图线范围。</small>'
             +table("版本 参考压降Pa 其余压降Pa 滤棉压降Pa 面速m/s 热量上限W 面积建议 目标点约束",
                    [(r["board"],r["loss_pa"],*(value(r[k]) for k in ("path_pa","filter_pa","velocity_ms")),
                      "—" if r["status"]=="extrapolated" else upper_limit(r["max_watts"]),

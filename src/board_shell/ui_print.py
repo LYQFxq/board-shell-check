@@ -379,7 +379,7 @@ class PrintPage(CanvasActions):
         for h in visible:
             yes=h.label in chosen
             height=h.v-self.current_wall().floor if self.upper else h.v
-            vals=(("●  " if yes else "○  ")+h.label,f"{h.u:.3f}",f"{height:.3f}",f"{h.diameter:.3f}")
+            vals=(("已选 " if yes else "     ")+h.label,f"{h.u:.3f}",f"{height:.3f}",f"{h.diameter:.3f}")
             if not self.table.exists(h.label):
                 self.table.insert("","end",iid=h.label)
             self.table.item(h.label,values=vals,tags=("on" if yes else "off",))
