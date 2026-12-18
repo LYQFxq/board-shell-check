@@ -60,10 +60,10 @@ def verify_mesh(path,nominal):
             "volume_mm3":math.fsum(vol),"edge_pairs":len(edges)//2,"oriented_edges_paired":True}
 
 
-def verify(folder,case):
+def verify(folder,case,version):
     data = read(folder/"review.json")
     assert data["variant"]==case[1] and data["lock"]==case[2]
-    assert data["version"]=="0.7.0" and data["physical_test"]=="not-performed"
+    assert data["version"]==version and data["physical_test"]=="not-performed"
     assert len({x["sha256"] for x in data["boards"].values()})==2
     assert all(sha(folder/name)==h for name,h in data["files"].items())
     assert set(tree(folder))==set(data["files"])|{"review.json","共壳设计评审.html"}
@@ -145,7 +145,9 @@ def run(args):
         return subprocess.run([str(exe),*map(str,arguments)],cwd=cwd,env=env,timeout=220,capture_output=True,
                               encoding="utf-8",errors="strict")
     version=invoke("--version")
-    assert version.returncode==0 and version.stdout.strip()=="0.7.0",version.stderr[-256:]
+    assert version.returncode==0 and version.stdout.strip(),version.stderr[-256:]
+    version_file = Path(__file__).resolve().parents[1]/"src/board_shell/__init__.py"
+    assert f'__version__ = "{version.stdout.strip()}"' in version_file.read_text("utf8").splitlines(), "源码与便携程序版本不一致"
     trace={"version":version.stdout.strip(),"cli_sha256":sha(exe),"gui_sha256":sha(source/"板壳校核.exe"),
            "source_imports":False,"test_kind":"extracted-cli-native-eda","cases":[]}
     base=source/"samples/cohousing/study.json"
@@ -161,7 +163,7 @@ def run(args):
         p=invoke(*args_list)
         if p.returncode:
             raise RuntimeError(name+" "+p.stderr[-650:])
-        result=verify(folder,case)
+        result=verify(folder,case,trace["version"])
         assert json.loads(p.stdout)["status"]==result["status"]
         result["runtime_seconds"]=round(time.monotonic()-started,3)
         trace["cases"].append(result)

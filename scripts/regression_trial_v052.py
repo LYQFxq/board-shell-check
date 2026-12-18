@@ -111,7 +111,10 @@ def execute(app,review,output,work,matrix=False):
     labels=["H1","H2","H4","H3"]
     scan=call("scan",*ref)
     assert [p["label"] for p in scan["holes"]]==labels
-    trace=dict(version="0.7.0",cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
+    version = subprocess.run([str(exe), "--version"], cwd=work, env=env, timeout=30,
+                             capture_output=True, encoding="utf8", check=True).stdout.strip()
+    assert version and version==read(review/"review.json")["version"], "共壳记录与便携程序版本不一致"
+    trace=dict(version=version,cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
                physical_test="pending",cases=[],rejections=[],matrix=[])
     cases=[
         ("01-共壳四孔立板","upright",ref,[],"X",labels),
