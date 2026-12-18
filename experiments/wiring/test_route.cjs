@@ -221,8 +221,8 @@ test('reopen a record by recomputing its actual inputs, including a failed or fl
   }
 })
 
-test('recompute a 0.9.0 route from local geometry without trusting old outcomes or labels',()=>{
-  const scene={...base,version:'0.9.0'}
+for (const version of ['0.9.0','0.9.1']) test('recompute a '+version+' route from local geometry without trusting old outcomes or labels',()=>{
+  const scene={...base,version}
   const older=wire.record(scene,worst,{fixedX:true})
   const source=JSON.stringify(older)
   assert.deepEqual(wire.recheck(base,older),JSON.parse(JSON.stringify(run(worst))))

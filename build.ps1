@@ -67,6 +67,7 @@ $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 # Build a checked offline reference and editable copies. Never write into a user's project.
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.9.2-装配复核.md' -Destination $runtimeDocs -Force
 $gen = Join-Path $buildDataRoot ('examples-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $gen | Out-Null
 $designExamples = Join-Path $gen 'design'
@@ -84,6 +85,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Offline wire calculation differs from the sour
 Copy-Item -LiteralPath (Join-Path $gen 'index.html') -Destination $wireTarget -Force
 Copy-Item -LiteralPath 'experiments/wiring/README.md' -Destination $wireTarget -Force
 $commands = [ordered]@{
+    '试用装配复核.cmd' = 'start "" "%~dp0板壳校核.exe" --bench-ui'
     '启动设计工程.cmd' = 'start "" "%~dp0板壳校核.exe" --design-ui'
     '试用旧壳复核.cmd' = 'start "" "%~dp0板壳校核.exe" --design-copy "%~dp0samples\design\A02-四孔对齐镜头错窗.bscproj"'
     '试用接线换边.cmd' = 'start "" "%~dp0板壳校核.exe" --design-copy "%~dp0samples\design\C03-接线改到左边.bscproj"'

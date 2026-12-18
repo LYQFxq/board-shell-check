@@ -40,6 +40,7 @@ class JointWindow:
         self.print_after_save = False
         self.layout_after_save = False
         self.service_after_save = False
+        self.bench_after_save = False
         self.pinned = False
         self.main_cli = app.exe_var.get()
         self.events = queue.Queue()
@@ -428,6 +429,7 @@ class JointWindow:
             self.print_button.state(["disabled"])
             self.layout_button.state(["disabled"])
             self.service_button.state(["disabled"])
+            self.bench_button.state(["disabled"])
         if not self.last or self.busy:
             self.open_button.state(["disabled"])
             self.dir_button.state(["disabled"])
@@ -565,6 +567,20 @@ class JointWindow:
         q = self.events
         self.start("read",lambda:capture(s,cli,workspace,lambda line:q.put(("status",line))))
 
+    def bench_study(self):
+        if self.busy or not self.result or self.result["status"]!="pass" or not self.verify_current():
+            return
+        if self.narrow:
+            self.toggle_size()
+        if not self.last:
+            self.bench_after_save=True
+            self.save()
+            if not self.busy:
+                self.bench_after_save=False
+        elif self.report_current():
+            from .ui_bench import open_bench
+            open_bench(self.app, review=self.last, guard=self.pair.verify)
+
     def service_study(self):
         if self.busy or not self.result or self.result["status"]!="pass" or not self.verify_current():
             return
@@ -635,6 +651,7 @@ class JointWindow:
             self.meter.stop()
             self.print_after_save = False
             self.service_after_save = False
+            self.bench_after_save = False
             self.layout_after_save = False
             self.reset("后台任务未启动，请重试。"+str(exc))
             return
@@ -659,7 +676,10 @@ class JointWindow:
                 summary,self.last,self.report_hashes = data
                 self.status.set("已回读并保存试件与两版复核。" if summary["status"]=="pass" else "已保存诊断，未生成模型。")
                 self.sync()
-                if self.service_after_save:
+                if self.bench_after_save:
+                    self.bench_after_save = False
+                    self.bench_study()
+                elif self.service_after_save:
                     self.service_after_save = False
                     self.service_study()
                 elif self.layout_after_save:
@@ -670,6 +690,7 @@ class JointWindow:
                     self.print_study()
             else:
                 self.service_after_save = False
+                self.bench_after_save = False
                 self.layout_after_save = False
                 self.print_after_save = False
                 self.reset(data+" 请核对输入后重新读取。")

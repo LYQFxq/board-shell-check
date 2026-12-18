@@ -135,6 +135,7 @@ class App:
         self.layout_page = None
         self.curve_page = None
         self.service_page = None
+        self.bench_page = None
         self.root.bind("<F4>",self._page_shortcut)
         self.root.bind("<F5>",self._page_shortcut)
         self.root.bind("<F6>",self._page_shortcut)
@@ -161,11 +162,15 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _cancel_preview(self,event):
+        if getattr(self,"bench_page",None):
+            return "break"
         page=getattr(self,"layout_page",None)
         if page and not (self.print_page or self.service_page or page.busy or page.editor) and page.proposal:
             return self._page_shortcut(event)
 
     def _page_shortcut(self,event):
+        if getattr(self,"bench_page",None):
+            return self.bench_page.shortcut(event)
         link=getattr(self,"service_page",None)
         if link and not self.print_page:
             if not link.busy:
@@ -2540,6 +2545,8 @@ class App:
         return paths
 
     def close(self):
+        if getattr(self,"bench_page",None) and not self.bench_page.close():
+            return
         if getattr(self,"print_page",None):
             if self.print_page.busy:
                 self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")

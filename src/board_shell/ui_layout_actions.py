@@ -30,6 +30,17 @@ class Actions(DesignActions):
             self.warn(exc)
             return False
 
+    def bench_study(self):
+        if self.busy or self.editor or self.scene is None:
+            return
+        if self.proposal:
+            return self.warn("请先采用或取消排布预览，再复核操作路径。")
+        if (self.dirty and not self.apply()) or not self.guard():
+            return
+        from .ui_bench import open_bench
+        pair=self.joint.pair if self.joint and self.origin_label=="当前两版复核" else None
+        open_bench(self.app,scene=self.scene,plan=self.plan,guard=pair.verify if pair else None)
+
     def service_study(self,path=None):
         if self.busy or self.editor or not self.selected_row() or not self.apply() or not self.guard():
             return

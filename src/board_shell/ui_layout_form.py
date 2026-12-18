@@ -67,6 +67,7 @@ def build(w):
     ttk.Label(nav,textvariable=w.scene_label,style="Version.TLabel",width=1).pack(side="left",fill="x",expand=True,padx=p(12))
     w.export_button=button(nav,"导出复核包",w.export_dialog,"Action","right",glyph="export")
     w.service_btn=button(nav,"检查通道",w.service_study,"Nav","right",glyph="link")
+    w.bench_btn=button(nav,"装配复核",w.bench_study,"Nav","right")
     w.project_save_as=button(nav,"另存为",lambda:w.save_dialog(True),"Nav","right")
     w.project_save=button(nav,"保存工程",w.save_dialog,"Nav","right",glyph="save")
     w.project_open=button(nav,"打开工程",w.load_dialog,"Nav","right",glyph="open")

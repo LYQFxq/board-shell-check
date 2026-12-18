@@ -133,7 +133,7 @@ def verify_saved(job,record,expected=None):
 
 
 def _previous_record(job, version="0.8.0"):
-    """Recreate pre-0.9.1 metadata from freshly recomputed geometry only.
+    """Recreate previous metadata from freshly recomputed geometry only.
 
     No bytes from the saved JSON are used to replace current geometry or
     results. The caller still compares every hash, including the HTML.
@@ -165,7 +165,7 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
         job=plan(s,r["before"]["ref"],workspace,zones=None if r["auto_zone"] else areas,
                  open_copy=r["opened"],baseline=baseline,**options)
-        if r.get("version") in ("0.8.0","0.8.1","0.9.0") and job.report["version"]=="0.9.1":
+        if r.get("version") in ("0.8.0","0.8.1","0.9.0","0.9.1") and job.report["version"]=="0.9.2":
             job=_previous_record(job,r["version"])
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
             _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))

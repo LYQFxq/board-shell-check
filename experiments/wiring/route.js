@@ -372,9 +372,9 @@
   function recheck(scene,doc){
     if(doc?.schema!==schema||doc.units!=='mm'||doc.physicalTest!==false||!doc.study?.spec)
       throw Error('请打开本页导出的走线复核记录 JSON。排布副本请在桌面版打开。')
-    // The two bundled scenes differ only in this version field. Compare
+    // Compatible bundled scenes differ only in this version field. Compare
     // against the local scene with its old label, then use current inputs.
-    const compatible=scene.version==='0.9.1'&&doc.version==='0.9.0'
+    const compatible=scene.version==='0.9.2'&&['0.9.0','0.9.1'].includes(doc.version)
     const original=compatible?{...scene,version:doc.version}:scene
     if(doc.version!==original.version||!same(scene.sources,doc.sources)||!same(original,doc.scene))
       throw Error('记录版本、壳体或双板依据不同，未替换当前方案。请用生成该记录的试验页复核。')

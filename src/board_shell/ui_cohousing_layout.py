@@ -167,6 +167,8 @@ def build(w):
     w.subtitle.pack(side="left",padx=px(14))
     w.binding_button = _button(w,header,"基准与配对",w.bindings,"Nav.TButton")
     w.binding_button.pack(side="right",padx=(0,px(8)))
+    w.bench_button = _button(w,header,"装配复核",w.bench_study,"Nav.TButton")
+    w.bench_button.pack(side="right",padx=(0,px(8)))
     w.pin_button = ttk.Button(header,text="临时置顶",command=w.toggle_pin,style="Nav.TButton",cursor="hand2")
     w.pin_button.pack(side="right",padx=(0,px(8)))
     w.tagline = ttk.Label(header,text="只读工程　·　静态几何",style="Version.TLabel")

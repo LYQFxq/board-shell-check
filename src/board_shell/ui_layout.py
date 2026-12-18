@@ -606,6 +606,7 @@ class LayoutPage(Actions):
         enable(self.replace_button,active and self.pick_part.get() in self.labels)
         enable(self.edit_project_part,active and not self.clip_binding())
         enable(self.service_btn,active)
+        enable(self.bench_btn,self.scene is not None and self.scene.get("kind")=="dual")
         enable(self.apply_button,active or not self.rows or self.dirty)
 
     def select_member(self,key,follow=True):

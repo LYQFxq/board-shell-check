@@ -16,6 +16,12 @@ def desktop_args(argv):
 
 
 def main():
+    if sys.argv[1:2] == ["bench"]:
+        from board_shell.bench_cli import main as bench
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="strict")
+        return bench(sys.argv[2:], Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT)
     if sys.argv[1:2] == ["service"]:
         from board_shell.service_cli import main as service
         for stream in (sys.stdout,sys.stderr):
@@ -48,6 +54,7 @@ def main():
     design.add_argument("--design-copy",type=Path,help="以未命名副本打开 .bscproj，不覆盖原件")
     design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
+    parser.add_argument("--bench-ui",action="store_true",help="直接查看双板装配复核样件")
     parser.add_argument("--service-self-test",type=Path,metavar="DIR",help="离线联动界面自检，指定新输出目录")
     parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
     parser.add_argument("--irregular-ui",action="store_true",help="直接打开斜肩壳和异形板干涉案例")
@@ -103,6 +110,8 @@ def main():
             return launch(args.service_self_test,base)
         except (OSError,ValueError,RuntimeError) as exc:
             parser.error(str(exc))
+    if args.bench_ui and len(sys.argv)!=2:
+        parser.error("请单独使用 --bench-ui。")
     if args.service_ui and len(sys.argv)!=2:
         parser.error("请单独使用 --service-ui。")
     if ((args.curve_ui or args.irregular_ui) and len(sys.argv)!=2) or (args.curve_stl and (len(sys.argv)!=3 or sys.argv[1]!="--curve-stl")):
@@ -297,6 +306,9 @@ def execute(args, parser):
     if args.trial_ui or args.trial_stl:
         from board_shell.ui_print import open_print
         root.after_idle(lambda:open_print(app,mm_path=args.trial_stl))
+    if args.bench_ui:
+        from board_shell.ui_bench import open_bench
+        root.after_idle(lambda:open_bench(app))
     if args.service_ui:
         from board_shell.ui_service import open_service
         root.after_idle(lambda:open_service(app))
