@@ -43,7 +43,10 @@ class OperationChecks(unittest.TestCase):
 
     def test_both_endpoints_clear_but_sweep_meets_bar(self):
         cfg = dict(rib_x=49, slide=10, lift=1)
-        b = self.calc(**cfg)["boards"]["B"]["steps"]
+        boards = self.calc(**cfg)["boards"]
+        for board in boards.values():
+            self.assertEqual(set(board["blocked"]), {"return1", "return2"})
+        b = boards["B"]["steps"]
         self.assertEqual(b["drive2"]["status"], "clear")
         self.assertEqual(b["return2"]["part"], "横移 · 刀杆")
         self.assertTrue(all(h["part"].startswith("横移") for h in b["return2"]["hits"]))

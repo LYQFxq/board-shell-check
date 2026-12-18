@@ -6,10 +6,15 @@ from .bench_geometry import FIELDS, STEPS
 from .bench_record import entry, rows, label, mm, STATE, impact
 
 
-def table(headers, lines):
+def table(headers, lines, kind=""):
     def row(cells, tag):
-        return "<tr>"+"".join(f"<{tag}>{escape(str(x))}</{tag}>" for x in cells)+"</tr>"
-    return ("<table><thead>"+row(headers, "th")+"</thead><tbody>"+
+        bad = (kind == "steps" and cells[-1] == "受阻") or (kind == "issues" and cells[0] == "需改")
+        markup = '<tr class="bad">' if bad else "<tr>"
+        for key, value in zip(headers, cells):
+            caption = f' data-field="{escape(key)}"' if tag == "td" else ""
+            markup += f'<{tag}{caption}>{escape(str(value))}</{tag}>'
+        return markup+"</tr>"
+    return (f'<table class="{kind}"><thead>'+row(headers, "th")+"</thead><tbody>"+
             "".join(row(cells, "td") for cells in lines)+"</tbody></table>")
 
 
@@ -32,9 +37,31 @@ h2{font-size:17px;margin:22px 0 8px}p{margin:6px 0}small{color:#526477;overflow-
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:6px 8px;text-align:left;border-bottom:1px solid #d6dde7;overflow-wrap:anywhere}
 th{background:#eef2f7}tr{break-inside:avoid}b{color:#155fba}h2{break-after:avoid}
+tr.bad{color:#aa2923;background:#fff5f3}tr.bad td:last-child{font-weight:600}
+.steps :is(td,th):nth-child(n+5):nth-child(-n+7),.reads :is(td,th):not(:first-child){
+text-align:right;white-space:nowrap;font-family:Consolas,'Segoe UI',monospace}
+.steps td:first-child,.steps td:last-child,.issues td:first-child{white-space:nowrap}
+p{overflow-wrap:anywhere}
 @page{size:A4;margin:12mm}@media print{body{padding:0;font-size:10pt}th,td{padding:3px 5px}
-.next{break-before:page}h2{margin:12px 0 4px}}@media(max-width:650px){body{padding:12px;font-size:12px}
-th,td{padding:4px 3px}section{overflow-x:auto}}</style><body>""",
+.next{break-before:page}h2{margin:12px 0 4px}}
+@media screen and (max-width:700px){body{padding:12px;font-size:13px}h1{font-size:21px}
+th,td{padding:5px 3px}.steps,.steps tbody,.issues,.issues tbody{display:block}
+.steps thead,.issues thead{display:none}
+.steps tr,.issues tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+padding:9px 6px;border-bottom:1px solid #cad5e1;align-items:start}
+.steps td,.issues td{border:0;padding:1px 3px}
+.steps td:first-child{grid-column:1;grid-row:1;font-weight:600}
+.steps td:first-child:after{content:" 版"}
+.steps td:nth-child(2){grid-column:2;grid-row:1;text-align:center;font-weight:600}
+.steps td:last-child{grid-column:3;grid-row:1;text-align:right}
+.steps td:nth-child(3){grid-column:1/3}
+.steps td:nth-child(4){text-align:right}
+.steps td:nth-child(n+5):nth-child(-n+7):before{content:attr(data-field);display:block;font:12px/1.5 'Microsoft YaHei',sans-serif;color:#526477}
+.issues td:nth-child(2){grid-column:2/4;font-weight:600}
+.issues td:nth-child(n+3){grid-column:1/4}
+.issues td:nth-child(4):before{content:"下一步：";color:#526477}
+.reads{font-size:12px}.reads th,.reads td{padding:4px 1px}}
+</style><body>""",
            f'<small>钣金协同工作台　/　板壳校核 {doc["version"]}　　单位 mm</small>',
            f'<h1>双板共壳 · 操作路径　{STATE[r["status"]]}</h1>',
            f'<p>排布静态：{"存在冲突" if not r["mechanical"] else "当前排布满足" if r["has_plan"] else "未带入额外排布"}'
@@ -54,7 +81,7 @@ th,td{padding:4px 3px}section{overflow-x:auto}}</style><body>""",
             s = entry(b, key)
             checks.append([k, label(key), s["part"], s["object"], mm(s["clearance"]), mm(s["required"]),
                            mm(s["margin"]), STATE[s["status"]]])
-    out.append(table(["版", "工序", "位置", "限制对象", "净距", "要求", "差额", "判定"], checks))
+    out.append(table(["版", "工序", "位置", "限制对象", "净距", "要求", "差额", "判定"], checks, "steps"))
     out.append("</section><p>负差额为不足量。负净距表示包络重叠；顶盖未拆表示通道封闭。"
                "仅计算直线进线、竖直工具和先升后横移；不含弯线、手部姿态或扭矩验证。</p>")
     out.append('<h2 class="next">装配条件</h2>')
@@ -72,12 +99,12 @@ th,td{padding:4px 3px}section{overflow-x:auto}}</style><body>""",
                    f'{"定位已确认" if e["seated"] else "定位待核"}</p>')
         out.append(table(["次", "左", "右", "下", "上", "最小"],
                          [[n, *row, mm(m) if m is not None else "—"]
-                          for n,(row,m) in enumerate(zip(e["readings"], f["minima"]),1)]))
+                          for n,(row,m) in enumerate(zip(e["readings"], f["minima"]),1)], "reads"))
         out.append("<p>"+f["trial"]+"　"+"　".join(STEPS[a]+"："+RESULTS[e["actions"][a]] for a in ACTIONS)
                    +"　"+escape(e["note"])+"</p>")
     if r["issues"]:
         out.append('<h2 class="next">原设计工程 · 未关闭问题</h2>')
         out.append(table(["分类", "对象", "依据", "下一步"],
-                         [[i["level"], i["title"], i["basis"], i["action"]] for i in r["issues"]]))
+                         [[i["level"], i["title"], i["basis"], i["action"]] for i in r["issues"]], "issues"))
     out.append(f'<small>试件 SHA-256　{r["trial_sha256"]}<br>工单校验　{doc["checksum"]}</small></body></html>')
     return "\n".join(out)

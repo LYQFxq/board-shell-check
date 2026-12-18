@@ -1,5 +1,7 @@
 """Workshop data is independent of model clearance and tied to the exact design."""
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -32,6 +34,20 @@ class WorkOrders(unittest.TestCase):
 
     def state(self):
         return inspect(self.report, self.form)["B"]["state"]
+
+    def test_cli_distinguishes_a_blocked_design_from_a_failed_command(self):
+        def call(*args):
+            return subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT.parents[1]/"run.py", "bench", *args],
+                                  cwd=self.out.parent, capture_output=True, encoding="utf-8", timeout=60)
+        result = call("--output", self.out)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("受阻", result.stdout)
+        before = (self.out/DOCUMENT).read_bytes()
+        result = call("--output", self.out)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("不会覆盖", result.stderr)
+        self.assertEqual((self.out/DOCUMENT).read_bytes(), before)
+        self.assertEqual(call("--verify", self.out/SHEET).returncode, 2)
 
     def test_error_envelope_and_mixed_measurements(self):
         self.assertEqual(self.state(), "满足")
