@@ -86,6 +86,12 @@ def replay(base, path):
         if saved["schema"] != SCHEMA or saved["result"]["basis"] != base.stamp:
             raise ValidationError("工单与本次 A/B 来源或排布不符。请打开原设计工程，勿沿用本次读数。")
         fresh = create(base, saved["result"]["settings"], saved["form"])
+        # 0.9.2 and 0.9.3 share the unmodified work-order calculation.
+        # Recreate the previous label and checksum, then compare every field.
+        if __version__ == "0.9.3" and saved.get("version") == "0.9.2":
+            fresh.pop("checksum")
+            fresh["version"] = "0.9.2"
+            fresh["checksum"] = fingerprint(fresh)
         if fingerprint(fresh) != fingerprint(saved):
             raise ValidationError("工单与复算结果不一致，请使用原始工单。")
     except (KeyError, TypeError, RecursionError) as exc:

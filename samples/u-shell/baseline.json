@@ -1,0 +1,165 @@
+{
+  "pcbs": [
+    {
+      "id": "ee823d7df3b70a81",
+      "name": "PCB1"
+    }
+  ],
+  "pcb_id": "ee823d7df3b70a81",
+  "eda_version": "4.1.126.e878aa07",
+  "source_name": "四孔测试.eprj3",
+  "source_sha256": "6bb50c8fc46c710dd6e353a099e74c98133ac95d2f2d7f7502bc3297f7148982",
+  "source_files": {
+    "pcb/PCB1.epcb2": "58acaf6318ededc7e37b14b16d2b03d6eabdfcf7a2c2e85616a8d2abe02862ed",
+    "四孔测试.eprj3": "60f96ad2d3bca16e1a7a67f7a7fbd06794d51775e54b614c0e7f9844b1b79e61"
+  },
+  "warnings": [],
+  "holes": [
+    {
+      "id": "dcaea482a75d44b3",
+      "name": "H1",
+      "x": 5.00126,
+      "y": 5.00126,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 5.00126,
+      "pad_center_y": 5.00126,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H1",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "dcaea482a75d44b3",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "d1aa17ff04be942f",
+      "name": "H2",
+      "x": 55.00116,
+      "y": 5.00126,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 55.00116,
+      "pad_center_y": 5.00126,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H2",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "d1aa17ff04be942f",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "83dd3a717dee2fba",
+      "name": "H3",
+      "x": 55.00116,
+      "y": 35.0012,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 55.00116,
+      "pad_center_y": 35.0012,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H3",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "83dd3a717dee2fba",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "41bbaf6ef1d50bef",
+      "name": "H4",
+      "x": 5.00126,
+      "y": 35.0012,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 5.00126,
+      "pad_center_y": 35.0012,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H4",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "41bbaf6ef1d50bef",
+      "source_method": "pcb_PrimitivePad.getAll"
+    }
+  ],
+  "component_count": 0,
+  "components": [],
+  "coverage": {
+    "status": "complete",
+    "scope": "all-round-pad-holes-and-local-footprint-circle-fills",
+    "component_total": 0,
+    "component_scanned": 0,
+    "pcb_pad_api_count": 4,
+    "standalone_pad_count": 4,
+    "component_pad_count": 0,
+    "pad_without_hole_count": 0,
+    "footprint_circle_fill_count": 0,
+    "round_hole_candidate_count": 4,
+    "footprint_source_count": 0,
+    "missing": [],
+    "exclusions": [
+      "独立 MULTI 层 FILL、非圆孔、底面封装镜像不支持并明确拒绝。",
+      "过孔(VIA)不作为安装孔候选；未执行电气连通校验。"
+    ]
+  },
+  "footprint_source_hashes": {},
+  "default_selected_hole_ids": [
+    "dcaea482a75d44b3",
+    "d1aa17ff04be942f",
+    "83dd3a717dee2fba",
+    "41bbaf6ef1d50bef"
+  ],
+  "hole_scope": "explicit-round-hole-candidates",
+  "outline": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      39.99999874
+    ],
+    [
+      59.99999937999999,
+      39.99999874
+    ],
+    [
+      59.99999937999999,
+      0.0
+    ],
+    [
+      0.0,
+      0.0
+    ]
+  ]
+}

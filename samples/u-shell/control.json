@@ -1,0 +1,1305 @@
+{
+  "pcbs": [
+    {
+      "id": "8e37378d72ac93fc",
+      "name": "PCB1"
+    }
+  ],
+  "pcb_id": "8e37378d72ac93fc",
+  "eda_version": "4.1.126.e878aa07",
+  "source_name": "ControlInterface5V.eprj3",
+  "source_sha256": "1e44395708d1ff986b9e7f8bb0667499bcc8aaedd7b9a151792e30b3e52c4192",
+  "source_files": {
+    "ControlInterface5V.eprj3": "b13b5ba5c0dab12f04be781ea066c6a072e1fb31d3a2276f7c85c3f4b5ca4694",
+    "panel/Panel1.epan2": "e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557",
+    "pcb/PCB1.epcb2": "14b885f5f7a8c888be00a9703cfecbf7c215fd77557479bd5a6381d54fef8d53",
+    "sch/Schematic1/P1.esch2": "1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8",
+    "sch/Schematic1/Schematic1.ecfg": "01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a"
+  },
+  "warnings": [
+    "已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。"
+  ],
+  "holes": [
+    {
+      "id": "c5d77f9e35d4fc6e",
+      "name": "H1",
+      "x": 5.00126,
+      "y": 5.00126,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 5.00126,
+      "pad_center_y": 5.00126,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H1",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "c5d77f9e35d4fc6e",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "f55ad097255e340f",
+      "name": "H2",
+      "x": 75.00112,
+      "y": 5.00126,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 75.00112,
+      "pad_center_y": 5.00126,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H2",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "f55ad097255e340f",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "f4cd5cd55f50ca01",
+      "name": "H3",
+      "x": 75.00112,
+      "y": 55.00116,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 75.00112,
+      "pad_center_y": 55.00116,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H3",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "f4cd5cd55f50ca01",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "f04a0afc3bb07a68",
+      "name": "H4",
+      "x": 5.00126,
+      "y": 55.00116,
+      "diameter": 3.20000122,
+      "origin": "standalone",
+      "source_kind": "pad",
+      "pad_center_x": 5.00126,
+      "pad_center_y": 55.00116,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": null,
+      "component_id": null,
+      "component_ref": null,
+      "pad_number": "H4",
+      "metallized": false,
+      "net": "",
+      "footprint_id": null,
+      "local_id": "f04a0afc3bb07a68",
+      "source_method": "pcb_PrimitivePad.getAll"
+    },
+    {
+      "id": "fp-pad:a22d6224bd977ac3:e13",
+      "name": "C4.2",
+      "x": 60.99784599999999,
+      "y": 39.999919999999996,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 60.9981,
+      "pad_center_y": 39.999919999999996,
+      "hole_offset_local_mm": [
+        -0.000254,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "a22d6224bd977ac3",
+      "component_ref": "C4",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "34f9384d374aebff",
+      "local_id": "e13",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:a22d6224bd977ac3:e14",
+      "name": "C4.1",
+      "x": 55.99912599999999,
+      "y": 39.999919999999996,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 55.999379999999995,
+      "pad_center_y": 39.999919999999996,
+      "hole_offset_local_mm": [
+        -0.000254,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "a22d6224bd977ac3",
+      "component_ref": "C4",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "VCC_5V",
+      "footprint_id": "34f9384d374aebff",
+      "local_id": "e14",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:d71ae66a22764b8b:e12",
+      "name": "D1.1",
+      "x": 49.9999,
+      "y": 18.000980000000002,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 49.9999,
+      "pad_center_y": 18.000980000000002,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "d71ae66a22764b8b",
+      "component_ref": "D1",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "LED_OUT",
+      "footprint_id": "e12204d80e506dfe",
+      "local_id": "e12",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:d71ae66a22764b8b:e13",
+      "name": "D1.2",
+      "x": 52.539899999999996,
+      "y": 18.000980000000002,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 52.539899999999996,
+      "pad_center_y": 18.000980000000002,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "d71ae66a22764b8b",
+      "component_ref": "D1",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "e12204d80e506dfe",
+      "local_id": "e13",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:bb9b2fb7ebc1cc1c:e12",
+      "name": "D2.1",
+      "x": 31.0007,
+      "y": 18.000980000000002,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 31.0007,
+      "pad_center_y": 18.000980000000002,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "bb9b2fb7ebc1cc1c",
+      "component_ref": "D2",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "LED_PWR",
+      "footprint_id": "e12204d80e506dfe",
+      "local_id": "e12",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:bb9b2fb7ebc1cc1c:e13",
+      "name": "D2.2",
+      "x": 33.5407,
+      "y": 18.000980000000002,
+      "diameter": 0.9999979999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 33.5407,
+      "pad_center_y": 18.000980000000002,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "bb9b2fb7ebc1cc1c",
+      "component_ref": "D2",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "e12204d80e506dfe",
+      "local_id": "e13",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:d3dafbf5f0926b4b:e22",
+      "name": "J1.1",
+      "x": 17.5006,
+      "y": 11.998959999999999,
+      "diameter": 1.3000228,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 17.5006,
+      "pad_center_y": 11.998959999999999,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "d3dafbf5f0926b4b",
+      "component_ref": "J1",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "VCC_5V",
+      "footprint_id": "614edbd515394866",
+      "local_id": "e22",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:d3dafbf5f0926b4b:e23",
+      "name": "J1.2",
+      "x": 22.5806,
+      "y": 11.998959999999999,
+      "diameter": 1.3000228,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 22.5806,
+      "pad_center_y": 11.998959999999999,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "d3dafbf5f0926b4b",
+      "component_ref": "J1",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "614edbd515394866",
+      "local_id": "e23",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:7fe887f471dc5e59:e20",
+      "name": "J2.3",
+      "x": 68.9991,
+      "y": 11.998959999999999,
+      "diameter": 1.1999975999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 68.9991,
+      "pad_center_y": 11.998959999999999,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 180,
+      "component_id": "7fe887f471dc5e59",
+      "component_ref": "J2",
+      "pad_number": "3",
+      "metallized": true,
+      "net": "OSC_OUT",
+      "footprint_id": "abc40bb39825f6e6",
+      "local_id": "e20",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:7fe887f471dc5e59:e21",
+      "name": "J2.2",
+      "x": 66.49973999999999,
+      "y": 11.998959999999999,
+      "diameter": 1.1999975999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 66.49973999999999,
+      "pad_center_y": 11.998959999999999,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 180,
+      "component_id": "7fe887f471dc5e59",
+      "component_ref": "J2",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "abc40bb39825f6e6",
+      "local_id": "e21",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:7fe887f471dc5e59:e22",
+      "name": "J2.1",
+      "x": 64.00037999999999,
+      "y": 11.998959999999999,
+      "diameter": 1.1999975999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 64.00037999999999,
+      "pad_center_y": 11.998959999999999,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 180,
+      "component_id": "7fe887f471dc5e59",
+      "component_ref": "J2",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "VCC_5V",
+      "footprint_id": "abc40bb39825f6e6",
+      "local_id": "e22",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-fill:7fe887f471dc5e59:e19:0",
+      "name": "J2.孔e19",
+      "x": 62.399418,
+      "y": 10.000002859999999,
+      "diameter": 1.1000231999999999,
+      "origin": "footprint",
+      "source_kind": "fill",
+      "component_id": "7fe887f471dc5e59",
+      "component_ref": "J2",
+      "pad_number": "",
+      "metallized": false,
+      "net": "",
+      "footprint_id": "abc40bb39825f6e6",
+      "local_id": "e19",
+      "source_method": "current-document-footprint-source",
+      "subpath_index": 0,
+      "source_line_width_mm": 0.00508,
+      "diameter_rule": "MULTI SOLID Slot Region circle: 2 * path radius; drawing stroke is not added"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e8",
+      "name": "U1.1",
+      "x": 34.00044,
+      "y": 25.001219999999996,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 34.00044,
+      "pad_center_y": 25.001219999999996,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 0,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "1",
+      "metallized": true,
+      "net": "GND",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e8",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e9",
+      "name": "U1.2",
+      "x": 36.54044,
+      "y": 25.001219999999996,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 36.54044,
+      "pad_center_y": 25.001219999999996,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "2",
+      "metallized": true,
+      "net": "TIMING",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e9",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e10",
+      "name": "U1.3",
+      "x": 39.080439999999996,
+      "y": 25.001219999999996,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 39.080439999999996,
+      "pad_center_y": 25.001219999999996,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "3",
+      "metallized": true,
+      "net": "OSC_OUT",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e10",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e11",
+      "name": "U1.4",
+      "x": 41.620439999999995,
+      "y": 25.001219999999996,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 41.620439999999995,
+      "pad_center_y": 25.001219999999996,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "4",
+      "metallized": true,
+      "net": "VCC_5V",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e11",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e12",
+      "name": "U1.8",
+      "x": 34.00044,
+      "y": 32.62122,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 34.00044,
+      "pad_center_y": 32.62122,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "8",
+      "metallized": true,
+      "net": "VCC_5V",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e12",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e13",
+      "name": "U1.7",
+      "x": 36.54044,
+      "y": 32.62122,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 36.54044,
+      "pad_center_y": 32.62122,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "7",
+      "metallized": true,
+      "net": "DISCH",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e13",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e14",
+      "name": "U1.6",
+      "x": 39.080439999999996,
+      "y": 32.62122,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 39.080439999999996,
+      "pad_center_y": 32.62122,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "6",
+      "metallized": true,
+      "net": "TIMING",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e14",
+      "source_method": "component-pins+local-footprint-source"
+    },
+    {
+      "id": "fp-pad:5afb9d8af326e216:e15",
+      "name": "U1.5",
+      "x": 41.620439999999995,
+      "y": 32.62122,
+      "diameter": 0.9000235999999999,
+      "origin": "footprint",
+      "source_kind": "pad",
+      "pad_center_x": 41.620439999999995,
+      "pad_center_y": 32.62122,
+      "hole_offset_local_mm": [
+        0,
+        0
+      ],
+      "hole_offset_rotation_deg": 90,
+      "component_id": "5afb9d8af326e216",
+      "component_ref": "U1",
+      "pad_number": "5",
+      "metallized": true,
+      "net": "CONT",
+      "footprint_id": "39bb2a205086dfb4",
+      "local_id": "e15",
+      "source_method": "component-pins+local-footprint-source"
+    }
+  ],
+  "component_count": 13,
+  "components": [
+    {
+      "id": "424ee7ba649ae82e",
+      "ref": "C1",
+      "x": 28.701039879999996,
+      "y": 44.999998899999994,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "c882c8ea45f20085",
+      "footprint_name": "C0603",
+      "pins": [
+        {
+          "id": "424ee7ba649ae82ee14",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 29.400499999999997,
+          "y": 45.00118,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e14"
+        },
+        {
+          "id": "424ee7ba649ae82ee15",
+          "pad_number": "1",
+          "net": "TIMING",
+          "x": 28.000960000000003,
+          "y": 45.00118,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e15"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "90f189a3b0b78532",
+      "ref": "C2",
+      "x": 43.70104036,
+      "y": 35.00000112,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "c882c8ea45f20085",
+      "footprint_name": "C0603",
+      "pins": [
+        {
+          "id": "90f189a3b0b78532e14",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 44.40174,
+          "y": 35.0012,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e14"
+        },
+        {
+          "id": "90f189a3b0b78532e15",
+          "pad_number": "1",
+          "net": "CONT",
+          "x": 43.002199999999995,
+          "y": 35.0012,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e15"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "065a17e6e10a42aa",
+      "ref": "C3",
+      "x": 40.70103874,
+      "y": 22.999999719999998,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "c882c8ea45f20085",
+      "footprint_name": "C0603",
+      "pins": [
+        {
+          "id": "065a17e6e10a42aae14",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 41.402,
+          "y": 22.9997,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e14"
+        },
+        {
+          "id": "065a17e6e10a42aae15",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 39.999919999999996,
+          "y": 22.9997,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e15"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "a22d6224bd977ac3",
+      "ref": "C4",
+      "x": 58.499359760000004,
+      "y": 39.99999874,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "34f9384d374aebff",
+      "footprint_name": "CAP-TH_BD10.0-P5.00-D0.6-FD",
+      "pins": [
+        {
+          "id": "a22d6224bd977ac3e13",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 60.9981,
+          "y": 39.999919999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 60.99784599999999,
+          "hole_center_y": 39.999919999999996,
+          "local_id": "e13"
+        },
+        {
+          "id": "a22d6224bd977ac3e14",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 55.999379999999995,
+          "y": 39.999919999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 55.99912599999999,
+          "hole_center_y": 39.999919999999996,
+          "local_id": "e14"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "d71ae66a22764b8b",
+      "ref": "D1",
+      "x": 51.26999906,
+      "y": 17.99999956,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "e12204d80e506dfe",
+      "footprint_name": "LED-TH_BD5.0-P2.54-FD",
+      "pins": [
+        {
+          "id": "d71ae66a22764b8be12",
+          "pad_number": "1",
+          "net": "LED_OUT",
+          "x": 49.9999,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 49.9999,
+          "hole_center_y": 18.000980000000002,
+          "local_id": "e12"
+        },
+        {
+          "id": "d71ae66a22764b8be13",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 52.539899999999996,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 52.539899999999996,
+          "hole_center_y": 18.000980000000002,
+          "local_id": "e13"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "bb9b2fb7ebc1cc1c",
+      "ref": "D2",
+      "x": 32.26999896,
+      "y": 17.99999956,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "e12204d80e506dfe",
+      "footprint_name": "LED-TH_BD5.0-P2.54-FD",
+      "pins": [
+        {
+          "id": "bb9b2fb7ebc1cc1ce12",
+          "pad_number": "1",
+          "net": "LED_PWR",
+          "x": 31.0007,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 31.0007,
+          "hole_center_y": 18.000980000000002,
+          "local_id": "e12"
+        },
+        {
+          "id": "bb9b2fb7ebc1cc1ce13",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 33.5407,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9999979999999999,
+          "hole_center_x": 33.5407,
+          "hole_center_y": 18.000980000000002,
+          "local_id": "e13"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "d3dafbf5f0926b4b",
+      "ref": "J1",
+      "x": 20.04000056,
+      "y": 11.99999886,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "614edbd515394866",
+      "footprint_name": "CONN-TH_2P-P5.08_1715721",
+      "pins": [
+        {
+          "id": "d3dafbf5f0926b4be22",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 17.5006,
+          "y": 11.998959999999999,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 1.3000228,
+          "hole_center_x": 17.5006,
+          "hole_center_y": 11.998959999999999,
+          "local_id": "e22"
+        },
+        {
+          "id": "d3dafbf5f0926b4be23",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 22.5806,
+          "y": 11.998959999999999,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 1.3000228,
+          "hole_center_x": 22.5806,
+          "hole_center_y": 11.998959999999999,
+          "local_id": "e23"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "7fe887f471dc5e59",
+      "ref": "J2",
+      "x": 66.499359,
+      "y": 11.99999886,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "abc40bb39825f6e6",
+      "footprint_name": "CONN-TH_3P-P2.50_B3B-XH-AM-LF-SN",
+      "pins": [
+        {
+          "id": "7fe887f471dc5e59e20",
+          "pad_number": "3",
+          "net": "OSC_OUT",
+          "x": 68.9991,
+          "y": 11.998959999999999,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 1.1999975999999999,
+          "hole_center_x": 68.9991,
+          "hole_center_y": 11.998959999999999,
+          "local_id": "e20"
+        },
+        {
+          "id": "7fe887f471dc5e59e21",
+          "pad_number": "2",
+          "net": "GND",
+          "x": 66.49973999999999,
+          "y": 11.998959999999999,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 1.1999975999999999,
+          "hole_center_x": 66.49973999999999,
+          "hole_center_y": 11.998959999999999,
+          "local_id": "e21"
+        },
+        {
+          "id": "7fe887f471dc5e59e22",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 64.00037999999999,
+          "y": 11.998959999999999,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 1.1999975999999999,
+          "hole_center_x": 64.00037999999999,
+          "hole_center_y": 11.998959999999999,
+          "local_id": "e22"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 3,
+        "fill_hole_count": 1
+      }
+    },
+    {
+      "id": "64ebf0c0b659ede6",
+      "ref": "R1",
+      "x": 25.7543808,
+      "y": 38.0000002,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "4fea13b89d6a9b53",
+      "footprint_name": "R0603",
+      "pins": [
+        {
+          "id": "64ebf0c0b659ede6e7",
+          "pad_number": "2",
+          "net": "DISCH",
+          "x": 26.507439999999995,
+          "y": 38.00093999999999,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e7"
+        },
+        {
+          "id": "64ebf0c0b659ede6e8",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 25.001219999999996,
+          "y": 38.00093999999999,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e8"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "ffc1df940875f965",
+      "ref": "R2",
+      "x": 25.7543808,
+      "y": 31.999999499999998,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "4fea13b89d6a9b53",
+      "footprint_name": "R0603",
+      "pins": [
+        {
+          "id": "ffc1df940875f965e7",
+          "pad_number": "2",
+          "net": "TIMING",
+          "x": 26.507439999999995,
+          "y": 31.99892,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e7"
+        },
+        {
+          "id": "ffc1df940875f965e8",
+          "pad_number": "1",
+          "net": "DISCH",
+          "x": 25.001219999999996,
+          "y": 31.99892,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e8"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "cb81fe43f86838f2",
+      "ref": "R3",
+      "x": 44.7543809,
+      "y": 17.99999956,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "4fea13b89d6a9b53",
+      "footprint_name": "R0603",
+      "pins": [
+        {
+          "id": "cb81fe43f86838f2e7",
+          "pad_number": "2",
+          "net": "LED_OUT",
+          "x": 45.50664,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e7"
+        },
+        {
+          "id": "cb81fe43f86838f2e8",
+          "pad_number": "1",
+          "net": "OSC_OUT",
+          "x": 44.00042,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e8"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "6ac7f89ab87db4c9",
+      "ref": "R4",
+      "x": 25.7543808,
+      "y": 17.99999956,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "4fea13b89d6a9b53",
+      "footprint_name": "R0603",
+      "pins": [
+        {
+          "id": "6ac7f89ab87db4c9e7",
+          "pad_number": "2",
+          "net": "LED_PWR",
+          "x": 26.507439999999995,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e7"
+        },
+        {
+          "id": "6ac7f89ab87db4c9e8",
+          "pad_number": "1",
+          "net": "VCC_5V",
+          "x": 25.001219999999996,
+          "y": 18.000980000000002,
+          "metallized": true,
+          "hole_type": null,
+          "diameter": null,
+          "hole_center_x": null,
+          "hole_center_y": null,
+          "local_id": "e8"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 2,
+        "fill_hole_count": 0
+      }
+    },
+    {
+      "id": "5afb9d8af326e216",
+      "ref": "U1",
+      "x": 37.81000057999999,
+      "y": 28.810000799999997,
+      "rotation": 0.0,
+      "layer": 1,
+      "footprint_id": "39bb2a205086dfb4",
+      "footprint_name": "DIP-8_L9.8-W6.6-P2.54-LS7.6-BL",
+      "pins": [
+        {
+          "id": "5afb9d8af326e216e8",
+          "pad_number": "1",
+          "net": "GND",
+          "x": 34.00044,
+          "y": 25.001219999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 34.00044,
+          "hole_center_y": 25.001219999999996,
+          "local_id": "e8"
+        },
+        {
+          "id": "5afb9d8af326e216e9",
+          "pad_number": "2",
+          "net": "TIMING",
+          "x": 36.54044,
+          "y": 25.001219999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 36.54044,
+          "hole_center_y": 25.001219999999996,
+          "local_id": "e9"
+        },
+        {
+          "id": "5afb9d8af326e216e10",
+          "pad_number": "3",
+          "net": "OSC_OUT",
+          "x": 39.080439999999996,
+          "y": 25.001219999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 39.080439999999996,
+          "hole_center_y": 25.001219999999996,
+          "local_id": "e10"
+        },
+        {
+          "id": "5afb9d8af326e216e11",
+          "pad_number": "4",
+          "net": "VCC_5V",
+          "x": 41.620439999999995,
+          "y": 25.001219999999996,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 41.620439999999995,
+          "hole_center_y": 25.001219999999996,
+          "local_id": "e11"
+        },
+        {
+          "id": "5afb9d8af326e216e12",
+          "pad_number": "8",
+          "net": "VCC_5V",
+          "x": 34.00044,
+          "y": 32.62122,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 34.00044,
+          "hole_center_y": 32.62122,
+          "local_id": "e12"
+        },
+        {
+          "id": "5afb9d8af326e216e13",
+          "pad_number": "7",
+          "net": "DISCH",
+          "x": 36.54044,
+          "y": 32.62122,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 36.54044,
+          "hole_center_y": 32.62122,
+          "local_id": "e13"
+        },
+        {
+          "id": "5afb9d8af326e216e14",
+          "pad_number": "6",
+          "net": "TIMING",
+          "x": 39.080439999999996,
+          "y": 32.62122,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 39.080439999999996,
+          "hole_center_y": 32.62122,
+          "local_id": "e14"
+        },
+        {
+          "id": "5afb9d8af326e216e15",
+          "pad_number": "5",
+          "net": "CONT",
+          "x": 41.620439999999995,
+          "y": 32.62122,
+          "metallized": true,
+          "hole_type": "ROUND",
+          "diameter": 0.9000235999999999,
+          "hole_center_x": 41.620439999999995,
+          "hole_center_y": 32.62122,
+          "local_id": "e15"
+        }
+      ],
+      "coverage": {
+        "status": "complete",
+        "pad_count": 8,
+        "fill_hole_count": 0
+      }
+    }
+  ],
+  "coverage": {
+    "status": "complete",
+    "scope": "all-round-pad-holes-and-local-footprint-circle-fills",
+    "component_total": 13,
+    "component_scanned": 13,
+    "pcb_pad_api_count": 37,
+    "standalone_pad_count": 4,
+    "component_pad_count": 33,
+    "pad_without_hole_count": 14,
+    "footprint_circle_fill_count": 1,
+    "round_hole_candidate_count": 24,
+    "footprint_source_count": 7,
+    "missing": [],
+    "exclusions": [
+      "独立 MULTI 层 FILL、非圆孔、底面封装镜像不支持并明确拒绝。",
+      "过孔(VIA)不作为安装孔候选；未执行电气连通校验。"
+    ]
+  },
+  "footprint_source_hashes": {
+    "c882c8ea45f20085": "079a9220d57ba1ff0d0f15c28f1b44eefc7deee2d017efaa0f775ce65c2077e9",
+    "34f9384d374aebff": "d75b461c86b25110b17711f033be2abf2a659e55c85c9091c43364c3859c502d",
+    "e12204d80e506dfe": "1091089d7239ded479de2d08d48ca873d02c273f89429945358a3896f90d2fff",
+    "614edbd515394866": "77ce6ae4706dde8eed147e356ece342a8030ac947d6a26f8cc204e59cf6eca4a",
+    "abc40bb39825f6e6": "b1aff10fda5cdb5c122400c8a08a4f0fe7004c11816853e54b874173ae812da9",
+    "4fea13b89d6a9b53": "6bb46806b5f150de93c0cc793a118b4e7b589e7170eef8a80d0271659a1fa45d",
+    "39bb2a205086dfb4": "7f7326d5b8b201fef9a3ef2a09ca1bbee11d24595bb52834e06b2defb4357cbc"
+  },
+  "default_selected_hole_ids": [
+    "c5d77f9e35d4fc6e",
+    "f55ad097255e340f",
+    "f4cd5cd55f50ca01",
+    "f04a0afc3bb07a68"
+  ],
+  "hole_scope": "explicit-round-hole-candidates",
+  "outline": [
+    [
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      59.99999937999999
+    ],
+    [
+      80.00000002,
+      59.99999937999999
+    ],
+    [
+      80.00000002,
+      0.0
+    ],
+    [
+      0.0,
+      0.0
+    ]
+  ]
+}

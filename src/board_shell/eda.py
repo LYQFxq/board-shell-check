@@ -22,6 +22,7 @@ from .input_guard import ASSOCIATED_DIRS, check_destination, read_object
 
 JS_DIR = Path(__file__).resolve().parent / "js"
 _OWNER_RECOVERY_VERSION = "4.1.126.e878aa07"
+COMPONENT_PAD_NOTICE = "已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。"
 
 
 def _missing_wmic_bootstrap(error):
@@ -459,11 +460,11 @@ def _validate_geometry_payload(value):
             "default_selected_hole_ids": selected, "hole_scope": "explicit-round-hole-candidates"}
 
 
-def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
+def read_project(exe, project, pcb_id=None, work_dir=None, progress=None, *, read_single=False):
     """Read a fresh snapshot via a new hidden EDA session.
 
-    With pcb_id=None only list PCB choices. Always choose a PCB explicitly on
-    the next call. ``progress`` receives Chinese status strings. Debug files
+    With pcb_id=None only list PCB choices unless read_single is enabled.
+    In that case continue in this session only for exactly one PCB. ``progress`` receives Chinese status strings. Debug files
     stay in work_dir and are not part of the result or shareable reports.
     """
     progress = progress or (lambda text: None)
@@ -492,25 +493,36 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
         if not isinstance(opened, dict) or not opened.get("sessionId"):
             raise ValidationError("EDA 未返回新读取会话编号。请重试并检查本地诊断日志。")
         session_id = str(opened["sessionId"])
-        script = "list_pcbs.js" if pcb_id is None else "read_pcb.js"
-        script_file = JS_DIR / script
-        if not script_file.is_file():
-            raise ValidationError("软件包缺少 EDA 读取脚本。请重新解压完整软件包。")
-        progress("等候 EDA 工程树就绪（最多 45 秒）…" if pcb_id is None else
-                 "等待工程树和所选 PCB 就绪，随后读取几何（首次加载可能较慢）…")
-        # Allow up to 45 s for the project, 25 s for the selected document,
-        # then leave time for geometry transfer and the CLI envelope.
-        args = ["invoke", "--session", session_id, "--code-file", str(script_file), "--timeout", "100000"]
-        if pcb_id is not None:
-            args += ["--args", json.dumps({"pcb_id": str(pcb_id)}, ensure_ascii=False, separators=(",", ":"))]
-        value = cli.run(args, timeout=120)
-        if not isinstance(value, dict) or not isinstance(value.get("pcbs"), list):
-            raise ValidationError("EDA 返回的数据结构与本版适配器不一致。请使用已验证 CLI 版本或更新软件。")
-        pcbs = value["pcbs"]
-        if (not pcbs or any(not isinstance(p, dict) or not isinstance(p.get("id"), str)
-                            or not p["id"].strip() for p in pcbs)
-                or len({p["id"] for p in pcbs}) != len(pcbs)):
-            raise ValidationError("EDA 返回的 PCB 编号为空、无效或重复。请重新保存工程并重试。")
+        # Only the shell builder opts into the one-board shortcut. Keep the
+        # same immutable snapshot, without reopening a second EDA instance.
+        def invoke(pcb_id):
+            script = "list_pcbs.js" if pcb_id is None else "read_pcb.js"
+            script_file = JS_DIR / script
+            if not script_file.is_file():
+                raise ValidationError("软件包缺少 EDA 读取脚本。请重新解压完整软件包。")
+            progress("等候 EDA 工程树就绪（最多 45 秒）…" if pcb_id is None else
+                     "等待工程树和所选 PCB 就绪，随后读取几何（首次加载可能较慢）…")
+            # Allow up to 45 s for the project, 25 s for the selected document,
+            # then leave time for geometry transfer and the CLI envelope.
+            args = ["invoke", "--session", session_id, "--code-file", str(script_file), "--timeout", "100000"]
+            if pcb_id is not None:
+                args += ["--args", json.dumps({"pcb_id": str(pcb_id)}, ensure_ascii=False, separators=(",", ":"))]
+            value = cli.run(args, timeout=120)
+            if not isinstance(value, dict) or not isinstance(value.get("pcbs"), list):
+                raise ValidationError("EDA 返回的数据结构与本版适配器不一致。请使用已验证 CLI 版本或更新软件。")
+            pcbs = value["pcbs"]
+            if (not pcbs or any(not isinstance(p, dict) or not isinstance(p.get("id"), str)
+                                or not p["id"].strip() for p in pcbs)
+                    or len({p["id"] for p in pcbs}) != len(pcbs)):
+                raise ValidationError("EDA 返回的 PCB 编号为空、无效或重复。请重新保存工程并重试。")
+            return value, pcbs
+
+        value, pcbs = invoke(pcb_id)
+        if read_single and pcb_id is None and len(pcbs) == 1:
+            pcb_id = pcbs[0]["id"]
+            value, pcbs = invoke(pcb_id)
+            if len(pcbs) != 1 or pcbs[0]["id"] != pcb_id:
+                raise ValidationError("两次读取的 PCB 清单不一致。请在 EDA 中保存后重试。")
         result = {"pcbs": pcbs, "pcb_id": pcb_id, "eda_version": version,
                   "source_name": source_name, "source_sha256": source_hash, "source_files": source_files,
                   "warnings": []}
@@ -522,7 +534,7 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None):
             result.update(_validate_geometry_payload(value))
             result["outline"] = _parse_outline(value.get("outline_sources"))
             if result["components"]:
-                result["warnings"].append("已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。")
+                result["warnings"].append(COMPONENT_PAD_NOTICE)
         progress("原生读取完成，正在关闭本次独立会话…")
     finally:
         if session_id is not None:

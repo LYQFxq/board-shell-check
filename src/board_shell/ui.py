@@ -142,6 +142,8 @@ class App:
         self.curve_page = None
         self.service_page = None
         self.bench_page = None
+        self.shell_page = None
+        self.root.bind("<F3>",self._page_shortcut)
         self.root.bind("<F4>",self._page_shortcut)
         self.root.bind("<F5>",self._page_shortcut)
         self.root.bind("<F6>",self._page_shortcut)
@@ -168,6 +170,8 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _cancel_preview(self,event):
+        if getattr(self,"shell_page",None):
+            return self.shell_page.shortcut(event)
         if getattr(self,"bench_page",None):
             return "break"
         page=getattr(self,"layout_page",None)
@@ -175,6 +179,11 @@ class App:
             return self._page_shortcut(event)
 
     def _page_shortcut(self,event):
+        if getattr(self,"shell_page",None):
+            return self.shell_page.shortcut(event)
+        if event.keysym=="F3":
+            self.shell_button.invoke()
+            return "break"
         if getattr(self,"bench_page",None):
             return self.bench_page.shortcut(event)
         link=getattr(self,"service_page",None)
@@ -695,12 +704,16 @@ class App:
         self.pcb_combo=ttk.Combobox(pcb_row,textvariable=self.pcb_var,state="readonly",width=10)
         self.pcb_combo.pack(side="left",fill="x",expand=True)
         self.action_controls.append(self.pcb_combo)
+        from .ui_u_shell import open_shell
         row=section(left,"02","机械输入")
         row.grid(row=6,column=0,sticky="ew",pady=(8,0))
         self.stl_input_button=self._button(row,"导入 STL",self.choose_stl,style="Compact.TButton")
         self.stl_input_button.pack(side="right")
         self.dxf_input_button=self._button(row,"选择 DXF",self.choose_panel,style="Compact.TButton")
         self.dxf_input_button.pack(side="right",padx=(0,5))
+        self.shell_button=self._button(row,"生成底壳",lambda:open_shell(self),style="Compact.TButton")
+        self.shell_button.configure(padding=(self._px(4),self._px(4)))
+        self.shell_button.pack(side="right")
         self.panel_caption=fitted_label(self,left,self.panel_label)
         self.panel_caption.grid(row=7,column=0,sticky="ew",pady=(0,4))
         area=ttk.Frame(left)
@@ -2588,6 +2601,8 @@ class App:
         return paths
 
     def close(self):
+        if getattr(self,"shell_page",None) and not self.shell_page.close():
+            return
         if getattr(self,"bench_page",None) and not self.bench_page.close():
             return
         if getattr(self,"print_page",None):

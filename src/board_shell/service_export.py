@@ -165,7 +165,7 @@ def replay(stl,record,workspace,*,review=None,baseline=None):
         fields(options,("direction","kind","size","offset","reserve","move_b","extra"))
         job=plan(s,r["before"]["ref"],workspace,zones=None if r["auto_zone"] else areas,
                  open_copy=r["opened"],baseline=baseline,**options)
-        if r.get("version") in ("0.8.0","0.8.1","0.9.0","0.9.1") and job.report["version"]=="0.9.2":
+        if r.get("version") in ("0.8.0","0.8.1","0.9.0","0.9.1","0.9.2") and job.report["version"]=="0.9.3":
             job=_previous_record(job,r["version"])
         with tempfile.TemporaryDirectory(dir=workspace,prefix=".repeat-") as td:
             _,expected=_generate(job,Path(td),data["changed_only"],data.get("sweep"))

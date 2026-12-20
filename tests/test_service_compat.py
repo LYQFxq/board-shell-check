@@ -23,7 +23,7 @@ class Compatibility(unittest.TestCase):
             pairs=((study.report,lambda:replay(SRC,f,ROOT/"samples/layout/dual").report),
                    (trial.report,lambda:replay_trial(part,f).report))
             for record,calculate in pairs:
-                for version in ("0.7.0","0.8.0","0.8.1","0.9.0","0.9.1"):
+                for version in ("0.7.0","0.8.0","0.8.1","0.9.0","0.9.1","0.9.2"):
                     f.write_text(json.dumps(dict(record,version=version)),"utf8")
                     self.assertEqual(calculate(),record)
                 for bad in (dict(version="87.2"),dict(version="0.9.0",extra=True),dict(version="0.7.0",physical_test="printed")):
@@ -38,7 +38,7 @@ class Compatibility(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             work=Path(tmp)
             job=plan(study,"J1",work,zones=[demo_zones(SRC.parent)[-1]])
-            for version in ("0.8.1","0.9.0","0.9.1"):
+            for version in ("0.8.1","0.9.0","0.9.1","0.9.2"):
                 with self.subTest(version=version):
                     old=_previous_record(job,version)
                     files=save(old,work/version)

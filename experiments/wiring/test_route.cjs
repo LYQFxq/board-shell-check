@@ -221,7 +221,7 @@ test('reopen a record by recomputing its actual inputs, including a failed or fl
   }
 })
 
-for (const version of ['0.9.0','0.9.1']) test('recompute a '+version+' route from local geometry without trusting old outcomes or labels',()=>{
+for (const version of ['0.9.0','0.9.1','0.9.2']) test('recompute a '+version+' route from local geometry without trusting old outcomes or labels',()=>{
   const scene={...base,version}
   const older=wire.record(scene,worst,{fixedX:true})
   const source=JSON.stringify(older)

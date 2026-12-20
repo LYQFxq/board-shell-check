@@ -35,6 +35,16 @@ class WorkOrders(unittest.TestCase):
     def state(self):
         return inspect(self.report, self.form)["B"]["state"]
 
+    def test_replay_092_recalculates_and_checks_unchanged_record(self):
+        from unittest.mock import patch
+        with patch("board_shell.bench_record.__version__", "0.9.2"):
+            old = export(self.base, example(), self.form, self.out)
+        self.assertEqual(verify(self.base, self.out/DOCUMENT), old)
+        old["form"]["material"] += "x"
+        (self.out/DOCUMENT).write_bytes(as_bytes(old))
+        with self.assertRaises(ValidationError):
+            replay(self.base, self.out/DOCUMENT)
+
     def test_cli_distinguishes_a_blocked_design_from_a_failed_command(self):
         def call(*args):
             return subprocess.run([sys.executable, "-B", "-X", "utf8", ROOT.parents[1]/"run.py", "bench", *args],

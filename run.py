@@ -54,6 +54,7 @@ def main():
     design.add_argument("--design-copy",type=Path,help="以未命名副本打开 .bscproj，不覆盖原件")
     design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
+    parser.add_argument("--shell-ui",action="store_true",help="从 PCB 生成 U 形底壳，内置离线样板")
     parser.add_argument("--bench-ui",action="store_true",help="直接查看双板装配复核样件")
     parser.add_argument("--service-self-test",type=Path,metavar="DIR",help="离线联动界面自检，指定新输出目录")
     parser.add_argument("--curve-ui",action="store_true",help="曲面试装与分件")
@@ -87,6 +88,8 @@ def main():
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     argv=desktop_args(sys.argv[1:])
     args = parser.parse_args(argv)
+    if args.shell_ui and argv != ["--shell-ui"]:
+        parser.error("请单独使用 --shell-ui。")
     if args.design_ui or args.design_project or args.design_copy or args.design_self_test:
         if len(argv)!=(1 if args.design_ui else 2) or not argv[0].startswith("--design-"):
             parser.error("请单独启动设计工程或设计自检。")
@@ -297,6 +300,9 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root, eda_cli=args.cli)
+    if args.shell_ui:
+        from board_shell.ui_u_shell import open_shell
+        root.after_idle(lambda:open_shell(app))
     if args.design_ui or args.design_project or args.design_copy:
         from board_shell.ui_layout import start_design
         root.after_idle(lambda:start_design(app,args.design_project or args.design_copy,as_copy=bool(args.design_copy)))
