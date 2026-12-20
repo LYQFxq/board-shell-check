@@ -1,5 +1,7 @@
 """Opaque orthographic viewing geometry and UI state, independent of the checker."""
 import copy
+import time
+import threading
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -56,8 +58,13 @@ class ModelTests(TestCase):
         c=a.model_canvas
         with patch.object(c,"winfo_width",return_value=710),patch.object(c,"winfo_height",return_value=420):
             a._draw_model()
+            deadline=time.monotonic()+3
+            while not c.find_withtag("mesh-solid") and time.monotonic()<deadline:
+                a._poll_mesh_preview()
+                self.root.update_idletasks()
+                time.sleep(.01)
             first=c.coords("mesh-section")
-            self.assertTrue(c.find_withtag("mesh-solid"))
+            self.assertTrue(c.find_withtag("mesh-solid"), f"preview error={a._mesh_preview_error!r}, requested={a._mesh_preview_requested_key!r}")
             a.rotate_model_button.invoke()
             self.assertNotEqual(first,c.coords("mesh-section"))
             self.assertEqual(a.model_turn,1)
@@ -74,3 +81,45 @@ class ModelTests(TestCase):
         self.assertEqual(before[0],self.model)
         self.assertEqual(before[1],self.options)
         self.native.assert_not_called()
+
+    def test_replacing_model_never_accepts_the_previous_mesh_frame(self):
+        a=self.app
+        self.install()
+        old=self.model
+        new=copy.deepcopy(old)
+        new["bounds_mm"]["max"][0]+=3
+        c=a.model_canvas
+        with patch.object(c,"winfo_width",return_value=710),patch.object(c,"winfo_height",return_value=420):
+            a._draw_model()
+            a._install_panel(self.path,copy.deepcopy(self.panel),"stl",new,dict(self.options))
+            deadline=time.monotonic()+3
+            while (not a.mesh_cache or a.mesh_cache[0][0]!=id(new)) and time.monotonic()<deadline:
+                a._poll_mesh_preview()
+                self.root.update_idletasks()
+                time.sleep(.01)
+            self.assertIsNotNone(a.mesh_cache)
+            self.assertEqual(a.mesh_cache[0][0],id(new))
+            self.assertTrue(c.find_withtag("mesh-solid"))
+
+    def test_tk_event_loop_remains_responsive_while_preview_worker_is_busy(self):
+        self.install()
+        started=threading.Event()
+        release=threading.Event()
+        from board_shell.ui_mesh import prepare_preview as render
+        def slow_preview(request,cancelled):
+            started.set()
+            release.wait(2)
+            return render(request,cancelled)
+        self.addCleanup(release.set)
+        with patch("board_shell.ui_mesh.prepare_preview",side_effect=slow_preview):
+            canvas=self.app.model_canvas
+            with patch.object(canvas,"winfo_width",return_value=710),patch.object(canvas,"winfo_height",return_value=420):
+                self.app._draw_model()
+                self.assertTrue(started.wait(1))
+                responsive=threading.Event()
+                self.root.after(10,responsive.set)
+                deadline=time.monotonic()+.5
+                while not responsive.is_set() and time.monotonic()<deadline:
+                    self.root.update()
+                    time.sleep(.005)
+                self.assertTrue(responsive.is_set(),"Tk event loop blocked by STL rendering")

@@ -32,6 +32,8 @@ from .ui_review import ReviewTab
 from .ui_variant import edit_variant
 from .ui_diagrams import draw_magnifier, draw_section, segment_part
 from .ui_mesh import draw_mesh
+from .ui_async_preview import LatestPreviewRenderer
+from .ui_mesh import prepare_preview
 from .review import candidate_scope, issues, scope_summary, stack_metric
 from .viewport import Viewport
 try:
@@ -104,6 +106,10 @@ class App:
         self.stl_dialog = None
         self.stl_dialog_vars = {}
         self.busy, self.dirty, self._closing = False, True, False
+        self._mesh_preview_worker = None
+        self._mesh_preview_requested_key = None
+        self._mesh_preview_current_key = None
+        self._mesh_preview_error = None
         self.events, self.action_controls = queue.Queue(), []
         local_eda = Path("E:/电脑软件/lceda-pro/lceda-pro.exe")
         self.exe_var = tk.StringVar(value=local_eda.as_posix() if local_eda.is_file() else "")
@@ -1007,10 +1013,45 @@ class App:
                                width=width-40,fill=MUTED,justify="center",font=(FACE,10))
             return
         if mode=="section":
+            self._invalidate_mesh_preview(clear_cache=False)
             draw_section(self,canvas,width,height)
             return
         if canvas.winfo_width()>1 and canvas.winfo_height()>1:
             draw_mesh(self,canvas,width,height)
+
+    def _invalidate_mesh_preview(self, *, clear_cache=False):
+        worker = getattr(self, "_mesh_preview_worker", None)
+        if worker is not None:
+            worker.invalidate()
+        self._mesh_preview_requested_key = None
+        self._mesh_preview_current_key = None
+        self._mesh_preview_error = None
+        if clear_cache:
+            self.mesh_cache = None
+
+    def _poll_mesh_preview(self):
+        """Accept the newest worker frame and create its Tk image on the UI thread."""
+        worker = getattr(self, "_mesh_preview_worker", None)
+        if worker is None or self._closing:
+            return
+        result = worker.poll()
+        if result is None or result.key != self._mesh_preview_current_key:
+            return
+        if result.error is not None:
+            self._mesh_preview_error = (result.key, result.error)
+            return
+        frame = result.value
+        if frame.get("key") != result.key or not self.stl_model or result.key[0] != id(self.stl_model):
+            return
+        try:
+            image = tk.PhotoImage(data=frame["png_b64"], format="PNG")
+        except tk.TclError as exc:
+            self._mesh_preview_error = (result.key, exc)
+            return
+        self.mesh_cache = (result.key, image, frame)
+        self._mesh_preview_error = None
+        if self.model_mode.get() == "mesh":
+            self._draw_model()
 
     def _build_assembly_tab(self):
         tab = self.assembly_tab
@@ -1463,6 +1504,7 @@ class App:
 
     def _discard_panel(self):
         """Never fall back to the previous mechanical source after a failed import."""
+        self._invalidate_mesh_preview(clear_cache=True)
         self.panel_path = self.panel = self.stl_model = self.stl_options = None
         self.model_turn=0
         self.mesh_cache=None
@@ -1490,7 +1532,7 @@ class App:
         self.table.heading("pair", text="截面孔" if self.panel_source_mode=="stl" else "底板孔")
 
     def _install_panel(self, path, panel, mode="dxf", model=None, options=None):
-        self.mesh_cache=None
+        self._invalidate_mesh_preview(clear_cache=True)
         self.model_turn=0
         self.panel_path, self.panel = Path(path), panel
         self.panel_source_mode, self.stl_model, self.stl_options = mode, model, options
@@ -1965,6 +2007,7 @@ class App:
     def _poll_events(self):
         if self._closing:
             return
+        self._poll_mesh_preview()
         try:
             while True:
                 event = self.events.get_nowait()
@@ -2567,6 +2610,8 @@ class App:
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
+        if getattr(self, "_mesh_preview_worker", None):
+            self._mesh_preview_worker.close()
         if getattr(self,"_poll_id",None):
             self.root.after_cancel(self._poll_id)
             self._poll_id = None

@@ -1,9 +1,11 @@
 """Small depth-buffer renderer for the STL viewer. Never used for measurements."""
 from __future__ import annotations
 
+import base64
 from array import array
 import math
-import tkinter as tk
+import struct
+import zlib
 
 from .ui_theme import BLUE, INK, MUTED, FACE
 
@@ -86,18 +88,116 @@ _PALETTE=[_rgb(i) for i in range(256)]
 _CHANNELS=tuple(bytes(values) for values in zip(*_PALETTE))
 
 
-def _image(master,w,h,values):
+def _ppm(values,w,h):
     rgb=bytearray(3*w*h)
     for i,table in enumerate(_CHANNELS):
         rgb[i::3]=values.translate(table)
-    return tk.PhotoImage(master=master,data=f"P6\n{w} {h}\n255\n".encode()+rgb,format="PPM")
+    return f"P6\n{w} {h}\n255\n".encode()+rgb
 
 
-def draw_mesh(app,canvas,width,height):
+def _png(values,w,h):
+    """Encode a compact true-color PNG on the render worker, never in Tk."""
+    rgb=bytearray(3*w*h)
+    for i,table in enumerate(_CHANNELS):
+        rgb[i::3]=values.translate(table)
+    raw=b"".join(b"\0"+rgb[y*w*3:(y+1)*w*3] for y in range(h))
+    def chunk(kind,data):
+        return struct.pack(">I",len(data))+kind+data+struct.pack(">I",zlib.crc32(kind+data)&0xffffffff)
+    payload=(b"\x89PNG\r\n\x1a\n"+
+             chunk(b"IHDR",struct.pack(">2I5B",w,h,8,2,0,0,0))+
+             chunk(b"IDAT",zlib.compress(raw,3))+chunk(b"IEND",b""))
+    return base64.b64encode(payload)
+
+
+class PreviewCancelled(Exception):
+    """Raised when a newer view makes the current disposable frame obsolete."""
+
+
+def _raster_depth(w,h,faces,cancelled=None):
+    if not (w>0 and h>0 and w*h<=MAX_PIXELS):
+        raise ValueError("预览分辨率超出范围")
+    values=bytearray(w*h)
+    depths=array("d",[-math.inf])*(w*h)
+    for face_index,(points,tone) in enumerate(faces):
+        if cancelled is not None and face_index%16==0 and cancelled.is_set():
+            raise PreviewCancelled()
+        a,b,c=sorted(points,key=lambda p:p[1])
+        x0,y0,z0=a
+        x1,y1,z1=b
+        x2,y2,z2=c
+        dx1,dy1,dz1=x1-x0,y1-y0,z1-z0
+        dx2,dy2,dz2=x2-x0,y2-y0,z2-z0
+        determinant=dx1*dy2-dx2*dy1
+        if abs(determinant)<1e-10 or not dy2:
+            continue
+        zx=(dz1*dy2-dz2*dy1)/determinant
+        zy=(dx1*dz2-dx2*dz1)/determinant
+        long_edge=dx2/dy2
+        for p,q in ((a,b),(b,c)):
+            if q[1]<=p[1]:
+                continue
+            short_edge=(q[0]-p[0])/(q[1]-p[1])
+            top=max(0,math.ceil(p[1]-.5))
+            bottom=min(h,math.ceil(q[1]-.5))
+            for y in range(top,bottom):
+                if cancelled is not None and (y&63)==0 and cancelled.is_set():
+                    raise PreviewCancelled()
+                left=math.ceil(x0+(y+.5-y0)*long_edge-.5)
+                right=math.ceil(p[0]+(y+.5-p[1])*short_edge-.5)
+                if left>right:
+                    left,right=right,left
+                if left<0:
+                    left=0
+                if right>w:
+                    right=w
+                if left>=right:
+                    continue
+                z=z0+(left+.5-x0)*zx+(y+.5-y0)*zy
+                offset=y*w
+                for i in range(offset+left,offset+right):
+                    if z>depths[i]:
+                        depths[i]=z
+                        values[i]=tone
+                    z+=zx
+    return values,depths
+
+
+def shade_mesh(w,h,faces,cancelled=None):
+    """Rasterize screen triangles at pixel centers, positive depth towards viewer."""
+    values,_=_raster_depth(w,h,faces,cancelled)
+    return values
+
+
+def wire_mesh(w,h,faces,cancelled=None):
+    """Rasterize visible sampled triangle edges instead of creating Tk polygons."""
+    _surface,depths=_raster_depth(w,h,faces,cancelled)
+    values=bytearray(w*h)
+    for face_index,(triangle,_tone) in enumerate(faces):
+        if cancelled is not None and face_index%16==0 and cancelled.is_set():
+            raise PreviewCancelled()
+        for start,end in ((triangle[0],triangle[1]),(triangle[1],triangle[2]),(triangle[2],triangle[0])):
+            x0,y0,z0=start
+            x1,y1,z1=end
+            steps=max(1,math.ceil(max(abs(x1-x0),abs(y1-y0))))
+            for i in range(steps+1):
+                if cancelled is not None and i%256==0 and cancelled.is_set():
+                    raise PreviewCancelled()
+                t=i/steps
+                x,y=round(x0+(x1-x0)*t),round(y0+(y1-y0)*t)
+                if not (0<=x<w and 0<=y<h):
+                    continue
+                z=z0+(z1-z0)*t
+                index=y*w+x
+                if z+1e-7>=depths[index]:
+                    values[index]=105
+    return values
+
+
+def preview_request(app,width,height):
     model=app.stl_model
     triangles=model.get("triangles_mm",[])
     if not triangles:
-        return
+        return None
     px=app._px
     bounds=model["bounds_mm"]
     lo,hi=bounds["min"],bounds["max"]
@@ -114,51 +214,112 @@ def draw_mesh(app,canvas,width,height):
                         math.sqrt((MAX_PIXELS-50000)/(dx*dy)),2350/dx,1550/dy))
     w,h=math.ceil(dx*scale)+2,math.ceil(dy*scale)+2
     left,top=(width-w)//2,(height-h)//2
+    show_wire=app.wireframe.get()
+    key=(id(model),angle,w,h,scale,show_wire)
+    return {"key":key,"triangles":triangles,"bounds":bounds,"angle":angle,
+            "width":w,"height":h,"left":left,"top":top,"x0":x0,"y0":y0,
+            "scale":scale,"wireframe":show_wire,"original_count":len(triangles),
+            "canvas_width":width,"canvas_height":height}
+
+
+def prepare_preview(request,cancelled):
+    """Project and rasterize a request without touching Tk or application state."""
+    triangles=request["triangles"]
+    angle=request["angle"]
+    x0,y0,scale=request["x0"],request["y0"],request["scale"]
+    def project(p):
+        x,y,z=p
+        return (x-y)*.7071067812,(x+y)*.4082482905-z*.8164965809,(x+y+z)*.5773502692
     def local(point):
         x,y,z=project(point)
         return 1+(x-x0)*scale,1+(y-y0)*scale,z
-    show_wire=app.wireframe.get()
-    key=(id(model),angle,w,h,scale,show_wire)
-    if not app.mesh_cache or app.mesh_cache[0]!=key:
-        stride=max(1,math.ceil(len(triangles)/MAX_FACES))
-        faces=[]
-        scanlines=0
-        for triangle in triangles[::stride]:
-            pts=[turn(p,angle) for p in triangle]
-            projected=[local(p) for p in pts]
-            ys=[p[1] for p in projected]
-            scanlines+=1+max(ys)-min(ys)
-            faces.append((projected,_intensity(pts)))
-        # The display budget never limits slicing or any engineering check.
-        if scanlines>MAX_SCANLINES:
-            faces=faces[::math.ceil(scanlines/MAX_SCANLINES)]
-        if show_wire:
-            picture=None
-        else:
-            picture=_image(canvas,w,h,shade_mesh(w,h,faces))
-        app.mesh_cache=(key,picture,faces)
-    _,picture,faces=app.mesh_cache
-    if picture is not None:
-        canvas.create_image(left,top,image=picture,anchor="nw",tags="mesh-solid")
-    else:
-        for tri,tone in sorted(faces,key=lambda item:sum(p[2] for p in item[0])):
-            canvas.create_polygon([v for x,y,z in tri for v in (left+x,top+y)],fill="#%02x%02x%02x"%_PALETTE[tone],
-                                  outline="#6c8eae",width=.7,tags="mesh-face")
-    options=app.stl_options
+    stride=max(1,math.ceil(len(triangles)/MAX_FACES))
+    faces=[]
+    scanlines=0
+    for index in range(0,len(triangles),stride):
+        if index%64==0 and cancelled.is_set():
+            raise PreviewCancelled()
+        triangle=triangles[index]
+        pts=[turn(p,angle) for p in triangle]
+        projected=[local(p) for p in pts]
+        ys=[p[1] for p in projected]
+        scanlines+=1+max(ys)-min(ys)
+        faces.append((projected,_intensity(pts)))
+    # Preview-only budgets never limit slicing or any engineering check.
+    if scanlines>MAX_SCANLINES:
+        faces=faces[::math.ceil(scanlines/MAX_SCANLINES)]
+    if cancelled.is_set():
+        raise PreviewCancelled()
+    w,h=request["width"],request["height"]
+    pixels=wire_mesh(w,h,faces,cancelled) if request["wireframe"] else shade_mesh(w,h,faces,cancelled)
+    return {"key":request["key"],"png_b64":_png(pixels,w,h),"width":w,"height":h,
+            "left":request["left"],"top":request["top"],"face_count":len(faces),
+            "original_count":request["original_count"],"wireframe":request["wireframe"],
+            "angle":angle,"canvas_width":request["canvas_width"],
+            "canvas_height":request["canvas_height"]}
+
+
+def _section_points(request,options):
+    bounds=request["bounds"]
+    lo,hi=bounds["min"],bounds["max"]
+    angle=request["angle"]
+    x0,y0,scale=request["x0"],request["y0"],request["scale"]
     i="xyz".index(options["axis"])
     u,v=(k for k in range(3) if k!=i)
+    def project(p):
+        x,y,z=p
+        return (x-y)*.7071067812,(x+y)*.4082482905-z*.8164965809,(x+y+z)*.5773502692
     plane=[]
     for a,b in ((lo,lo),(hi,lo),(hi,hi),(lo,hi)):
         p=[0.]*3
         p[i]=options["level_mm"]
         p[u],p[v]=a[u],b[v]
-        x,y,_=local(turn(p,angle))
-        plane.extend([left+x,top+y])
-    canvas.create_polygon(plane,fill="",outline=BLUE,width=px(2),dash=(px(6),px(3)),tags="mesh-section")
-    caption=f"原始网格 {len(triangles)} 面    ·    预览 {len(faces)} 面"
-    if len(faces)<len(triangles):
+        x,y,_=project(turn(p,angle))
+        plane.extend([request["left"]+1+(x-x0)*scale,request["top"]+1+(y-y0)*scale])
+    return plane
+
+
+def draw_mesh(app,canvas,width,height):
+    from .ui_async_preview import LatestPreviewRenderer
+    request=preview_request(app,width,height)
+    if request is None:
+        return
+    key=request["key"]
+    app._mesh_preview_current_key=key
+    if app._mesh_preview_worker is None:
+        app._mesh_preview_worker=LatestPreviewRenderer(prepare_preview)
+    if app._mesh_preview_requested_key!=key:
+        app._mesh_preview_requested_key=key
+        app._mesh_preview_error=None
+        app._mesh_preview_worker.submit(key,request)
+    cache=app.mesh_cache
+    if cache and cache[0]==key:
+        frame=cache[2]
+        canvas.create_image(frame["left"],frame["top"],image=cache[1],anchor="nw",tags="mesh-solid")
+    elif cache and cache[0][0]==id(app.stl_model):
+        frame=cache[2]
+        canvas.create_image(frame["left"],frame["top"],image=cache[1],anchor="nw",tags="mesh-preview-stale")
+        canvas.create_text(width/2,height-self_px(app,34),text="正在更新视角预览 · 校核仍使用完整网格",
+                           fill=MUTED,font=(FACE,9),tags="mesh-preview-pending")
+    elif app._mesh_preview_error and app._mesh_preview_error[0]==key:
+        canvas.create_text(width/2,height/2,text="预览生成失败："+str(app._mesh_preview_error[1])[:160],
+                           fill=MUTED,width=width-self_px(app,36),justify="center",font=(FACE,9))
+    else:
+        canvas.create_text(width/2,height/2,text="正在生成轻量三维预览\n截面提取与几何校核仍使用完整网格",
+                           fill=MUTED,width=width-self_px(app,36),justify="center",font=(FACE,10),
+                           tags="mesh-preview-pending")
+    plane=_section_points(request,app.stl_options)
+    canvas.create_polygon(plane,fill="",outline=BLUE,width=self_px(app,2),
+                          dash=(self_px(app,6),self_px(app,3)),tags="mesh-section")
+    caption=f"原始网格 {request['original_count']} 面    ·    预览上限 {MAX_FACES} 面"
+    if MAX_FACES<len(request["triangles"]):
         caption+="（预览已简化，截面仍用全部网格）"
-    canvas.create_text(px(13),px(12),text=caption,anchor="nw",fill=MUTED,width=width-px(130),font=(FACE,9))
-    canvas.create_text(width-px(14),px(12),text=f"视角 {angle*90}°",anchor="ne",fill=INK,font=(FACE,9,"bold"))
-    canvas.create_text(width/2,height-px(18),text=f'蓝色虚线为 {options["axis"].upper()} = {options["level_mm"]:g} mm 截面，旋转视图不改变装配角度。',
-                       fill=BLUE,width=width-px(34),font=(FACE,9),justify="center")
+    canvas.create_text(self_px(app,13),self_px(app,12),text=caption,anchor="nw",fill=MUTED,width=width-self_px(app,130),font=(FACE,9))
+    canvas.create_text(width-self_px(app,14),self_px(app,12),text=f"视角 {request['angle']*90}°",anchor="ne",fill=INK,font=(FACE,9,"bold"))
+    options=app.stl_options
+    canvas.create_text(width/2,height-self_px(app,18),text=f'蓝色虚线为 {options["axis"].upper()} = {options["level_mm"]:g} mm 截面，旋转视图不改变装配角度。',
+                       fill=BLUE,width=width-self_px(app,34),font=(FACE,9),justify="center")
+
+
+def self_px(app,value):
+    return app._px(value)

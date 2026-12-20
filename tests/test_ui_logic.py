@@ -56,10 +56,23 @@ class HiddenStateTests(unittest.TestCase):
         except tk.TclError as exc:
             self.skipTest("Tk display unavailable: "+str(exc))
         self.root.withdraw()
-        self.addCleanup(self.root.destroy)
+        def destroy_root():
+            try:
+                if self.root.winfo_exists():
+                    self.root.destroy()
+            except tk.TclError:
+                pass
+        self.addCleanup(destroy_root)
         self.native_patch=patch("board_shell.ui.read_project",side_effect=AssertionError("No EDA calls in UI unit tests"))
         self.native=self.native_patch.start();self.addCleanup(self.native_patch.stop)
         self.app=App(self.root,self.project)
+        def close_app():
+            try:
+                if self.root.winfo_exists():
+                    self.app.close()
+            except tk.TclError:
+                pass
+        self.addCleanup(close_app)
         self.root.update_idletasks()
         self.path=self.project/"test.stl"
         self.path.write_bytes(b"unit-test-file-for-sha-guard")
