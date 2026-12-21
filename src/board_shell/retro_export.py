@@ -75,7 +75,19 @@ def replay(source,folder,progress=None):
         raise ValidationError("输入参数不完整，请恢复原换板记录。")
     if not isinstance(doc.get("before"),dict) or _digest(source)!=doc["before"].get("source_sha256"):
         raise ValidationError("请选择当时使用的原壳 STL。")
+    original=doc["before"].get("source")
+    if (not isinstance(original,str) or not original or len(original)>255 or
+            Path(original).name!=original or any(ord(c)<32 for c in original)):
+        raise ValidationError("复查记录中的原始显示文件名无效。")
     result=study(source,from_snapshot(doc.get("input")),progress=progress,**options)
+    # Regenerate labels exactly as exported. The recorded basename is display
+    # text only, never a path to open. Geometry must match the trusted input.
+    if result.report["before"]["source_sha256"]!=doc["before"]["source_sha256"]:
+        raise ValidationError("复核期间原壳内容已变化，请重试。")
+    for step in ("before","after"):
+        row=result.report[step]
+        if row["source_sha256"]==doc["before"]["source_sha256"]:
+            row["source"]=original
     for name,raw in _files(result).items():
         path=dest/name
         if (path.is_symlink() or not path.is_file() or path.stat().st_size!=len(raw) or

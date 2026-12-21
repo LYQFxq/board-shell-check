@@ -100,7 +100,7 @@ class SwapEditor(unittest.TestCase):
         from board_shell.windows_update import ValidationError
         with TemporaryDirectory() as isolated:
             with patch("board_shell.ui_updates.home_for",return_value=Path(isolated)), \
-                 patch("board_shell.ui_updates.check",side_effect=[ValidationError("离线"),dict(state="current",version="0.10.0")]):
+                 patch("board_shell.ui_updates.check",side_effect=[ValidationError("离线"),dict(state="current",version="0.10.1")]):
                 self.app.update_btn.invoke()
                 ui=self.app.updates
                 ui.check_btn.invoke()

@@ -301,3 +301,24 @@ class RetrofitTests(unittest.TestCase):
         bad=study(COVER,over)
         self.assertNotIn("mockup.stl",list(bad.files))
         self.assertIn("板边",bad.report["mockup"]["reason"])
+
+    def test_identical_renamed_cover_replays_without_trusting_modified_outputs(self):
+        from board_shell.retro_board import sample
+        from board_shell.retro_export import publish,replay
+        from board_shell.retrofit import study
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            renamed=root/"监控 上盖.stl"
+            renamed.write_bytes(COVER.read_bytes())
+            for key in ("rect","wide"):
+                dest=root/key
+                original=study(COVER,sample(key))
+                publish(original,COVER,dest)
+                reopened=replay(renamed,dest)
+                self.assertEqual(original.report,reopened.report)
+                (dest/"换板报告.html").write_text("已被改写","utf8")
+                with self.assertRaisesRegex(ValidationError,"换板报告"):
+                    replay(renamed,dest)
+            renamed.write_bytes(b"not-the-original")
+            with self.assertRaisesRegex(ValidationError,"当时使用"):
+                replay(renamed,root/"rect")
