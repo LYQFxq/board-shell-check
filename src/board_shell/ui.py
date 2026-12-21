@@ -2662,7 +2662,7 @@ class App:
             sys.setswitchinterval(original)
 
     def close(self):
-        if getattr(self,"retro_page",None) and not self.retro_page.close():
+        if getattr(self,"retro_page",None) and not self.retro_page.close(exit_app=True):
             return
         if getattr(self,"shell_page",None) and not self.shell_page.close():
             return

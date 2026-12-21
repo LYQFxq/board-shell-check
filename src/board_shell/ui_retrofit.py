@@ -160,14 +160,17 @@ class RetroPage:
             self.example("rect")
         self.run_btn.focus_set()
 
-    def close(self):
+    def close(self,*,exit_app=False):
         if self.busy:
+            # A title-bar close supersedes Back. Never interrupt a file write.
+            self.pending_exit |= exit_app
             if self.action!="save":
                 self.cancel.set()
                 self.pending_close=True
                 self.notice("已取消，正在收尾…",AMBER)
             else:
-                self.notice("正在写入试件，完成后可返回。",AMBER)
+                self.notice("正在写入试件，完成后退出软件。" if self.pending_exit else
+                            "正在写入试件，完成后可返回。",AMBER)
             return False
         for timer in (self.paint_id,self.poll_id):
             if timer:
@@ -369,7 +372,7 @@ class RetroPage:
 
     def start(self,action,**args):
         self.cancel=Event()
-        self.pending_close=False
+        self.pending_close=self.pending_exit=False
         self.job_token=self.token
         self.action=action
         self.busy=True
@@ -402,6 +405,13 @@ class RetroPage:
                     self.notice(value)
                 continue
             self.busy=False
+            if self.pending_exit:
+                self.pending_exit=False
+                if self.action!="save" or tag=="done":
+                    self.args={}
+                    self.app.close()
+                    return
+                # A failed export needs a visible error and a retryable page.
             if self.pending_close:
                 self.close()
                 return

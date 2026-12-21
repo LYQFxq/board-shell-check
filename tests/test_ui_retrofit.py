@@ -21,8 +21,10 @@ class SwapEditor(unittest.TestCase):
         self.addCleanup(self.finish)
 
     def finish(self):
-        self.wait()
-        self.app.close()
+        if not self.app._closing:
+            self.wait()
+        if not self.app._closing:
+            self.app.close()
         self.assertFalse(self.errors)
 
     def wait(self):
@@ -100,7 +102,7 @@ class SwapEditor(unittest.TestCase):
         from board_shell.windows_update import ValidationError
         with TemporaryDirectory() as isolated:
             with patch("board_shell.ui_updates.home_for",return_value=Path(isolated)), \
-                 patch("board_shell.ui_updates.check",side_effect=[ValidationError("离线"),dict(state="current",version="0.10.1")]):
+                 patch("board_shell.ui_updates.check",side_effect=[ValidationError("离线"),dict(state="current",version="0.10.2")]):
                 self.app.update_btn.invoke()
                 ui=self.app.updates
                 ui.check_btn.invoke()
@@ -173,3 +175,49 @@ class SwapEditor(unittest.TestCase):
         self.assertIn("方案",text)
         page.vars["flow"].set("3")
         self.assertFalse(page.canvas.find_withtag("callout"))
+
+    def test_exit_while_solving_finishes_the_application_even_after_back(self):
+        self.app.home_retro.invoke()
+        page=self.app.retro_page
+        self.assertTrue(page.busy)
+        page.close()
+        self.app.close()
+        self.app.close()
+        self.assertTrue(page.cancel.is_set())
+        self.wait()
+        self.assertTrue(self.app._closing)
+        self.assertIsNone(self.app.retro_page)
+
+    def test_busy_back_returns_to_home_without_exiting_application(self):
+        self.app.home_retro.invoke()
+        page=self.app.retro_page
+        self.assertTrue(page.busy)
+        page.close()
+        self.wait()
+        self.assertIsNone(self.app.retro_page)
+        self.assertFalse(self.app._closing)
+        self.assertTrue(self.root.winfo_exists())
+
+    def test_pending_exit_finishes_a_save_but_surfaces_write_failure(self):
+        self.app.home_retro.invoke()
+        self.wait()
+        page=self.app.retro_page
+        with TemporaryDirectory() as folder:
+            place=Path(folder)/"方案"
+            place.mkdir()
+            (place/"keep.txt").write_text("original",encoding="utf8")
+            page.save(place)
+            self.app.close()
+            self.wait()
+            self.assertFalse(self.app._closing)
+            self.assertIs(self.app.retro_page,page)
+            self.assertEqual((place/"keep.txt").read_text("utf8"),"original")
+            self.assertTrue(page.status.cget("text"))
+            place=Path(folder)/"另存"
+            page.save(place)
+            self.app.close()
+            self.assertFalse(page.cancel.is_set())
+            self.wait()
+            self.assertTrue((place/"换板报告.html").is_file())
+            self.assertTrue((place/"retrofit.json").is_file())
+            self.assertTrue(self.app._closing)
