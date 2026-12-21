@@ -16,6 +16,19 @@ def desktop_args(argv):
 
 
 def main():
+    from board_shell import DESKTOP_BUILD
+    from board_shell.windows_update import command, redirect
+    frozen=getattr(sys,"frozen",False)
+    base=Path(sys.executable).resolve().parent if frozen else ROOT
+    if frozen:
+        rc=redirect(base,DESKTOP_BUILD,sys.argv[1:])
+        if rc is not None:
+            return rc
+    if sys.argv[1:2] == ["update"]:
+        return command(sys.argv[2:],base,DESKTOP_BUILD)
+    if sys.argv[1:2] == ["adapt"]:
+        from board_shell.retro_cli import main as adapt
+        return adapt(sys.argv[2:],Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT)
     if sys.argv[1:2] == ["bench"]:
         from board_shell.bench_cli import main as bench
         for stream in (sys.stdout, sys.stderr):
@@ -54,6 +67,7 @@ def main():
     design.add_argument("--design-copy",type=Path,help="以未命名副本打开 .bscproj，不覆盖原件")
     design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
+    parser.add_argument("--adapt-ui",action="store_true",help="用既有毫米 STL 自动避让并试打")
     parser.add_argument("--shell-ui",action="store_true",help="从 PCB 生成 U 形底壳，内置离线样板")
     parser.add_argument("--bench-ui",action="store_true",help="直接查看双板装配复核样件")
     parser.add_argument("--service-self-test",type=Path,metavar="DIR",help="离线联动界面自检，指定新输出目录")
@@ -88,6 +102,8 @@ def main():
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     argv=desktop_args(sys.argv[1:])
     args = parser.parse_args(argv)
+    if args.adapt_ui and argv!=["--adapt-ui"]:
+        parser.error("请单独使用 --adapt-ui。")
     if args.shell_ui and argv != ["--shell-ui"]:
         parser.error("请单独使用 --shell-ui。")
     if args.design_ui or args.design_project or args.design_copy or args.design_self_test:
@@ -146,9 +162,8 @@ def main():
         for stream in (sys.stdout, sys.stderr):
             if stream is not None and hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="strict")
-    from board_shell import __version__
     if args.version:
-        print(__version__)
+        print(DESKTOP_BUILD)
         return
     try:
         execute(args, parser)
@@ -206,7 +221,8 @@ def execute(args, parser):
         study = load_study(args.cohousing, args.change or "offset")
         check_destination(args.output, study.sources())
         app_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
-        workspace = args.workspace or (app_dir / ".runtime" / "cohousing")
+        from board_shell.windows_update import home_for
+        workspace = args.workspace or (home_for(app_dir) / ".runtime" / "cohousing")
         if workspace.resolve().is_relative_to(args.output.resolve()):
             parser.error("临时目录不能放在本次输出目录中。")
         pair = capture(study, args.cli, workspace)
@@ -263,7 +279,8 @@ def execute(args, parser):
                 parser.error(f"STL 输入与配对配置的 {key} 不一致，请核对单位、截面和孔位配对。")
         config["mechanical_input"] = stl_options
     app_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else ROOT
-    runtime = args.workspace or (app_root / ".runtime")
+    from board_shell.windows_update import home_for
+    runtime = args.workspace or (home_for(app_root) / ".runtime")
     if args.project:
         from board_shell.eda import read_project
         pcb = read_project(args.cli, args.project, pcb_id=args.pcb, work_dir=runtime)
@@ -300,6 +317,13 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root, eda_cli=args.cli)
+    if getattr(sys,"frozen",False) and not any("self-test" in s or "acceptance" in s for s in sys.argv[1:]):
+        from board_shell.ui_updates import controller
+        updater=controller(app)
+        root.after(3500,lambda:updater.start(background=True))
+    if args.adapt_ui:
+        from board_shell.ui_retrofit import open_retro
+        root.after_idle(lambda:open_retro(app))
     if args.shell_ui:
         from board_shell.ui_u_shell import open_shell
         root.after_idle(lambda:open_shell(app))
@@ -334,4 +358,6 @@ def execute(args, parser):
 
 
 if __name__ == "__main__":
+    from multiprocessing import freeze_support
+    freeze_support()
     raise SystemExit(main())

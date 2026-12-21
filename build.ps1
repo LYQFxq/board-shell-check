@@ -67,6 +67,7 @@ $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 # Build a checked offline reference and editable copies. Never write into a user's project.
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.10.0-旧壳换板与更新.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.3-生成底壳.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.3-R1-卡顿与错位.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.2-装配复核.md' -Destination $runtimeDocs -Force
@@ -89,6 +90,8 @@ Copy-Item -LiteralPath 'experiments/wiring/README.md' -Destination $wireTarget -
 $traceLauncher = @('@echo off','setlocal','chcp 65001 >nul','cd /d "%~dp0"','set "BOARD_SHELL_UI_TRACE=1"','start "" "%~dp0板壳校核.exe"','endlocal')
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动并记录卡顿.cmd'),$traceLauncher,[Text.UTF8Encoding]::new($false))
 $commands = [ordered]@{
+    '回退到内置版本.cmd' = '"%~dp0BoardShellCLI.exe" update rollback && echo 下次请从原目录启动。 && pause'
+    '启动旧壳换板.cmd' = 'start "" "%~dp0板壳校核.exe" --adapt-ui'
     '试用生成底壳.cmd' = 'start "" "%~dp0板壳校核.exe" --shell-ui'
     '试用装配复核.cmd' = 'start "" "%~dp0板壳校核.exe" --bench-ui'
     '启动设计工程.cmd' = 'start "" "%~dp0板壳校核.exe" --design-ui'

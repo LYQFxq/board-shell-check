@@ -275,8 +275,14 @@ class _CLI:
 
 def _parse_outline(sources):
     if not isinstance(sources, list) or len(sources) != 1:
-        raise ValidationError("本版需要且仅支持一条闭合直线 PCB 板框。请在 EDA 板框层合并为单一闭合多段线；弧线、切口与多板框暂不支持。")
+        raise ValidationError("请在 EDA 板框层保留单一闭合多段线或整圆。内孔轮廓或多板框无法同时使用。")
     source = sources[0]
+    if isinstance(source, list) and source[:1] == ['CIRCLE']:
+        from .native_contour import circle
+        return circle(source)
+    if isinstance(source, list) and any(cmd in source for cmd in ("ARC","CARC")):
+        from .native_contour import curved
+        return curved(source)
     if not isinstance(source, list) or len(source) < 9 or source[2] != "L":
         raise ValidationError("EDA 板框格式无法识别。请改为单一闭合直线多段线后保存。")
     values = []
@@ -284,7 +290,7 @@ def _parse_outline(sources):
         if isinstance(value, str):
             if (value != "L" or len(values) < 2 or len(values) % 2
                     or i + 2 >= len(source) or isinstance(source[i+1], str)):
-                raise ValidationError("PCB 板框含圆弧、曲线或未支持指令。请使用单一闭合直线多段线板框。")
+                raise ValidationError("PCB 板框含未支持的曲线指令。请使用单一闭合多段线或整圆。")
         else:
             values.append(_number(value, "EDA 板框坐标") * 0.0254)
     if len(values) % 2:
@@ -533,6 +539,9 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None, *, rea
                 raise ValidationError("EDA 返回了不同的 PCB。请重新读取 PCB 列表再选择。")
             result.update(_validate_geometry_payload(value))
             result["outline"] = _parse_outline(value.get("outline_sources"))
+            if any(x in value["outline_sources"][0] for x in ("ARC","CARC","CIRCLE")):
+                from .native_contour import CURVE_NOTICE
+                result["warnings"].append(CURVE_NOTICE)
             if result["components"]:
                 result["warnings"].append(COMPONENT_PAD_NOTICE)
         progress("原生读取完成，正在关闭本次独立会话…")

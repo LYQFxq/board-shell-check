@@ -6,7 +6,7 @@ from tkinter import ttk
 from . import DESKTOP_BUILD
 
 
-PAGES = (("shell_page", "生成底壳"), ("print_page", "局部试打"), ("bench_page", "装配复核"),
+PAGES = (("retro_page", "旧壳换板"), ("shell_page", "生成底壳"), ("print_page", "局部试打"), ("bench_page", "装配复核"),
          ("service_page", "联动验证"), ("curve_page", "曲面试装"), ("layout_page", "设计工程"))
 
 
@@ -14,7 +14,9 @@ def location(app):
     for name, label in PAGES:
         page = getattr(app, name, None)
         if page:
-            if name == "shell_page":
+            if name == "retro_page":
+                label += " / 立体" if page.view else " / 俯视"
+            elif name == "shell_page":
                 label += " / " + {"solid":"立体", "plan":"对位", "flat":"展开"}.get(page.mode, "切换")
             elif name == "service_page" and page.tab == "zones":
                 label += " / 试件变更"

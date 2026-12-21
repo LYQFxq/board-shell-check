@@ -113,8 +113,14 @@ def execute(app,review,output,work,matrix=False):
     assert [p["label"] for p in scan["holes"]]==labels
     version = subprocess.run([str(exe), "--version"], cwd=work, env=env, timeout=30,
                              capture_output=True, encoding="utf8", check=True).stdout.strip()
-    assert version and version==read(review/"review.json")["version"], "共壳记录与便携程序版本不一致"
-    trace=dict(version=version,cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
+    # Match both constants in the source without importing application code.
+    import re
+    version_file=Path(__file__).resolve().parents[1]/"src/board_shell/__init__.py"
+    constants=version_file.read_text("utf8")
+    expected,=re.findall(r'^DESKTOP_BUILD = "([^"]+)"$',constants,re.M)
+    report,=re.findall(r'^__version__ = "([^"]+)"$',constants,re.M)
+    assert expected==version and report==read(review/"review.json")["version"],"便携程序或报告格式不一致"
+    trace=dict(version=report,build=version,cli_sha256=sha(exe),review_sha256=sha(review/"review.json"),
                physical_test="pending",cases=[],rejections=[],matrix=[])
     cases=[
         ("01-共壳四孔立板","upright",ref,[],"X",labels),

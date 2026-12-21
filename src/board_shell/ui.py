@@ -78,7 +78,8 @@ class App:
         gc.collect()
         self._page_cleanup = None
         self.root, self.project_root = root, Path(project_root)
-        self.runtime_dir = self.project_root / ".runtime"
+        from .windows_update import home_for
+        self.runtime_dir = home_for(self.project_root) / ".runtime"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.sample_cases, self.sample_manifest_error = self._load_sample_cases()
         self.project_path = self.panel_path = self.assembly_path = None
@@ -148,7 +149,8 @@ class App:
         self.curve_page = None
         self.service_page = None
         self.bench_page = None
-        self.shell_page = None
+        self.shell_page = self.retro_page = None
+        self.root.bind("<F2>",self._page_shortcut)
         self.root.bind("<F3>",self._page_shortcut)
         self.root.bind("<F4>",self._page_shortcut)
         self.root.bind("<F5>",self._page_shortcut)
@@ -184,6 +186,8 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _cancel_preview(self,event):
+        if getattr(self,"retro_page",None):
+            return self.retro_page.shortcut(event)
         if getattr(self,"shell_page",None):
             return self.shell_page.shortcut(event)
         if getattr(self,"bench_page",None):
@@ -193,6 +197,11 @@ class App:
             return self._page_shortcut(event)
 
     def _page_shortcut(self,event):
+        if getattr(self,"retro_page",None):
+            return self.retro_page.shortcut(event)
+        if event.keysym=="F2":
+            self.start_retro.invoke()
+            return "break"
         if getattr(self,"shell_page",None):
             return self.shell_page.shortcut(event)
         if event.keysym=="F3":
@@ -470,6 +479,9 @@ class App:
         bottom = ttk.Frame(self.root, style="Ground.TFrame",padding=(14,5,14,6))
         bottom.pack(side="bottom", fill="x", before=body)
         self.progress = ttk.Progressbar(bottom, mode="indeterminate", length=self._px(130))
+        from .ui_retrofit import open_retro
+        self.start_retro=self._button(bottom,"旧壳换板  F2",lambda:open_retro(self),style="Compact.TButton",takefocus=False)
+        self.start_retro.pack(side="right",padx=(6,0))
         ttk.Label(bottom,text="Ctrl + Enter  检查    /    F8  定位    /    F9  并排共壳",style="Status.TLabel").pack(side="right",padx=(12,0))
         self.status_label = ttk.Label(bottom,textvariable=self.status_var,style="Status.TLabel",wraplength=self._px(850))
         self.status_label.pack(side="left",fill="x",expand=True)
@@ -2650,6 +2662,8 @@ class App:
             sys.setswitchinterval(original)
 
     def close(self):
+        if getattr(self,"retro_page",None) and not self.retro_page.close():
+            return
         if getattr(self,"shell_page",None) and not self.shell_page.close():
             return
         if getattr(self,"bench_page",None) and not self.bench_page.close():
@@ -2674,6 +2688,8 @@ class App:
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
+        if getattr(self,"updates",None):
+            self.updates.shutdown()
         if self.ui_trace:
             self.ui_trace.close()
         if self._page_cleanup is not None:

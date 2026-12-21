@@ -373,3 +373,17 @@ test('native flat SOLID MULTI circle uses 2r drill diameter, not display stroke 
   assert.equal(fill.source_line_width_mm, .00508);
   assert.notEqual(fill.diameter, (2*21.654+.2)*.0254);
 });
+
+test('accepts the single Region used by the CLI for a circle only with matching Polyline source', async () => {
+  const eda = api();
+  const primitive = {type:'Region', layerId:11, primitiveId:'outline1'};
+  eda.pcb_Primitive.findPrimitives = async () => ({items:[primitive],hasMore:false});
+  const run = () => execute(eda,{args:{pcb_id:'board1'}});
+  await assert.rejects(run(), /单一|一个/);
+  const [shape] = await eda.pcb_PrimitivePolyline.getAll();
+  shape.getState_Polygon = () => ({getSource:() => ['CIRCLE', 500, 400, 1000]});
+  eda.pcb_PrimitivePolyline.getAll = async () => [shape];
+  assert.deepEqual((await run()).outline_sources, [['CIRCLE',500,400,1000]]);
+  primitive.primitiveId = 'second';
+  await assert.rejects(run(), /单一|一个/);
+});

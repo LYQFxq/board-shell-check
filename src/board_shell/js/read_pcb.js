@@ -337,19 +337,25 @@ do {
     const page = await eda.pcb_Primitive.findPrimitives({layers: [11], limit: 1000, cursor});
     if (!page || !Array.isArray(page.items)) throw new Error('无法完整读取板框层，请使用适配的 CLI 版本。');
     boardItems.push(...page.items);
-    if (boardItems.length > 20000) throw new Error('板框层图元过多，请将需校核板框整理为单一闭合直线多段线。');
+    if (boardItems.length > 20000) throw new Error('板框层图元过多，请将需校核板框整理为单一闭合多段线。');
     if (page.hasMore && !page.nextCursor) throw new Error('板框层分页不完整，请更新适配器后重试。');
     cursor = page.nextCursor;
     if (cursor && seenCursors.has(cursor)) throw new Error('板框层分页游标重复，无法保证读取完整。');
     if (cursor) seenCursors.add(cursor);
 } while (cursor);
-if (boardItems.length !== 1 || boardItems[0]?.type !== 'Polyline' ||
+// The 4.1.126 CLI indexes a CIRCLE Polyline as a Region in findPrimitives.
+// Never infer its outline from the region bounds or from another graphic.
+const singleSource = Array.isArray(polylines) && polylines.length === 1
+    ? polylines[0].getState_Polygon().getSource() : null;
+const circleRegion = boardItems[0]?.type === 'Region' && boardItems[0]?.layerId === 11 &&
+    Array.isArray(singleSource) && singleSource.length === 4 && singleSource[0] === 'CIRCLE';
+if (boardItems.length !== 1 || (boardItems[0]?.type !== 'Polyline' && !circleRegion) ||
     typeof boardItems[0].primitiveId !== 'string' || !boardItems[0].primitiveId.trim() ||
     !Array.isArray(polylines) || polylines.length !== 1 ||
     boardItems[0].primitiveId !== polylines[0].getState_PrimitiveId()) {
-    throw new Error('本版仅支持板框层中的单一闭合直线多段线。请移除额外圆弧、线段、区域或文字板框图元；不要仅保留部分外形。');
+    throw new Error('请在板框层保留一个闭合多段线图元（直线、圆弧或整圆）。请合并额外圆弧、线段，移除无关区域或文字，保留完整外形。');
 }
-const outlines = (polylines || []).map(p => p.getState_Polygon().getSource());
+const outlines = [singleSource];
 return {pcb_id: selected, pcbs, holes, outline_sources: outlines, component_count: components.length,
     components: componentRows,
     default_selected_hole_ids: holes.filter(hole => hole.origin === 'standalone' && hole.source_kind === 'pad' && !hole.metallized).map(hole => hole.id),

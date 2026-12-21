@@ -146,9 +146,15 @@ def run(args):
                               encoding="utf-8",errors="strict")
     version=invoke("--version")
     assert version.returncode==0 and version.stdout.strip(),version.stderr[-256:]
-    version_file = Path(__file__).resolve().parents[1]/"src/board_shell/__init__.py"
-    assert f'__version__ = "{version.stdout.strip()}"' in version_file.read_text("utf8").splitlines(), "源码与便携程序版本不一致"
-    trace={"version":version.stdout.strip(),"cli_sha256":sha(exe),"gui_sha256":sha(source/"板壳校核.exe"),
+    # Match both constants in the source without importing application code.
+    import re
+    version_file=Path(__file__).resolve().parents[1]/"src/board_shell/__init__.py"
+    constants=version_file.read_text("utf8")
+    expected,=re.findall(r'^DESKTOP_BUILD = "([^"]+)"$',constants,re.M)
+    report,=re.findall(r'^__version__ = "([^"]+)"$',constants,re.M)
+    build=version.stdout.strip()
+    assert expected==build,"源码与便携程序版本不一致"
+    trace={"version":report,"build":build,"cli_sha256":sha(exe),"gui_sha256":sha(source/"板壳校核.exe"),
            "source_imports":False,"test_kind":"extracted-cli-native-eda","cases":[]}
     base=source/"samples/cohousing/study.json"
     for case in CASES:

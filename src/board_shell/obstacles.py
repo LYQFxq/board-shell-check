@@ -65,11 +65,11 @@ def normalize_obstacle(spec):
             "z_range_mm": [z0, z1], "required_clearance_mm": required, "source": spec.get("source")}
 
 
-def _target(component, profile, height, config):
+def _target(component, profile, height, config, *, allow_bottom=False):
     ref = component["ref"]
     spec = profile.get("xy_envelope") if isinstance(profile, dict) else None
     target = {"ref": ref, "id": "component/" + ref, "type": "component"}
-    if height.get("status") == "incomplete" or height.get("side") != "top":
+    if height.get("status") == "incomplete" or height.get("side") not in (("top","bottom") if allow_bottom else ("top",)):
         return {**target, "reason": "请确认顶面元件、封装与安装高度依据。"}
     if not isinstance(spec, dict) or not _source_ok(spec.get("source")):
         return {**target, "reason": "请补充元件局部 XY 包络和尺寸依据。"}

@@ -1,0 +1,36 @@
+"""The CPU-bound worker must not share Tk's interpreter or retain a stale result."""
+import os
+from queue import Queue
+from threading import Event
+import unittest
+
+
+def probe(action,request,events,cancel):
+    if action=="crash":
+        return
+    if action=="cancel":
+        cancel.wait(5)
+    events.put(("progress","准备"))
+    events.put(("done",(os.getpid(),request,cancel.is_set())))
+
+
+class WorkerTests(unittest.TestCase):
+    def test_private_process_delivers_one_terminal_message_and_honors_cancel(self):
+        from board_shell.retro_worker import isolated
+        for case in ("run","cancel","crash"):
+            with self.subTest(case=case):
+                events=Queue()
+                flag=Event()
+                if case=="cancel":
+                    flag.set()
+                isolated(probe,case,"样件",events,flag)
+                if case=="crash":
+                    self.assertEqual(events.get_nowait()[0],"error")
+                else:
+                    self.assertEqual(events.get_nowait(),("progress","准备"))
+                    tag,(pid,name,stopped)=events.get_nowait()
+                    self.assertEqual(tag,"done")
+                    self.assertNotEqual(os.getpid(),pid)
+                    self.assertEqual(name,"样件")
+                    self.assertEqual(stopped,case=="cancel")
+                self.assertTrue(events.empty())

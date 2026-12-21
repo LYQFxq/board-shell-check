@@ -58,7 +58,8 @@ def _parser():
 
 
 def run(args,base):
-    workspace=args.workspace or base/".runtime"/"service"
+    from .windows_update import home_for
+    workspace=args.workspace or home_for(base)/".runtime"/"service"
     if args.action in ("note","replay"):
         job=replay(args.stl,args.record,workspace,review=args.review,baseline=args.baseline)
         if args.action=="replay":

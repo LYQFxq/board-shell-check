@@ -49,7 +49,17 @@ def run(app,review,output,work):
     assert fixture["circles"]==dxf["circles"] and fixture["size"]==dxf["size"]==[44,26,7]
     assert len(fixture["circles"])==5 and len(blind["circles"])==4 and [-18,-9,2.8] not in blind["circles"]
     cli("scan",src/"camera-44.dxf",fail=True)
-    result=dict(version="0.7.0",source_imports=False,app_sha256=before[0]["BoardShellCLI.exe"],
+    # Match both constants in the source without importing application code.
+    import re
+    version_file=Path(__file__).resolve().parents[1]/"src/board_shell/__init__.py"
+    constants=version_file.read_text("utf8")
+    expected,=re.findall(r'^DESKTOP_BUILD = "([^"]+)"$',constants,re.M)
+    report,=re.findall(r'^__version__ = "([^"]+)"$',constants,re.M)
+    build=subprocess.run([str(exe),"--version"],cwd=work,env=env,timeout=30,
+                         capture_output=True,encoding="utf8",check=True).stdout.strip()
+    assert expected==build and report==read(review/"review.json")["version"],"便携程序或报告格式不一致"
+    version=report
+    result=dict(version=version,build=build,source_imports=False,app_sha256=before[0]["BoardShellCLI.exe"],
                 review_sha256=before[1]["review.json"],scans=[fixture,dxf,blind],cases=[],physical_test="pending")
     cases=[
         ("01-共壳冲突","lid",0,None,False,0),

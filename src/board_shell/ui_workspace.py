@@ -21,7 +21,10 @@ def command_bar(app):
     ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
     tk.Frame(bar,bg="#527292",width=app._px(1),height=app._px(19)).pack(side="left",padx=MARGIN)
     ttk.Label(bar,text="板壳校核",style="Subtitle.TLabel").pack(side="left")
-    ttk.Label(bar,text="v"+DESKTOP_BUILD,style="Version.TLabel").pack(side="left",padx=GUTTER)
+    from .ui_updates import controller
+    app.update_btn=app._button(bar,"v"+DESKTOP_BUILD+" 更新",lambda:controller(app).open(),
+                               style="Nav.TButton",takefocus=False,padding=(app._px(5),app._px(3)))
+    app.update_btn.pack(side="left",padx=GUTTER)
     glyphs={"设计工程":"layout","联动验证":"link","曲面试装":"curve","局部试打":"print","共壳设计":"joint"}
     app.module_buttons={}
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),
@@ -214,7 +217,9 @@ def start_panel(app):
     decorate(open_file,"open",app._px,WHITE).pack(side="left")
     app.start_shell=app._button(actions,"生成底壳  F3",lambda:app.shell_button.invoke(),style="Tint.TButton")
     app.start_shell.pack(side="left",padx=(GUTTER,0))
-    ttk.Label(message,text="只读原件，在副本中提取板框与孔位",style="Wash.TLabel").pack(anchor="w")
+    app.home_retro=app._button(message,"旧壳换板  F2",lambda:app.start_retro.invoke(),
+                              style="Tint.TButton",takefocus=False)
+    app.home_retro.pack(anchor="w")
     caption=ttk.Frame(panel)
     caption.grid(row=1,column=0,sticky="ew",pady=(MARGIN,GUTTER))
     ttk.Label(caption,text="内置案例",style="Section.TLabel").pack(side="left")
