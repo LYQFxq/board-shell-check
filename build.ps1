@@ -68,6 +68,7 @@ $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.3-生成底壳.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.9.3-R1-卡顿与错位.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.2-装配复核.md' -Destination $runtimeDocs -Force
 $gen = Join-Path $buildDataRoot ('examples-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $gen | Out-Null
@@ -85,6 +86,8 @@ New-Item -ItemType Directory -Force -Path $wireTarget | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Offline wire calculation differs from the source' }
 Copy-Item -LiteralPath (Join-Path $gen 'index.html') -Destination $wireTarget -Force
 Copy-Item -LiteralPath 'experiments/wiring/README.md' -Destination $wireTarget -Force
+$traceLauncher = @('@echo off','setlocal','chcp 65001 >nul','cd /d "%~dp0"','set "BOARD_SHELL_UI_TRACE=1"','start "" "%~dp0板壳校核.exe"','endlocal')
+[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动并记录卡顿.cmd'),$traceLauncher,[Text.UTF8Encoding]::new($false))
 $commands = [ordered]@{
     '试用生成底壳.cmd' = 'start "" "%~dp0板壳校核.exe" --shell-ui'
     '试用装配复核.cmd' = 'start "" "%~dp0板壳校核.exe" --bench-ui'

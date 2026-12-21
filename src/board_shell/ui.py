@@ -6,18 +6,22 @@ No result snapshots are substituted for reads of the selected native inputs.
 """
 from __future__ import annotations
 
+import gc
 import json
 import hashlib
 import math
 import os
 import queue
+import sys
 import threading
+from time import monotonic
 import tkinter as tk
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
-from . import __version__
+from .ui_lifetime import bind_marker, watch
+from . import DESKTOP_BUILD
 
 from .core import ValidationError, check_geometry, read_dxf, transform_point
 from .eda import read_project
@@ -69,6 +73,10 @@ def row_status(row):
 
 class App:
     def __init__(self, root: tk.Tk, project_root, *, eda_cli=None):
+        # Dispose unreachable variables from a previous Tk session on its
+        # owner thread, before a file/preview worker can trigger cyclic GC.
+        gc.collect()
+        self._page_cleanup = None
         self.root, self.project_root = root, Path(project_root)
         self.runtime_dir = self.project_root / ".runtime"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
@@ -133,8 +141,6 @@ class App:
         self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
         self.outline_detail_var = tk.StringVar(value="板框尚未检查。")
         self._style()
-        from .ui_navigation import selection_event
-        self.root.bind("<<TreeviewSelect>>", selection_event, add="+")
         self._build()
         self.joint_window = None
         self.print_page = None
@@ -167,6 +173,14 @@ class App:
             var.trace_add("write", self._setting_changed)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.native_icons = install_window_icons(self.root, self.project_root / "assets" / "workbench.ico")
+        self.ui_trace = None
+        if os.environ.get("BOARD_SHELL_UI_TRACE") == "1":
+            from .ui_trace import LocalTrace
+            try:
+                self.ui_trace = LocalTrace(self)
+                self.root.title(self.root.title() + "    ·    本地记录中    F12 标记")
+            except OSError:
+                self.status_var.set("无法创建交互记录，请检查运行目录权限。其他功能仍可使用。")
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _cancel_preview(self,event):
@@ -282,7 +296,7 @@ class App:
         return "break"
 
     def _style(self):
-        self.root.title("钣金协同工作台 · 板壳校核 " + __version__)
+        self.root.title("钣金协同工作台 · 板壳校核 " + DESKTOP_BUILD)
         self.display = configure_tk_display(self.root)
         self.root.configure(bg=GROUND)
         try:
@@ -917,7 +931,7 @@ class App:
         error = tk.StringVar(value=str(options.get("max_chord_error_mm", ".02")))
         feedback = tk.StringVar(value="必须声明原始单位；截面位置为换算后的毫米坐标。")
         self.stl_dialog_vars = {"path": path_var, "units": units, "axis": axis, "level_mm": level, "max_chord_error_mm": error}
-        path_var.trace_add("write", lambda *_: filename.set(Path(path_var.get()).name if path_var.get() else "尚未选择 STL"))
+        watch(frame, path_var, lambda *_: filename.set(Path(path_var.get()).name if path_var.get() else "尚未选择 STL"))
         def browse():
             path = filedialog.askopenfilename(parent=win, title="选择 STL 机械模型", filetypes=[("STL 三角网格", "*.stl")])
             if path:
@@ -937,7 +951,7 @@ class App:
         def render_axis(*_):
             u,v={"x":"YZ","y":"ZX","z":"XY"}.get(axis.get(),"——")
             axes.set(f"当前投影    U = {u}    V = {v}\n截面只用于提取轮廓与圆孔，安装高度需另行设置。")
-        axis.trace_add("write",render_axis)
+        watch(frame, axis, render_axis)
         render_axis()
         ttk.Label(frame,textvariable=axes,style="Hint.TLabel",padding=self._px(10),wraplength=self._px(430),
                   justify="left").grid(row=6,column=0,columnspan=2,sticky="ew",pady=(15,0))
@@ -1052,6 +1066,7 @@ class App:
             return
         if result.error is not None:
             self._mesh_preview_error = (result.key, result.error)
+            self._draw_model()
             return
         frame = result.value
         if frame.get("key") != result.key or not self.stl_model or result.key[0] != id(self.stl_model):
@@ -1060,6 +1075,7 @@ class App:
             image = tk.PhotoImage(data=frame["png_b64"], format="PNG")
         except tk.TclError as exc:
             self._mesh_preview_error = (result.key, exc)
+            self._draw_model()
             return
         self.mesh_cache = (result.key, image, frame)
         self._mesh_preview_error = None
@@ -1990,6 +2006,9 @@ class App:
 
     def _start_worker(self, operation, func, context=None):
         self.busy = True
+        self._read_started = monotonic()
+        self._read_display = None
+        self._read_revision = self._input_revision
         revision = self._input_revision
         def worker():
             try:
@@ -2000,6 +2019,8 @@ class App:
         try:
             self._clear_result()
             self.summary_var.set("正在读取模型与孔位截面…" if operation.startswith("stl") else "正在读取原生工程…")
+            self._read_stage = self.summary_var.get()
+            self.evidence_var.set("正在后台读取，完成后自动更新。")
             self.status_var.set(self.summary_var.get())
             self.result_label.configure(foreground=INK)
             self.progress.pack(side="right",padx=self._px(12),before=self.status_label)
@@ -2020,11 +2041,14 @@ class App:
     def _poll_events(self):
         if self._closing:
             return
+        if self.ui_trace:
+            self.ui_trace.tick()
         self._poll_mesh_preview()
         try:
             while True:
                 event = self.events.get_nowait()
                 if event[0] == "progress":
+                    self._read_stage = event[1]
                     self.status_var.set(event[1])
                 elif event[0] == "error":
                     self._finish_worker()
@@ -2049,6 +2073,11 @@ class App:
         except queue.Empty:
             pass
         finally:
+            if self.busy and self._input_revision == getattr(self, "_read_revision", None):
+                elapsed = int(monotonic() - self._read_started)
+                if elapsed and (elapsed, self._read_stage) != self._read_display:
+                    self._read_display = elapsed, self._read_stage
+                    self.evidence_var.set(f"已用 {elapsed} 秒    ·    {self._read_stage}")
             if not self._closing:
                 self._poll_id = self.root.after(80, self._poll_events)
 
@@ -2472,9 +2501,7 @@ class App:
                     c.create_oval(px - 3, py - 3, px + 3, py + 3, fill=WHITE, outline=color, width=2, tags=tag)
                 label_hole(x, y, r, row["name"], color, (tag, "hole-label", f"hole-name-{idx}"))
                 c.create_oval(x - r - 9, y - r - 9, x + r + 9, y + r + 9, outline="", fill="", tags=tag)
-                c.tag_bind(tag, "<Button-1>", lambda e, index=idx: self._select_index(index))
-                c.tag_bind(tag, "<Enter>", lambda _event: c.configure(cursor="hand2"))
-                c.tag_bind(tag, "<Leave>", lambda _event: c.configure(cursor=""))
+                bind_marker(c, tag, lambda index=idx: self._select_index(index))
                 if self.selected_hole == idx:
                     c.create_oval(x-r-self._px(5), y-r-self._px(5), x+r+self._px(5), y+r+self._px(5), outline=INK, width=1.5, dash=(4, 3), tags="selection-ring")
             bad = [k for k, value in self.result.get("board_overrun", {}).items() if value > (self.config or {}).get("edge_tolerance_mm", .01)]
@@ -2497,9 +2524,7 @@ class App:
                     if selected:
                         ring = radius + self._px(4)
                         c.create_oval(x-ring,y-ring,x+ring,y+ring,outline=INK,width=1.5,dash=(3,2),tags=tag)
-                    c.tag_bind(tag,"<Button-1>",lambda _event,idx=index:self.select_outline_violation(idx))
-                    c.tag_bind(tag,"<Enter>",lambda _event:c.configure(cursor="hand2"))
-                    c.tag_bind(tag,"<Leave>",lambda _event:c.configure(cursor=""))
+                    bind_marker(c, tag, lambda idx=index: self.select_outline_violation(idx))
             draw_magnifier(self,c,width,height,xy(minx,0)[0],xy(maxx,0)[0])
         elif self.pcb:
             for hole,location in preview:
@@ -2600,6 +2625,30 @@ class App:
         self.status_var.set(f"已导出 HTML 和 JSON 检查报告至文件夹“{Path(paths['html']).parent.name}”。点击“打开报告”查看。")
         return paths
 
+    def destroy_page(self, page):
+        page.destroy()
+        # After the close handler returns the page can be a Python cycle.
+        # Tk variable/image finalizers must run on the Tk thread.
+        if self._page_cleanup is None:
+            self._page_cleanup = self.root.after_idle(self._collect_closed_pages)
+
+    def _collect_closed_pages(self):
+        self._page_cleanup = None
+        gc.collect()
+
+    def mainloop(self):
+        # Tk releases the GIL for each widget call. During mesh analysis a
+        # CPU-bound Python worker can otherwise keep taking it for several
+        # milliseconds per call, delaying even a small paint by hundreds.
+        original = sys.getswitchinterval()
+        if original <= .001:
+            return self.root.mainloop()
+        try:
+            sys.setswitchinterval(.001)
+            return self.root.mainloop()
+        finally:
+            sys.setswitchinterval(original)
+
     def close(self):
         if getattr(self,"shell_page",None) and not self.shell_page.close():
             return
@@ -2625,6 +2674,11 @@ class App:
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
+        if self.ui_trace:
+            self.ui_trace.close()
+        if self._page_cleanup is not None:
+            self.root.after_cancel(self._page_cleanup)
+            self._page_cleanup = None
         if getattr(self, "_mesh_preview_worker", None):
             self._mesh_preview_worker.close()
         if getattr(self,"_poll_id",None):
@@ -2640,6 +2694,6 @@ def main(project_root=None):
     enable_system_dpi_awareness()
     root = tk.Tk()
     app = App(root, project_root or Path(__file__).resolve().parents[2])
-    root.mainloop()
+    app.mainloop()
     return app
 

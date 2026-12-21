@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog
 import re
 
+from .ui_lifetime import bind_marker, watch
 from .core import ValidationError
 from .ui_icons import decorate
 from .ui_theme import DIGITS, UNIT, INSET, LINE
@@ -92,7 +93,7 @@ class Editor:
                 entry.pack(side="left",fill="x",expand=True,padx=(px(2),0))
                 if key=="id" and self.original:
                     entry.state(["readonly"])
-                variable.trace_add("write",self.preview)
+                watch(self.frame, variable, self.preview)
         p=deepcopy(item or dict(name="",kind="other",size=[40,40,10],source="自主设计，按输入尺寸验证。"))
         line("编号 · 类别",[("id",self.original or ""),("kind",KINDS[p["kind"]])])
         line("名称",[("name",p["name"])])
@@ -101,7 +102,7 @@ class Editor:
         line("尺寸依据",[("source",p["source"])])
         def update_flow(*_):
             self.flow_entry.state(["!disabled" if self.vars["kind"].get()==KINDS["fan"] else "disabled"])
-        self.vars["kind"].trace_add("write",update_flow)
+        watch(self.frame, self.vars["kind"], update_flow)
         update_flow()
         ttk.Label(panel,text="深度从面板向内量。风扇自由风量未知时填 0。",style="Muted.TLabel").pack(anchor="w")
         self.canvas=tk.Canvas(panel,bg=WASH,highlightthickness=0,width=10,height=40)
@@ -142,7 +143,7 @@ class Editor:
         bar.pack(fill="x")
         box=ttk.Combobox(bar,textvariable=self.mode,values=[ROLES[k] for k in FORMATS],state="readonly",width=8)
         box.pack(side="left")
-        self.mode.trace_add("write",self.update_hint)
+        watch(self.frame, self.mode, self.update_hint)
         self.update_hint()
         self.add_button=button(bar,"新增",lambda:self.edit(False),"Tint.","right")
         self.modify_button=button(bar,"改选中行",lambda:self.edit(True),"Compact.","right")
@@ -341,5 +342,5 @@ class Editor:
                 dash=(4,2) if kind=="service" else (),width=self.px(3 if selected else 2),tags=tag)
             x,y,X,Y=coords(*rect)
             c.create_text((x+X)/2,y-self.px(3),anchor="s",text=str(i+1),fill=color,font=UNIT,tags=tag)
-            c.tag_bind(tag,"<Button-1>",lambda e,j=i:self.table.selection_set(str(j)))
+            bind_marker(c, tag, lambda j=i: self.table.selection_set(str(j)))
         c.create_text(w-self.px(8),h-self.px(4),anchor="se",text=f"U × V    {fmt([a])} × {fmt([b])} mm",fill=NAVY,font=UNIT)

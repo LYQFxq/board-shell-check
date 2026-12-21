@@ -7,6 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog
 
+from .ui_lifetime import watch
 from .core import ValidationError
 from .curve_fit import STATES
 from .curve_study import analyse, read_boxes, save, manual_items
@@ -87,7 +88,7 @@ class CurvePage:
         self.problems=tk.BooleanVar(self.top,False)
         build(self)
         for var in (self.units,self.gap,*self.shift):
-            var.trace_add("write",self.changed)
+            watch(self.page, var, self.changed)
         self.set_plane("XZ")
 
     def enter(self,path=None,units="mm",example=None):
@@ -109,7 +110,7 @@ class CurvePage:
             self.status.set("请先完成当前操作。")
             return False
         self.active=False
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         self.app.curve_page=None
         for widget,opts in self.saved:
             widget.pack(**opts)

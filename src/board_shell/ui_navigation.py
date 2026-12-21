@@ -2,9 +2,7 @@
 from tkinter import ttk
 import tkinter as tk
 
-from .ui_theme import BLUE, WHITE, INK, NAVY, BLUE_BG
-
-STEPS = ("#e1edfb",)
+from .ui_theme import BLUE, WHITE, INK, BLUE_BG
 
 
 def back_link(owner, header, command, px):
@@ -29,27 +27,14 @@ def _change(widget, state, paint):
 
 def choice(button, on, base="Compact.TButton"):
     """Only color changes. Font, padding, and border geometry stay invariant."""
-    def paint(i):
-        if not on:
-            button.configure(style=base)
-            return
-        name = f"Focus{i}."+base
-        style = ttk.Style(button)
-        if not style.configure(name,"anchor"):
-            color = STEPS[i]
-            style.configure(name, background=color, foreground="#094e88", bordercolor=color,
-                            anchor="center", lightcolor=color, darkcolor=color)
-            fill = [("disabled","#e7eef4"),("pressed","#bddffc"),("active","#cde7ff"),("!disabled",color)]
-            style.map(name, background=fill, lightcolor=fill, darkcolor=fill,
-                      bordercolor=[("disabled","#d7e2e8"),("!disabled",color)])
-        button.configure(style=name)
-    _change(button, (base,True) if on else False, paint)
+    _change(button, (base, True) if on else False,
+            lambda _: button.configure(style="Focus0." + base if on else base))
 
 
 def row_label(label, selected, px):
     """Keep matrix widths stable; a persistent mark stays on the active row."""
     def paint(i):
-        label.configure(bg=STEPS[i] if selected else WHITE, fg=BLUE if selected else INK)
+        label.configure(bg="#e1edfb" if selected else WHITE, fg=BLUE if selected else INK)
         if selected:
             if not hasattr(label,"_bar"):
                 label._bar = tk.Frame(label, bg=BLUE, width=px(3), borderwidth=0)
@@ -58,17 +43,3 @@ def row_label(label, selected, px):
         elif hasattr(label,"_bar"):
             label._bar.place_forget()
     _change(label, bool(selected),paint)
-
-
-def selection_event(event):
-    tree = event.widget
-    if not isinstance(tree,ttk.Treeview) or not tree.winfo_exists() or not tree.selection():
-        return
-    if not hasattr(tree,"_base_tree_style"):
-        tree._base_tree_style = tree.cget("style") or "Treeview"
-    def paint(i):
-        name = f"Pick{i}."+tree._base_tree_style
-        style = ttk.Style(tree)
-        style.map(name,background=[("selected",STEPS[i])],foreground=[("selected","#103e72")])
-        tree.configure(style=name)
-    _change(tree,tree.selection(),paint)

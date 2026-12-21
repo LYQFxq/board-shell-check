@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from . import __version__
+from . import DESKTOP_BUILD
 from .ui_theme import WHITE, INK, MUTED, WASH, FACE, BLUE, GUTTER, INSET, MARGIN, brand_image
 from .ui_icons import decorate
 
@@ -21,7 +21,7 @@ def command_bar(app):
     ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
     tk.Frame(bar,bg="#527292",width=app._px(1),height=app._px(19)).pack(side="left",padx=MARGIN)
     ttk.Label(bar,text="板壳校核",style="Subtitle.TLabel").pack(side="left")
-    ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=GUTTER)
+    ttk.Label(bar,text="v"+DESKTOP_BUILD,style="Version.TLabel").pack(side="left",padx=GUTTER)
     glyphs={"设计工程":"layout","联动验证":"link","曲面试装":"curve","局部试打":"print","共壳设计":"joint"}
     app.module_buttons={}
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),

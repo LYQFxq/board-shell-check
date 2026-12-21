@@ -1,9 +1,13 @@
 """A paired operations page. It never mutates the open design or its source."""
 from datetime import datetime
+from queue import Empty, SimpleQueue
+from threading import Event, Thread
+from time import monotonic
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
+from .ui_lifetime import watch
 from .bench import prepare, evaluate, alternative
 from .bench_fit import (ACTIONS, HEAD, NAMES, RESULTS, EDGES, blank, inspect, rebase,
                         legacy_reference)
@@ -11,9 +15,31 @@ from .bench_geometry import FIELDS, STEPS, example
 from .bench_print import recommendation
 from .bench_record import export, replay, entry, rows, label, mm, worst, STATE, DOCUMENT
 from .layout_scene import review_scene
+from .service_project import fingerprint
 from .ui_theme import WHITE, RED, AMBER, MUTED, GREEN, WASH, INK, DIGITS, UNIT, auto_scrollbar
 from .ui_navigation import back_link, choice
 from .ui_bench_plot import draw
+
+
+def _prepare_bench(results, cancelled, scene, plan, folder, demo):
+    """Only model data crosses this boundary. Tk and source guards stay on the UI thread."""
+    try:
+        if scene is None:
+            scene = review_scene(folder)
+        if cancelled.is_set():
+            return
+        base = prepare(scene, plan)
+        if cancelled.is_set():
+            return
+        cfg = example()
+        # Outside the demonstration fixture never silently add a second rib.
+        if not demo:
+            cfg["rib"] = False
+        result = base, evaluate(base, cfg), alternative(base, cfg)
+    except Exception as exc:
+        results.put((None, str(exc) or "无法核对装配资料，请检查来源文件。"))
+    else:
+        results.put((result, None))
 
 
 def open_bench(app, *, scene=None, plan=None, review=None, guard=None):
@@ -22,20 +48,13 @@ def open_bench(app, *, scene=None, plan=None, review=None, guard=None):
     try:
         if guard:
             guard()
-        demo = scene is None and review is None
-        if scene is None:
-            scene = review_scene(review or app.project_root/"samples/layout/dual")
-        base = prepare(scene, plan)
-        cfg = example()
-        # Outside the demonstration fixture never silently add a second rib.
-        if not demo:
-            cfg["rib"] = False
-        page = BenchPage(app, base, cfg, guard)
+        stamp = fingerprint([scene, plan]) if scene is not None else None
     except (ValueError, OSError) as exc:
         messagebox.showerror("无法打开装配复核", str(exc), parent=app.root)
         return
+    page = BenchPage(app, guard)
     app.bench_page = page
-    page.enter()
+    page.enter(scene, plan, review, stamp)
     return page
 
 
@@ -73,38 +92,104 @@ def scroll(tab, px):
 
 
 class BenchPage:
-    def __init__(self, app, base, cfg, guard):
-        self.app, self.base, self.guard = app, base, guard
+    def __init__(self, app, guard):
+        self.app, self.guard = app, guard
         self.top, self.p = app.root, app._px
-        self.report = evaluate(base, cfg)
-        self.suggestion = alternative(base, cfg)
-        self.key, self.board = worst(self.report)
+        self.busy = True
+        self.base = self.report = None
+        self.results = SimpleQueue()
+        self.cancelled = Event()
+        self.poll_id = None
         self.form = blank()
         self.loading = self.dirty = self.changed = False
         self.page = ttk.Frame(self.top, style="Ground.TFrame")
         self.path = None
         self.vars, self.fields, self.board_buttons = {}, {}, {}
-        self.build()
 
-    def enter(self):
+    def enter(self, scene, plan, review, stamp):
         self.title, self.focus = self.top.title(), self.top.focus_get()
         self.layout = [(w, w.pack_info()) for w in self.top.pack_slaves()]
         for w, _ in self.layout:
             w.pack_forget()
         self.top.title("装配复核　·　"+self.title)
         self.page.pack(fill="both", expand=True)
+        self.nav = ttk.Frame(self.page, style="Nav.TFrame")
+        self.nav.pack(fill="x")
+        back_link(self, self.nav, self.close, self.p)
+        ttk.Label(self.nav, text="装配复核", style="Title.TLabel").pack(side="left")
+        self.back_button.focus_set()
+        self.notice = ttk.Label(self.page, text="正在核对两版资料和壳体模型，可随时返回", style="Status.TLabel")
+        self.notice.pack(anchor="w", padx=self.p(20), pady=self.p(20))
+        self.stamp = stamp
+        self.owner = self.app.layout_page if scene is not None else None
+        self.started = monotonic()
+        self.seconds = 0
+        demo = scene is None and review is None
+        folder = review or self.app.project_root/"samples/layout/dual"
+        args = self.results, self.cancelled, scene, plan, folder, demo
+        try:
+            Thread(target=_prepare_bench, args=args, daemon=True, name="bench-read").start()
+        except RuntimeError as exc:
+            self.fail(str(exc))
+            return
+        self.poll_id = self.page.after(20, self.poll)
+
+    def fail(self, message):
+        self.close()
+        messagebox.showerror("无法打开装配复核", message, parent=self.top)
+
+    def poll(self):
+        self.poll_id = None
+        if self.app.bench_page is not self:
+            return
+        try:
+            result, error = self.results.get_nowait()
+        except Empty:
+            seconds = int(monotonic() - self.started)
+            if seconds > self.seconds:
+                self.seconds = seconds
+                self.notice.configure(text=f"正在核对两版资料和壳体模型，已用 {seconds} 秒，可随时返回")
+            self.poll_id = self.page.after(24, self.poll)
+            return
+        if error:
+            return self.fail(error)
+        base = result[0]
+        try:
+            # A delayed read must not silently attach to a replacement plan or changed files.
+            if self.owner and (self.app.layout_page is not self.owner or
+                               self.owner.scene is not base.scene or self.owner.plan is not base.plan):
+                raise ValueError("排布工程已切换，请重新打开装配复核。")
+            if self.stamp is not None and self.stamp != fingerprint([base.scene, base.plan]):
+                raise ValueError("排布内容已改变，请重新打开装配复核。")
+            if self.guard:
+                self.guard()
+            base.verify()
+        except (ValueError, OSError) as exc:
+            return self.fail(str(exc))
+        self.base, self.report, self.suggestion = result
+        self.key, self.board = worst(self.report)
+        self.notice.destroy()
+        self.build()
         self.populate()
         self.refresh()
+        self.busy = False
         self.table.focus_set()
 
     def confirm(self, msg):
         return messagebox.askyesno("装配复核", msg, parent=self.top, default="no")
 
     def close(self):
+        if self.app.bench_page is not self:
+            return True
         if (self.dirty or self.changed) and not self.confirm("工单有未保存的更改。放弃更改并返回？"):
             return False
+        self.cancelled.set()
+        if self.poll_id is not None:
+            self.page.after_cancel(self.poll_id)
+            self.poll_id = None
+        self.busy = False
         self.app.bench_page = None
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         for w, options in self.layout:
             w.pack(**options)
         self.top.title(self.title)
@@ -117,6 +202,8 @@ class BenchPage:
     def shortcut(self, event):
         if event.keysym == "F4":
             self.close()
+        elif self.busy:
+            return "break"
         elif event.keysym == "Return":
             self.calculate()
         elif event.keysym == "s":
@@ -137,10 +224,7 @@ class BenchPage:
 
     def build(self):
         p = self.p
-        nav = ttk.Frame(self.page, style="Nav.TFrame")
-        nav.pack(fill="x")
-        back_link(self, nav, self.close, p)
-        ttk.Label(nav, text="装配复核", style="Title.TLabel").pack(side="left")
+        nav = self.nav
         source = "双板排布" if self.base.plan else "两版共壳"
         ttk.Label(nav, text=f"{source}　/　J1 双位端子", style="Version.TLabel").pack(side="left", padx=p(16))
         self.save_btn = button(nav, "另存工单与试件", self.save_dialog, "Action")
@@ -296,7 +380,7 @@ class BenchPage:
                 self.rib_entries.append(e)
             n += 1
         for key, v in self.vars.items():
-            v.trace_add("write", lambda *_, key=key:self.edit(key))
+            watch(self.page, v, lambda *_, key=key:self.edit(key))
         ttk.Label(f,text="横移为带方向的 X 位移。调参只影响工单，不会修改 PCB 或外壳。",wraplength=p(284),
                   style="Caption.TLabel").pack(anchor="w",pady=p(12))
         button(f,"应用并重算",self.calculate,"Action").pack(anchor="w")
@@ -349,7 +433,7 @@ class BenchPage:
         self.fields["note"] = tk.StringVar(f)
         ttk.Entry(f,textvariable=self.fields["note"]).pack(fill="x")
         for v in self.fields.values():
-            v.trace_add("write", self.measured)
+            watch(self.page, v, self.measured)
         button(f,"对照 0.9.1 骨架表",self.legacy,"Ghost").pack(anchor="w",pady=p(8))
 
     def lock_identity(self):

@@ -150,8 +150,8 @@ def plan(pcb, selected, settings=Settings()):
     return Shell(s, X-x, Y-y, ox, oy, tuple(holes))
 
 
-def surface(shell):
-    """Join two concentric quarter-circle bends to a triangulated flat web."""
+def profiles(shell):
+    """Shared loops for the live CAD view and the exported, closed mesh."""
     s = shell.settings
     width, depth, height = shell.outside
     t, r, outer = s.thickness, s.radius, shell.bend_radius
@@ -162,6 +162,23 @@ def surface(shell):
         # Clockwise voids. 64 segments give <0.013 mm sagitta for Ø20.
         bores.append([(h.x+h.diameter/2*cos(a), h.y+h.diameter/2*sin(a))
                       for a in (-2*pi*j/64 for j in range(64))])
+    sides = []
+    for sign, x in ((1, right), (-1, left)):
+        def row(a):
+            return [(x+sign*R*sin(a), outer-R*cos(a)) for R in (outer, r)]
+
+        # Exact seam heights and tangencies, even with sub-millimetre stock.
+        sections = [[(x, 0), (x, t)]]
+        sections.extend(row(j*pi/48) for j in range(1, 24))
+        sections.extend([[(x+sign*outer, z), (x+sign*r, z)] for z in (outer, height)])
+        sides.append((sign, sections))
+    return rim, bores, sides
+
+
+def surface(shell):
+    """Join two concentric quarter-circle bends to a triangulated flat web."""
+    rim, bores, sides = profiles(shell)
+    t, depth = shell.settings.thickness, shell.outside[1]
     faces = []
     def panel(a, b, c, d):
         faces.extend(((a,b,c), (a,c,d)))
@@ -171,20 +188,13 @@ def surface(shell):
     for a,b in [(rim[0],rim[1]), (rim[2],rim[3])] + [e for ring in bores for e in edges(ring)]:
         panel((*a,0), (*b,0), (*b,t), (*a,t))
 
-    for sign, x in ((1,right), (-1,left)):
+    for sign, sections in sides:
         def emit(*points):
             panel(*(points if sign == 1 else points[::-1]))
 
         def point(p, y):
             return p[0], y, p[1]
 
-        def row(a):
-            return [(x+sign*R*sin(a), outer-R*cos(a)) for R in (outer, r)]
-
-        # Exact seam heights and tangencies, even with sub-millimetre stock.
-        sections = [[(x,0), (x,t)]]
-        sections.extend(row(j*pi/48) for j in range(1,24))
-        sections.extend([[(x+sign*outer,z), (x+sign*r,z)] for z in (outer,height)])
         for (a,b),(c,d) in zip(sections, sections[1:]):
             emit(point(a,0), point(c,0), point(d,0), point(b,0))
             emit(point(b,depth), point(d,depth), point(c,depth), point(a,depth))

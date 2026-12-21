@@ -2,10 +2,9 @@
 from __future__ import annotations
 
 import math
-import tkinter as tk
 
 from .stl import _cross3
-from .trial_render import raster
+from .ui_trial_preview import TrialPreview
 from .trial_wall import original
 from .ui_print_layout import TEAL, BOARD, PALE
 from .ui_theme import INK, MUTED, FACE, WHITE, BLUE, GROUND
@@ -264,8 +263,12 @@ def plan(w):
 
 def model(w):
     c,px=w.model,w.px
-    c.delete("all")
+    if not hasattr(w, "trial_preview"):
+        w.trial_preview = TrialPreview(c)
     width,height = c.winfo_width(),c.winfo_height()
+    if not w.trial or width < px(90) or height < px(100):
+        w.trial_preview.clear()
+        c.delete("all")
     if width < px(90) or height < px(100):
         return
     if not w.trial:
@@ -276,10 +279,9 @@ def model(w):
     area_w,area_h = width-px(18),height-px(65)
     scale = min(1., math.sqrt(1550000/(area_w*area_h)))
     iw,ih=int(area_w*scale),int(area_h*scale)
-    rgb = raster(w.trial.triangles,iw,ih,w.yaw,w.pitch,padding=min(px(15),iw//5,ih//5),
-                 orbit_zoom=w.mesh_zoom)
-    w.photo = tk.PhotoImage(master=c,data=f"P6\n{iw} {ih}\n255\n".encode()+rgb,format="PPM")
-    c.create_image(width//2,height//2+px(3),image=w.photo)
+    c.delete("!trial-frame")
+    w.trial_preview.show(w.trial.triangles, (iw, ih), (width//2,height//2+px(3)),
+                         min(px(15),iw//5,ih//5), w.yaw, w.pitch, w.mesh_zoom)
     _tag(c,px,px(14),px(12),"打印试件   /   STL 回读")
     label="拖动旋转   滚轮缩放   " if width>=px(332) else ""
     c.create_text(width-px(13),px(13),anchor="ne",text=label+f"{w.mesh_zoom:.0%}",font=(FACE,9),fill=MUTED)

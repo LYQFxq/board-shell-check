@@ -3,6 +3,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from .ui_lifetime import watch
 from .curve_fit import STATES
 from .service import LABEL
 from .service_sweep import scan
@@ -45,7 +46,7 @@ def controls(w):
         v=tk.StringVar(w.top,default)
         w.sweep_parameters.append(v)
         entry(w,f,v).bind("<Return>",lambda e:w.start_scan())
-        v.trace_add("write",w.limits_changed)
+        watch(w.page, v, w.limits_changed)
     f=line(left,p(5))
     w.scan_start=button(w,f,"重新反查",w.start_scan,"Tint",grow=True)
     w.scan_stop=button(w,f,"停止",w.stop_scan,"Compact")

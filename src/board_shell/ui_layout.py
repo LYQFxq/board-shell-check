@@ -7,6 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from .ui_lifetime import watch
 from .core import ValidationError
 from .layout import FACES, LABELS, manual_scene, plane, projection
 from .layout_project import assess, make_plan, baseline, assert_current, open_plan
@@ -81,10 +82,10 @@ class LayoutPage(Actions):
         self.v["thickness"].set("2.4")
         build(self)
         self._trial_part=""
-        self.print_mode.trace_add("write",self.update_trial)
+        watch(self.page, self.print_mode, self.update_trial)
         for k,v in self.v.items():
             if k!="thickness":
-                v.trace_add("write",self.mark_dirty)
+                watch(self.page, v, self.mark_dirty)
         self.refreshing=False
 
     def enter(self,sample="lid"):
@@ -125,7 +126,7 @@ class LayoutPage(Actions):
             self.cancel_editor()
         self.active=False
         self.release_project()
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         self.app.layout_page=None
         for w,settings in self.layout:
             w.pack(**settings)

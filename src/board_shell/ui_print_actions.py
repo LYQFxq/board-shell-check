@@ -52,7 +52,7 @@ class CanvasActions:
 
     def request_mesh(self,_=None):
         if self.active and not self.paint_id:
-            self.paint_id = self.top.after(24,self.paint_mesh)
+            self.paint_id = self.top.after(8,self.paint_mesh)
 
     def paint_mesh(self):
         self.paint_id = None

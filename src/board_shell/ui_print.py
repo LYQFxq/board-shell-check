@@ -10,6 +10,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .ui_lifetime import watch
 from .core import ValidationError, _number
 from .cohousing import digest
 from .trial import inspect_part, inspect_dxf
@@ -87,12 +88,12 @@ class PrintPage(CanvasActions):
         self.dims = {key:s(val) for key,val in DEFAULTS.items()}
         build(self)
         for var in (*self.span,self.lighten,*self.dims.values()):
-            var.trace_add("write", self.dirty_frame)
+            watch(self.page, var, self.dirty_frame)
         for var in (*self.limits,self.allow_split):
-            var.trace_add("write", self.dirty_crop)
+            watch(self.page, var, self.dirty_crop)
         for var in (self.units,self.axis,self.level):
-            var.trace_add("write", self.source_change)
-        self.wall_name.trace_add("write",self.wall_change)
+            watch(self.page, var, self.source_change)
+        watch(self.page, self.wall_name, self.wall_change)
         self.updating = False
 
     def fit_height(self,height):
@@ -106,7 +107,7 @@ class PrintPage(CanvasActions):
             row.configure(padding=(p(x),p(small if compact else y)))
         for widget,spacing in self.air:
             widget.pack_configure(pady=(1 if p(100)<95 else p(2)) if compact else spacing)
-        ttk.Style(self.top).configure("Print.Treeview",rowheight=p(23 if compact else 26))
+        self.table.configure(style="Compact.Print.Treeview" if compact else "Print.Treeview")
 
     def enter(self):
         self.main_title = self.top.title()
@@ -142,7 +143,7 @@ class PrintPage(CanvasActions):
         self.active = False
         if self.paint_id:
             self.top.after_cancel(self.paint_id)
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         self.app.print_page=None
         for p,opts in self.saved_layout:
             p.pack(**opts)
@@ -604,6 +605,8 @@ class PrintPage(CanvasActions):
 
     def clear(self,text):
         self.trial=self.paths=self.proof=None
+        if hasattr(self, "trial_preview"):
+            self.trial_preview.clear()
         if self.upper or self.pending_scan:
             self.paint_plan()
         self.title.set("按孔生成骨架" if self.mode=="frame" else "按范围裁切原件")

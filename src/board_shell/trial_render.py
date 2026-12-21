@@ -5,7 +5,7 @@ import math
 import struct
 import zlib
 
-from .ui_mesh import shade_mesh
+from .ui_mesh import PreviewCancelled, shade_mesh
 from .orbit import frame
 from .stl import _cross3
 
@@ -22,7 +22,7 @@ def _palette(tone):
 _CHANNELS = tuple(bytes(ch) for ch in zip(*[_palette(i) for i in range(256)]))
 
 
-def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, orbit_zoom=None):
+def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, orbit_zoom=None, cancelled=None):
     """Orthographic view from the front-right. Z-buffer uses every triangle."""
     a, e = math.radians(azimuth), math.radians(elevation)
     co, si, ce, se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
@@ -30,7 +30,13 @@ def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, 
         x, y, z = p
         d = x*si-y*co
         return x*co+y*si, d*se-z*ce, d*ce+z*se
-    coords = {p:project(p) for t in triangles for p in t}
+    coords = {}
+    for index, triangle in enumerate(triangles):
+        if cancelled is not None and index % 128 == 0 and cancelled.is_set():
+            raise PreviewCancelled()
+        for point in triangle:
+            if point not in coords:
+                coords[point] = project(point)
     if orbit_zoom is not None:
         box=tuple(op(p[i] for p in coords) for op in (min,max) for i in range(3))
         center,scale=frame(box,width,height,padding,orbit_zoom)
@@ -55,7 +61,8 @@ def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, 
                 continue
             level = max(0., min(1., (.36*nx+.65*ny-.67*nz)/length))
             yield screen, 22+round(216*level)
-    values = shade_mesh(width, height, faces())
+    values = (shade_mesh(width, height, faces()) if cancelled is None
+              else shade_mesh(width, height, faces(), cancelled))
     rgb = bytearray(3*width*height)
     for i, channel in enumerate(_CHANNELS):
         rgb[i::3] = values.translate(channel)

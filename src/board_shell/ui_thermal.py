@@ -4,6 +4,7 @@ from math import ceil
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .ui_lifetime import watch
 from .layout_project import make_plan
 from .ui_navigation import back_link, choice
 from .ui_module_editor import fmt
@@ -140,7 +141,7 @@ class ThermalPage:
         self.chart.pack(fill="both",expand=True,pady=(p(6),0))
         self.chart.bind("<Configure>",self.plot)
         for variable in self.values.values():
-            variable.trace_add("write",self.refresh)
+            watch(self.frame, variable, self.refresh)
         self.refresh()
         self.entries["watts"].focus_set()
 

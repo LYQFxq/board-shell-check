@@ -8,6 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
+from .ui_lifetime import watch
 from .core import ValidationError
 from .curve_fit import STATES
 from .curve_study import analyse
@@ -80,7 +81,7 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
         from .ui_navigation import choice
         choice(self.check_tab,True)
         for k,var in self.v.items():
-            var.trace_add("write",lambda *_,name=k:self.edited(name))
+            watch(self.page, var, lambda *_,name=k:self.edited(name))
 
     def enter(self,study,ref,path,review,handoff,guard,initial):
         self.title=self.top.title()
@@ -153,7 +154,7 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
         if self.paint_id:
             self.top.after_cancel(self.paint_id)
             self.paint_id=None
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         self.app.service_page=None
         for w,opts in self.saved:
             w.pack(**opts)

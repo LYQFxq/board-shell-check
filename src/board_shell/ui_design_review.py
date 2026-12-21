@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+from .ui_lifetime import watch
 from .design_review import ORDER, review_items
 from .layout import FACES
 from .layout_reuse import output_allowed
@@ -44,7 +45,7 @@ class ReviewDesk:
         self.picker.pack(side="right")
         self.count=ttk.Label(head,style="Strong.TLabel",width=1)
         self.count.pack(side="left",fill="x",expand=True)
-        self.filter.trace_add("write",self.render)
+        watch(parent, self.filter, self.render)
         self.listing=listing=ttk.Frame(f)
         listing.grid(row=1,column=0,sticky="nsew")
         listing.columnconfigure(0,weight=1)

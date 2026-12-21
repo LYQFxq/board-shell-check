@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import ttk,filedialog
 
+from .ui_lifetime import watch
 from .core import ValidationError
 from .service_feedback import (METRICS,FITS,RESULTS,measurements,capture,load_note,
                                save_note,review_note,correction)
@@ -77,11 +78,11 @@ def note_controls(w):
     w.note_apply=button(w,f,"带入补偿试算",w.apply_measurement,"Tint","right")
     w.history_result=ttk.Label(f,textvariable=w.note_status,width=1,style="Strong.TLabel")
     w.history_result.pack(fill="x",expand=True,side="left")
-    w.nkey.trace_add("write",w.target_note)
-    w.nv["metric"].trace_add("write",w.metric_change)
+    watch(w.page, w.nkey, w.target_note)
+    watch(w.page, w.nv["metric"], w.metric_change)
     for k,v in w.nv.items():
         if k!="metric":
-            v.trace_add("write",w.update_measurement)
+            watch(w.page, v, w.update_measurement)
 
 
 class Workshop:

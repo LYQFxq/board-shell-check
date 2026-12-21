@@ -4,12 +4,12 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from . import __version__
+from . import DESKTOP_BUILD
 from .ui_icons import decorate
 from .ui_theme import DIGITS, UNIT, BLUE_BG
 from .trial_wall import SIDE_NAMES
 from .ui_navigation import back_link
-from .ui_theme import (WHITE, GROUND, BLUE, INK, MUTED, RED, FACE, BORDER, BOLD, SMALL,
+from .ui_theme import (WHITE, GROUND, BLUE, INK, MUTED, RED, FACE, BORDER, BOLD,
                        GREEN, GREEN_BG, WASH, fitted_label)
 
 TEAL = "#087b74"
@@ -182,7 +182,7 @@ def _source(w):
         ttk.Label(bar,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,px(10)))
     ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
     ttk.Label(bar,text="  /  局部试打",style="Subtitle.TLabel").pack(side="left")
-    ttk.Label(bar,text="v"+__version__,style="Version.TLabel").pack(side="left",padx=px(12))
+    ttk.Label(bar,text="v"+DESKTOP_BUILD,style="Version.TLabel").pack(side="left",padx=px(12))
     for label,action in (("立孔样件",w.wall_sample),("示例外壳",w.demo),
                          ("关联共壳",w.choose_review),("打开 STL / DXF",w.choose_stl)):
         _button(w,bar,label,action,"Nav.TButton").pack(side="right",padx=(px(7),0))
@@ -242,8 +242,6 @@ def _workspace(w,group):
 
 def build(w):
     px = w.px
-    style=ttk.Style(w.top)
-    style.configure("Print.Treeview",rowheight=px(26),font=SMALL,background=WHITE,fieldbackground=WHITE)
     _source(w)
     foot = w.footer = ttk.Frame(w.page,padding=(px(16),px(8)))
     foot.pack(side="bottom",fill="x")

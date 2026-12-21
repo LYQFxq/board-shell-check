@@ -17,6 +17,7 @@ from .u_shell_export import SAMPLES, ensure_current, export, sample, source_noti
 from .u_shell_report import mm, dims
 from .ui_async_preview import LatestPreviewRenderer
 from .ui_bench import scroll
+from .ui_lifetime import watch
 from .ui_navigation import back_link, choice
 from .ui_theme import (WHITE, MUTED, INK, RED, AMBER, GREEN, BLUE, FACE, MONO,
                        auto_scrollbar)
@@ -49,6 +50,7 @@ class ShellPage:
         self.reference = None
         self.last = self.record = self.image = self.drag = None
         self.worker = self.request = self.paint_id = self.poll_id = None
+        self.refine_id = None
         self.angle = tk.IntVar(self.page, 0)
         self.confirmed = tk.BooleanVar(self.page, False)
         self.mode = "solid"
@@ -157,10 +159,10 @@ class ShellPage:
             field=self.fields[name]=ttk.Entry(box,textvariable=var,width=6,justify="right",font=(MONO,11))
             field.pack(fill="x",pady=(p(2),0))
             self.controls.append(field)
-            var.trace_add("write",self.refresh)
+            watch(self.page, var, self.refresh)
         self.flat_label=ttk.Label(grid,style="Blue.TLabel",justify="left",wraplength=p(149))
         self.flat_label.grid(row=2,column=1,sticky="sw",pady=(0,p(2)))
-        self.angle.trace_add("write",self.refresh)
+        watch(self.page, self.angle, self.refresh)
         ttk.Separator(form).pack(fill="x",pady=(p(15),p(10)))
         self.count=ttk.Label(form,style="Section.TLabel")
         self.count.pack(anchor="w")
@@ -179,6 +181,7 @@ class ShellPage:
         self.table.bind("<Button-1>",self.table_press)
         self.table.bind("<space>",self.toggle)
         self.table.bind("<<TreeviewSelect>>",self.locate)
+        self.table.bind("<Return>", self.show_hole)
         self.notice=ttk.Label(form,style="Caption.TLabel",wraplength=p(306),justify="left")
         self.notice.pack(fill="x",pady=(p(6),0))
         finish()
@@ -224,13 +227,13 @@ class ShellPage:
         if self.busy:
             self.message("文件正在处理中，完成后可返回。", AMBER)
             return False
-        for timer in (self.paint_id,self.poll_id):
+        for timer in (self.paint_id,self.poll_id,self.refine_id):
             if timer:
                 self.root.after_cancel(timer)
         if self.worker:
             self.worker.close()
         self.app.shell_page=None
-        self.page.destroy()
+        self.app.destroy_page(self.page)
         for w,options in self.layout:
             w.pack(**options)
         self.root.title(self.title)
@@ -262,6 +265,7 @@ class ShellPage:
         self.refresh()
 
     def reset_source(self,project=None):
+        self.drag = None
         self.project,self.demo,self.pcb=project,None,None
         self.choices=[]
         self.reference=None
@@ -321,8 +325,15 @@ class ShellPage:
         return "break"
 
     def locate(self,event=None):
-        if not self.busy and self.table.selection():
-            self.view("plan" if self.mode=="solid" else self.mode)
+        # TreeviewSelect is queued, even for a checkmark or a programmatic
+        # selection. Only an explicit hole click/Enter may change the view.
+        if not self.busy and self.mode != "solid":
+            self.schedule()
+
+    def show_hole(self, event):
+        if not self.busy and self.table.selection() and self.mode == "solid":
+            self.view("plan")
+        return "break"
 
     def show_sample(self,name):
         if self.busy:
@@ -417,6 +428,7 @@ class ShellPage:
             except Exception as exc:
                 queue.put(("error",str(exc)))
         self.started=time.perf_counter()
+        self.elapsed_seconds = -1
         self.busy=True
         self.last=self.record=None
         self.links.pack_forget()
@@ -448,11 +460,14 @@ class ShellPage:
         self.progress.pack_forget()
         self.sync()
         elapsed=time.perf_counter()-self.started
+        if not self.shell:
+            self.head.configure(text="等待读取 PCB")
         if kind=="error":
             if self.pcb and self.project and "重新读取 PCB" in data:
                 self.reset_source(self.project)
             if not self.shell:
                 self.error=data
+                self.head.configure(text="读取未完成")
                 self.schedule()
             self.message(data,RED)
         elif kind=="save":
@@ -460,6 +475,7 @@ class ShellPage:
             self.links.pack(fill="x",pady=(self.p(6),0))
             self.message(f"导出并回读完成　·　{len(self.shell.holes)} 孔　·　{elapsed:.2f} 秒　·　{self.last.name}",GREEN)
         elif data.get("pcb_id") is None:
+            self.head.configure(text="请选择 PCB")
             self.choices=data["pcbs"]
             self.switch.pack(fill="x",before=self.nav,pady=(0,self.p(10)))
             self.board_combo.configure(values=[self.app._pcb_title(b) for b in self.choices])
@@ -485,18 +501,48 @@ class ShellPage:
             pass
         except (ValueError,OSError) as exc:
             self.message(exc,RED)
+        if self.busy and not self.shell:
+            elapsed = int(time.perf_counter() - self.started)
+            if elapsed != self.elapsed_seconds:
+                self.elapsed_seconds = elapsed
+                self.head.configure(text=f"正在读取 PCB    ·    已用 {elapsed} 秒")
         if self.worker:
             result=self.worker.poll()
-            if result and result.key==self.request and self.mode=="solid" and self.shell:
+            if result and self.current(result.key):
                 if result.error:
-                    self.empty("立体模型暂时无法绘制。")
-                    self.message(result.error,RED)
+                    self.message(f"保留轮廓预览，精细绘制失败。{result.error}", RED)
                 else:
-                    self.image=tk.PhotoImage(master=self.canvas,data=result.value,format="PNG")
-                    self.canvas.delete("all")
-                    self.canvas.create_image(self.canvas.winfo_width()/2,self.canvas.winfo_height()/2,
-                                             image=self.image,tags="solid")
+                    try:
+                        image = tk.PhotoImage(master=self.canvas,data=result.value,format="PNG")
+                    except tk.TclError as exc:
+                        self.message(f"保留轮廓预览，无法显示精细图。{exc}", RED)
+                    else:
+                        self.canvas.delete("all")
+                        self.image = image
+                        self.canvas.create_image(self.canvas.winfo_width()/2,self.canvas.winfo_height()/2,
+                                                 image=image,tags="solid")
         self.poll_id=self.root.after(35,self.poll)
+
+    def cancel_model(self):
+        if self.refine_id:
+            self.root.after_cancel(self.refine_id)
+            self.refine_id = None
+        if self.worker and self.request is not None:
+            self.worker.invalidate()
+        self.request = None
+
+    def current(self, request):
+        return (request is not None and request == self.request and self.mode == "solid"
+                and request == (self.shell, self.canvas.winfo_width(), self.canvas.winfo_height(),
+                                self.yaw, self.pitch, self.zoom))
+
+    def refine(self, request):
+        self.refine_id = None
+        if not self.current(request):
+            return
+        if not self.worker:
+            self.worker = LatestPreviewRenderer(plot.render)
+        self.worker.submit(request, request)
 
     def refresh(self,*_):
         if self.setting or self.busy:
@@ -504,16 +550,13 @@ class ShellPage:
         self.last=self.record=None
         self.links.pack_forget()
         self.shell=None
-        self.image=self.request=None
-        if self.worker:
-            self.worker.invalidate()
+        self.cancel_model()
         for a,btn in self.rotations.items():
             choice(btn,a==self.angle.get())
         self.count.configure(text=f"安装孔   {len(self.selected)} / {len(self.items)}")
         self.head.configure(text="等待读取 PCB" if not self.pcb else "请检查输入")
         self.flat_label.configure(text="展开尺寸\n—")
         self.detail.configure(text="")
-        self.canvas.delete("all")
         self.error="请打开原生工程或选择离线样板。"
         for field in self.fields.values():
             field.state(["!invalid"])
@@ -537,9 +580,16 @@ class ShellPage:
                         self.fields[key].state(["invalid"])
         self.sync()
         plot.section(self.section,self.shell,self.p)
-        self.schedule()
+        if not self.shell:
+            self.image = self.drag = None
+            self.canvas.delete("all")
+        self.schedule(immediate=True)
 
     def view(self,mode):
+        self.drag = None
+        if self.mode == mode and self.canvas.find_all():
+            self.schedule()
+            return
         self.mode=mode
         for key,btn in self.views.items():
             choice(btn,key==mode)
@@ -548,13 +598,11 @@ class ShellPage:
         else:
             self.reset_view.pack_forget()
         self.canvas.configure(cursor="fleur" if mode=="solid" else "arrow")
-        self.canvas.delete("all")
-        self.image=self.request=None
-        if self.worker:
-            self.worker.invalidate()
-        self.schedule()
+        self.cancel_model()
+        self.schedule(immediate=True)
 
     def fit(self,event=None):
+        self.drag = None
         self.yaw,self.pitch,self.zoom=18,49,1
         self.schedule()
 
@@ -586,16 +634,23 @@ class ShellPage:
             self.schedule()
 
     def release(self,event):
+        if self.drag and self.mode == "solid":
+            self.move(event)
         self.drag=None
 
     def wheel(self,event):
         if self.mode=="solid":
             self.zoom=zoom_step(self.zoom,event.delta)
             self.schedule()
+        return "break"
 
-    def schedule(self,event=None):
-        if self.paint_id is None:
-            self.paint_id=self.root.after(16,self.paint)
+    def schedule(self,event=None,*,immediate=False):
+        if immediate:
+            if self.paint_id:
+                self.root.after_cancel(self.paint_id)
+            self.paint_id = self.root.after_idle(self.paint)
+        elif self.paint_id is None:
+            self.paint_id=self.root.after(8,self.paint)
 
     def empty(self,text):
         cv=self.canvas
@@ -617,14 +672,15 @@ class ShellPage:
             request=self.shell,w,h,self.yaw,self.pitch,self.zoom
             if request==self.request:
                 return
-            if not self.worker:
-                self.worker=LatestPreviewRenderer(plot.render)
-            if self.image is None:
-                self.empty("正在生成立体模型…")
+            self.cancel_model()
+            cv.delete("all")
+            self.image = None
+            plot.live(cv, request)
             self.request=request
-            self.worker.submit(request,request)
+            self.refine_id = self.root.after(135, self.refine, request)
         else:
             cv.delete("all")
+            self.image = None
             selected=self.table.selection()
             active=self.items[int(selected[0])]["id"] if selected else None
             flat=self.mode=="flat"

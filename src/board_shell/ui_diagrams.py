@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from .ui_lifetime import bind_marker
 from .ui_outline import segment_part
 from .ui_theme import BLUE, RED, AMBER, MUTED, INK, WHITE, BORDER, FACE
 
@@ -100,9 +101,7 @@ def draw_section(app,c,w,h):
             a,b=(1 if x<w/2 else -1),(1 if y<h/2 else -1)
             c.create_text(x+a*(r+px(6)),y+b*(r+px(6)),text=hole["layer"],fill=tone,
                           anchor=("n" if b>0 else "s")+("w" if a>0 else "e"),font=(FACE,10,"bold"),tags=tag)
-        c.tag_bind(tag,"<Button-1>",lambda _,key=hole["id"]:app._section_picked(key))
-        c.tag_bind(tag,"<Enter>",lambda _:c.configure(cursor="hand2"))
-        c.tag_bind(tag,"<Leave>",lambda _:c.configure(cursor=""))
+        bind_marker(c, tag, lambda key=hole["id"]: app._section_picked(key))
     opt=app.stl_options
     u,v={"x":"YZ","y":"ZX","z":"XY"}[opt["axis"]]
     c.create_text(px(16),px(14),text=f'{opt["axis"].upper()} = {opt["level_mm"]:g} mm     /     U = {u}    V = {v}',

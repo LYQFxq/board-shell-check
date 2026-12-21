@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .core import ValidationError
-from .ui_curve_plot import segments, PLANE, PAPER, caption_label
+from .ui_curve_plot import segments, PLANE, PAPER, caption_label, section_paths, draw_paths
 from .ui_theme import FACE, INK, MUTED, BLUE
 
 
@@ -16,11 +16,13 @@ def prepare(index,part):
         return {"error":str(e)}
     b=mesh["bounds_mm"]
     center=[(x+y)/2 for x,y in zip(b["min"],b["max"])]
-    result=dict(center=center,bounds=b,id=part)
+    result=dict(center=center,bounds=b,id=part,paths={})
     for name,axes in PLANE.items():
         lines=segments(mesh["triangles_mm"],axes,center[axes[2]])
         lines=list(islice(lines,10001))
         result[name]=lines if len(lines)<=10000 else None
+        if result[name]:
+            result["paths"][name] = section_paths(lines)
     return result
 
 
@@ -84,9 +86,7 @@ def paint_section(page,cv,name,main=False):
     cv.create_line(p(10),pt(x,y)[1],w-p(10),pt(x,y)[1],dash=(5,4),fill="#ccdbe6")
     cv.create_line(w/2,p(20),w/2,h-p(5),dash=(5,4),fill="#ccdbe6")
     if data[name]:
-        for x0,y0,x1,y1 in data[name]:
-            cv.create_line(*pt(x0,y0),*pt(x1,y1),width=max(1,p(2 if main else 1.4)),
-                           fill="#124b68",capstyle="round")
+        draw_paths(cv, data["paths"][name], pt, "#124b68", max(1,p(2 if main else 1.4)))
     else:
         cv.create_text(w/2,h/2,text="此中心截面过密或无交线，请换轴查看。",fill=MUTED,
                        font=(FACE,9),width=w-p(18))
@@ -100,5 +100,9 @@ def paint_small(page):
     if not visible(page):
         return
     for name,cv in zip((x for x in PLANE if x!=page.plane),page.preview_canvases):
+        key = name, cv.winfo_width(), cv.winfo_height()
+        if getattr(cv, "_preview_data", None) is page.preview and cv._preview_key == key:
+            continue
         cv.delete("all")
         paint_section(page,cv,name)
+        cv._preview_data, cv._preview_key = page.preview, key

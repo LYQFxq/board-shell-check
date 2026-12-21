@@ -4,9 +4,10 @@ from __future__ import annotations
 from functools import lru_cache
 from math import cos, sin, radians, sqrt, hypot
 
-from .u_shell import surface
+from .u_shell import profiles, surface
+from .orbit import frame
 from .u_shell_report import mm, dims
-from .ui_mesh import _png, shade_mesh, PreviewCancelled, MAX_PIXELS
+from .ui_mesh import _png, _PALETTE, shade_mesh, PreviewCancelled, MAX_PIXELS
 from .ui_theme import BLUE, INK, MUTED, FACE, MONO, AMBER, WHITE
 
 PAPER = "#f8fbff"
@@ -17,23 +18,111 @@ def _faces(shell):
     return tuple(surface(shell))
 
 
-def render(request, cancelled):
+def camera(request):
     shell, width, height, yaw, pitch, zoom = request
     if width*height > MAX_PIXELS:
         ratio = sqrt(MAX_PIXELS/(width*height))
         width, height = int(width*ratio), int(height*ratio)
-    cx, cy, cz = [v/2 for v in shell.outside]
+    (cx, cy, cz), k = frame((0, 0, 0, *shell.outside), width, height,
+                            min(width, height) * .025, zoom)
     cyaw, syaw = cos(radians(yaw)), sin(radians(yaw))
     cp, sp = cos(radians(pitch)), sin(radians(pitch))
-    # Keep rotation centred on the same physical point. Auto-fit initial pose.
-    k = min(width/(2*(cx*abs(cyaw)+cy*abs(syaw))),
-            height/(2*((cx*abs(syaw)+cy*abs(cyaw))*abs(sp)+cz*abs(cp)))) * .88 * zoom
 
     def project(x,y,z):
         x,y,z = x-cx, y-cy, z-cz
         v = x*syaw-y*cyaw
         return (width/2+k*(x*cyaw+y*syaw), height/2+k*(v*sp-z*cp), k*(v*cp+z*sp))
 
+    return width, height, project, (syaw*cp, -cyaw*cp, sp)
+
+
+_COLORS = tuple("#%02x%02x%02x" % rgb for rgb in _PALETTE)
+
+
+@lru_cache(maxsize=2)
+def _profile(shell):
+    return profiles(shell)
+
+
+def live(canvas, request):
+    """Draw the actual extruded profiles without a per-pixel Python loop.
+
+    The two web seams and the radial bend planes separate the surfaces
+    into slabs. Draw the far side of each plane first. The near sheet
+    then masks the bore walls, leaving the through holes open.
+    """
+    shell, width, height, *_ = request
+    w, h, project, (vx, vy, vz) = camera(request)
+    dx, dy = (width-w)/2, (height-h)/2
+    rim, bores, sides = _profile(shell)
+    t, depth = shell.settings.thickness, shell.outside[1]
+    origin = project(0, 0, 0)
+
+    def color(nx, ny, nz):
+        u, v, d = project(nx, ny, nz)
+        a, b, c = u-origin[0], v-origin[1], d-origin[2]
+        light = abs(-.28*a + .68*b - .67*c) / max(1e-12, hypot(a, b, c))
+        return _COLORS[round(24 + 225*light)]
+
+    def polygon(points, fill):
+        coords = []
+        for point in points:
+            x, y, _ = project(*point)
+            coords.extend((x+dx, y+dy))
+        canvas.create_polygon(coords, outline="", fill=fill, tags="solid-live")
+
+    end_y = depth if vy > 0 else 0
+    end_color, top_color = color(0, 1, 0), color(0, 0, 1)
+
+    def web():
+        if abs(vz) > 1e-10:
+            z = t if vz > 0 else 0
+            face = [(*p, z) for p in (*rim, rim[0])]
+            for ring in bores:
+                for a, b in zip(ring, ring[1:] + ring[:1]):
+                    nx, ny = b[1]-a[1], a[0]-b[0]
+                    if nx*vx + ny*vy > 1e-10:
+                        polygon(((*a, 0), (*b, 0), (*b, t), (*a, t)), color(nx, ny, 0))
+                # A doubled bridge in an even-odd polygon makes an open cutout.
+                face.extend((*p, z) for p in (*ring, ring[0], rim[0]))
+            polygon(face, top_color)
+        if abs(vy) > 1e-10:
+            left, right = rim[0][0], rim[1][0]
+            polygon(((left, end_y, 0), (right, end_y, 0),
+                     (right, end_y, t), (left, end_y, t)), end_color)
+
+    def side(sign, rows):
+        def strip(a, b):
+            return ((a[0], 0, a[1]), (b[0], 0, b[1]),
+                    (b[0], depth, b[1]), (a[0], depth, a[1]))
+
+        # Each radial plane separates a strip from all subsequent strips.
+        order = []
+        if vz > 1e-10:
+            order.append((strip(*rows[-1]), top_color))
+        for (a, b), (c, d) in reversed(list(zip(rows, rows[1:]))):
+            nx, nz = sign*(c[1]-a[1]), sign*(a[0]-c[0])
+            normal = nx*vx + nz*vz
+            if abs(normal) < 1e-10:
+                continue
+            points = strip(a, c) if normal > 0 else strip(b, d)
+            toward = sign*((d[1]-c[1])*vx + (c[0]-d[0])*vz)
+            order.insert(0 if toward >= 0 else len(order), (points, color(nx, 0, nz)))
+        for points, fill in order:
+            polygon(points, fill)
+        if abs(vy) > 1e-10:
+            edge = [a for a, _ in rows] + [b for _, b in reversed(rows)]
+            polygon(((x, end_y, z) for x, z in edge), end_color)
+
+    near, far = sides if vx >= 0 else sides[::-1]
+    side(*far)
+    web()
+    side(*near)
+
+
+def render(request, cancelled):
+    shell = request[0]
+    width, height, project, _ = camera(request)
     triangles = []
     for i, tri in enumerate(_faces(shell)):
         if not i%64 and cancelled.is_set():

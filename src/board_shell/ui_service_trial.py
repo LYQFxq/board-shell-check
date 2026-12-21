@@ -4,6 +4,7 @@ import os
 import tkinter as tk
 from tkinter import ttk,filedialog
 
+from .ui_lifetime import watch
 from .core import ValidationError
 from .ui_service_form import button,tag,line,label,entry,grid
 from .ui_navigation import choice
@@ -12,7 +13,7 @@ from .service_export import verify_saved
 from .service_layout import suggested_zone
 from .service_project import regions,read_zones
 from .service_report import ACTIONS
-from .trial_render import png
+from .ui_trial_preview import TrialPreview
 from .orbit import orbit_angles,zoom_step
 
 
@@ -32,7 +33,7 @@ def trial_controls(w):
     w.zone_summary=tk.StringVar(w.top)
     w.zoom3=1.14
     w.yaw,w.pitch=26.,24.
-    w.zkey=w.drag=w.photo=w.paint_id=None
+    w.zkey=w.drag=w.paint_id=None
     w.zdirty=w.zupdate=False
     label(left,"基准壳体",style="Section",anchor="w",pady=(p(5),p(4)))
     tag(left,w.base_text,pady=p(3))
@@ -73,16 +74,18 @@ def trial_controls(w):
     w.controls.append(w.only_new)
     w.print_btn=button(w,line(left,p(3)),"将所选范围转入局部试打",w.to_print,"Compact",grow=True)
     for var in [w.zone_name,*w.zcoord]:
-        var.trace_add("write",w.zone_dirty)
+        watch(w.page, var, w.zone_dirty)
     f=line(right,p(3))
     button(w,f,"复位",w.reset_orbit,"Compact","right")
     w.orbit_help=ttk.Label(f,textvariable=w.info3d,style="Strong.TLabel",width=1)
     w.orbit_help.pack(side="left",fill="x",expand=True)
     w.c3=cv=tk.Canvas(right,bg=WASH,highlightthickness=0,width=1,height=1)
+    w.trial_preview = TrialPreview(cv)
     cv.pack(fill="both",expand=True,pady=p(4))
     w.c3.bind("<Configure>",lambda e:w.schedule_3d())
     cv.bind("<ButtonPress-1>",w.begin_orbit)
     cv.bind("<B1-Motion>",w.move_orbit)
+    cv.bind("<ButtonRelease-1>",w.end_orbit)
     cv.bind("<MouseWheel>",w.zoom_orbit)
     cv.bind("<Double-Button-3>",lambda e:w.reset_orbit())
     f=line(right,p(4))
@@ -122,6 +125,9 @@ class Trials:
         if tab=="sweep":
             self.base_headline=self.headline.get()
             self.base_detail=self.detail.get()
+        if self.tab == "zones":
+            self.drag = None
+            self.trial_preview.clear()
         self.tab=tab
         self.settings.pack_forget()
         self.panel.pack_forget()
@@ -234,6 +240,8 @@ class Trials:
         self.refresh_zone()
 
     def refresh_zone(self):
+        self.drag = None
+        self.trial_preview.clear()
         if not self.areas or not self.zkey:
             return
         index=int(self.zkey[1:])-1
@@ -255,6 +263,8 @@ class Trials:
         if self.zupdate or self.busy or not self.active:
             return
         self.zdirty=True
+        self.drag = None
+        self.trial_preview.clear()
         self.znote.set("编辑中。应用后将清除旧试件，或点还原再查看原结果。")
         self.sync()
         self.schedule_3d()
@@ -318,6 +328,7 @@ class Trials:
         self.note("已填入开口周边 6 mm 的建议范围，点应用修改或新增。")
 
     def reset_orbit(self):
+        self.drag = None
         self.zoom3=1.14
         self.yaw,self.pitch=26.,24.
         self.schedule_3d()
@@ -335,10 +346,14 @@ class Trials:
         self.zoom3=zoom_step(self.zoom3,event.delta)
         self.schedule_3d()
 
+    def end_orbit(self, event):
+        self.move_orbit(event)
+        self.drag = None
+
     def schedule_3d(self):
         if not self.active or self.tab!="zones" or self.paint_id:
             return
-        self.paint_id=self.top.after(20,self.render_trial)
+        self.paint_id=self.top.after(8,self.render_trial)
 
     def render_trial(self):
         self.paint_id=None
@@ -346,18 +361,18 @@ class Trials:
             return
         cv=self.c3
         width,height=cv.winfo_width(),cv.winfo_height()
-        cv.delete("all")
         if width<40 or height<40:
+            self.trial_preview.clear()
             return
+        cv.delete("trial-message")
         if not self.job or self.zkey not in self.job.trials or self.zdirty:
+            self.trial_preview.clear()
             cv.create_text(width/2,height/2,text="选区尚未应用" if self.zdirty else "等待有效试件",
-                           font=(FACE,11),fill=MUTED)
+                           font=(FACE,11),fill=MUTED,tags="trial-message")
             return
         triangles=self.job.trials[self.zkey].triangles
-        data=png(triangles,width=min(1600,width),height=min(960,height),azimuth=self.yaw,
-                 elevation=self.pitch,padding=self.px(10),orbit_zoom=self.zoom3)
-        self.photo=tk.PhotoImage(master=cv,data=data,format="png")
-        cv.create_image(width/2,height/2,image=self.photo)
+        self.trial_preview.show(triangles, (min(1600, width), min(960, height)),
+                                (width/2, height/2), self.px(10), self.yaw, self.pitch, self.zoom3)
 
     def show_export(self):
         if self.job and self.paths and self.valid_job():

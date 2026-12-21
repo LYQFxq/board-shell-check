@@ -330,7 +330,7 @@ def execute(args, parser):
         # Keep the driver alive for callbacks, without replacing any App reader.
         app.acceptance_driver = AcceptanceDriver(app, args.ui_acceptance_output)
         app.acceptance_driver.start()
-    root.mainloop()
+    app.mainloop()
 
 
 if __name__ == "__main__":

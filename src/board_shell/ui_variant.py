@@ -3,6 +3,7 @@ from copy import deepcopy
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .ui_lifetime import watch
 from .core import ValidationError, _number, check_geometry
 from .assembly import assembly_matches_snapshot
 from .display import scale_widget_spacing
@@ -103,7 +104,7 @@ class VariantForm:
                                         ("z0","下端 Z"),("z1","上端 Z"),("radius","半径"),
                                         ("width","X 方向尺寸"),("depth","Y 方向尺寸"),("basis","尺寸依据"))):
             self.field(local, key, label, i, {"kind":["实体","禁区"],"shape":["圆柱","矩形柱"]}.get(key))
-        self.values["shape"].trace_add("write", self._switch_shape)
+        watch(self.parent, self.values["shape"], self._switch_shape)
         self.note = tk.StringVar()
         self.feedback = ttk.Label(parent, textvariable=self.note, style="Muted.TLabel", wraplength=app._px(505))
         self.feedback.grid(row=6, column=0, sticky="ew", pady=(5,10))
@@ -121,7 +122,7 @@ class VariantForm:
         self.preview_button.pack(side="right",padx=(0,8))
         ttk.Button(footer, text="取消", command=close).pack(side="right", padx=(0, 8))
         for variable in self.values.values():
-            variable.trace_add("write",self.clear_preview)
+            watch(self.parent, variable, self.clear_preview)
         self.clear_preview()
         self.editing = None
         index = next((n+2 for n,o in enumerate(self.obstacles) if o["id"].strip()==obstacle_id),0)

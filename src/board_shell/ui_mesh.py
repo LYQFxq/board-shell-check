@@ -288,26 +288,33 @@ def draw_mesh(app,canvas,width,height):
     app._mesh_preview_current_key=key
     if app._mesh_preview_worker is None:
         app._mesh_preview_worker=LatestPreviewRenderer(prepare_preview)
+    cache=app.mesh_cache
+    current = cache and cache[0] == key
     if app._mesh_preview_requested_key!=key:
         app._mesh_preview_requested_key=key
         app._mesh_preview_error=None
-        app._mesh_preview_worker.submit(key,request)
-    cache=app.mesh_cache
-    if cache and cache[0]==key:
-        frame=cache[2]
-        canvas.create_image(frame["left"],frame["top"],image=cache[1],anchor="nw",tags="mesh-solid")
-    elif cache and cache[0][0]==id(app.stl_model):
-        frame=cache[2]
-        canvas.create_image(frame["left"],frame["top"],image=cache[1],anchor="nw",tags="mesh-preview-stale")
-        canvas.create_text(width/2,height-self_px(app,34),text="正在更新视角预览 · 校核仍使用完整网格",
-                           fill=MUTED,font=(FACE,9),tags="mesh-preview-pending")
+        if current:
+            app._mesh_preview_worker.invalidate()
+        else:
+            app._mesh_preview_worker.submit(key,request)
+    if current:
+        # The same raster can be reused in a wider canvas. Its original
+        # offset cannot: both the image and the cut must use today's origin.
+        canvas.create_image(request["left"],request["top"],image=cache[1],anchor="nw",tags="mesh-solid")
     elif app._mesh_preview_error and app._mesh_preview_error[0]==key:
         canvas.create_text(width/2,height/2,text="预览生成失败："+str(app._mesh_preview_error[1])[:160],
-                           fill=MUTED,width=width-self_px(app,36),justify="center",font=(FACE,9))
+                           fill=MUTED,width=width-self_px(app,36),justify="center",font=(FACE,9),tags="mesh-error")
+        return
     else:
-        canvas.create_text(width/2,height/2,text="正在生成轻量三维预览\n截面提取与几何校核仍使用完整网格",
-                           fill=MUTED,width=width-self_px(app,36),justify="center",font=(FACE,10),
-                           tags="mesh-preview-pending")
+        # Never draw a new plane over a raster belonging to another pose.
+        # The temporary box and plane share the final projection.
+        lo, hi = request["bounds"]["min"], request["bounds"]["max"]
+        for index, axis in enumerate("xyz"):
+            for level in (lo[index], hi[index]):
+                box = _section_points(request, {"axis": axis, "level_mm": level})
+                canvas.create_polygon(box, fill="", outline="#adbdce", tags="mesh-preview-box")
+        canvas.create_text(width/2,height-self_px(app,42),text="正在更新模型，灰线显示外包范围",
+                           fill=MUTED,font=(FACE,9),tags="mesh-preview-pending")
     plane=_section_points(request,app.stl_options)
     canvas.create_polygon(plane,fill="",outline=BLUE,width=self_px(app,2),
                           dash=(self_px(app,6),self_px(app,3)),tags="mesh-section")

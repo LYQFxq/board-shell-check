@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
+from .ui_lifetime import watch
 from .layout import FACES
 from .ui_icons import decorate
 from .ui_theme import DIGITS, GUTTER, INSET, MARGIN
@@ -113,7 +114,7 @@ def build(w):
     w.query=tk.StringVar(root)
     label(row,"搜索  ")
     entry(row,w.query,8)
-    w.query.trace_add("write",lambda *_:w.refresh_library())
+    watch(w.page, w.query, lambda *_:w.refresh_library())
     w.library=combo(line(left,2),w.pick_part,[],12)
     w.library.bind("<<ComboboxSelected>>",lambda e:w.describe())
     ttk.Label(left,textvariable=w.part_label,style="Muted.TLabel",width=8,wraplength=p(215)).pack(fill="x",pady=p(3))
@@ -181,7 +182,6 @@ def build(w):
     w.travel.pack(fill="x")
     right=ttk.Frame(body,padding=p(8))
     right.grid(row=0,column=2,sticky="nsew")
-    ttk.Style(root).configure("Design.TNotebook.Tab",padding=(p(8),p(4),p(8),p(8)))
     w.notebook=book=ttk.Notebook(right,style="Design.TNotebook")
     book.pack(fill="both",expand=True)
     def page(name):

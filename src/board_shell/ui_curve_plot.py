@@ -1,4 +1,6 @@
 """True mesh-plane segments for locating a result. No hole inference on this view."""
+from collections import defaultdict
+
 from .ui_theme import MUTED, INK, GREEN, AMBER, RED, FACE
 
 PLANE={"XZ":(0,2,1),"YZ":(1,2,0),"XY":(0,1,2)}
@@ -20,6 +22,34 @@ def segments(triangles, axes, cut):
             a=b
         if len(pair)==4:
             yield pair
+
+
+def section_paths(lines):
+    """Batch only edges that share an exact endpoint. Keep every original edge."""
+    links = defaultdict(list)
+    for i, (x, y, u, v) in enumerate(lines):
+        links[x, y].append((i, (u, v)))
+        links[u, v].append((i, (x, y)))
+    used = bytearray(len(lines))
+    # Walk open ends first. Closed contours start at an arbitrary vertex.
+    paths = []
+    for start in sorted(links, key=lambda pt: len(links[pt]) != 1):
+        while links[start]:
+            path = [start]
+            while links[path[-1]] and len(path) < 257:
+                i, point = links[path[-1]].pop()
+                if not used[i]:
+                    used[i] = 1
+                    path.append(point)
+            if len(path) > 1:
+                paths.append(path)
+    return paths
+
+
+def draw_paths(canvas, paths, project, color, width):
+    for path in paths:
+        coords = [value for point in path for value in project(*point)]
+        canvas.create_line(*coords, fill=color, width=width, capstyle="round", joinstyle="round")
 
 
 def sections(rim,k,level):
@@ -135,6 +165,7 @@ def paint(page):
     if page.seg_id!=token:
         page.seg_id=token
         page.section=list(segments(page.study.mesh["triangles_mm"],axes,q[k]))
+        page.section_paths = section_paths(page.section)
     gap=doc["required_mm"]
 
     def material(item,tint,border,weight):
@@ -164,8 +195,7 @@ def paint(page):
     if gap and not row.get("outline_mm"):
         cv.create_rectangle(*point(b[u]-gap,b[v]-gap),*point(b[u+3]+gap,b[v+3]+gap),
                             dash=(pad(5),pad(3)),outline=color,width=pad(1))
-    for a,b1,c,d in page.section:
-        cv.create_line(*point(a,b1),*point(c,d),fill="#194963",width=max(2,pad(2)),capstyle="round")
+    draw_paths(cv, page.section_paths, point, "#194963", max(2,pad(2)))
     x,y=point(q[u],q[v])
     if row["witness_mm"]:
         r=pad(7)

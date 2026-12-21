@@ -6,6 +6,8 @@ import struct
 import tkinter as tk
 from tkinter import font as tkfont, ttk
 
+from .ui_lifetime import watch
+
 GROUND, WHITE, INK, MUTED = "#eef1f5", "#ffffff", "#172635", "#526477"
 BORDER, BLUE, RED, GREEN = "#e3e9ef", "#155fba", "#ad2935", "#116751"
 AMBER, NAVY, WASH = "#865309", "#15263b", "#f5f7fa"
@@ -40,18 +42,22 @@ def _flat_tabs(app, style):
     """Keep native keyboard/mouse tab handling with a three-pixel selection line."""
     px = app._px
     edge = px(2)
-    width = edge*2+2
+    # Tk tiles the image centre. A two-pixel centre turns one expose into
+    # thousands of blits on Windows. Keep the native element minimum small
+    # while covering a typical tab with a single tile at the current DPI.
+    minimum = edge*2+2
+    width, height = px(150), px(42)
     def tile(bg, line):
-        photo = tk.PhotoImage(master=app.root, width=width, height=width)
-        photo.put(bg, to=(0,0,width,width))
-        photo.put(line, to=(0,width-edge,width,width))
+        photo = tk.PhotoImage(master=app.root, width=width, height=height)
+        photo.put(bg, to=(0,0,width,height))
+        photo.put(line, to=(0,height-edge,width,height))
         return photo
     normal, active, selected, focused = app.tab_images = (
         tile(WHITE,WHITE), tile(WASH,LINE), tile(WHITE,BLUE), tile(BLUE_BG,BLUE))
     if "Workbench.tab" not in style.element_names():
         style.element_create("Workbench.tab", "image", normal,
                              ("selected","focus",focused), ("selected",selected), ("active",active),
-                             border=edge, sticky="nswe")
+                             border=edge, sticky="nswe", width=minimum, height=minimum)
     style.layout("TNotebook.Tab", [("Workbench.tab", {"sticky":"nsew","children":[
         ("Notebook.padding", {"sticky":"nsew","children":[("Notebook.label", {"sticky":""})]})]})])
     style.configure("TNotebook", background=WHITE, borderwidth=0, tabmargins=0,
@@ -155,6 +161,19 @@ def install_theme(app):
                         arrowcolor=MUTED, relief="flat", lightcolor=WASH, darkcolor=WASH,gripcount=0)
         style.map(name, background=[("active","#8da8bf")])
     _checks(app,style)
+    # Changing a ttk style queues a theme change for the entire widget tree.
+    # Install variants once, then switch only the affected widget.
+    color = "#e1edfb"
+    fill = [("disabled","#e7eef4"),("pressed","#bddffc"),("active","#cde7ff"),("!disabled",color)]
+    for base in ("TButton", "Compact.TButton", "Nav.TButton", "Idle.TButton"):
+        name = "Focus0." + base
+        style.configure(name, background=color, foreground="#094e88", bordercolor=color,
+                        anchor="center", lightcolor=color, darkcolor=color)
+        style.map(name, background=fill, lightcolor=fill, darkcolor=fill,
+                  bordercolor=[("disabled","#d7e2e8"),("!disabled",color)])
+    style.configure("Design.TNotebook.Tab",padding=(px(8),px(4),px(8),px(8)))
+    style.configure("Print.Treeview",rowheight=px(26),font=SMALL,background=WHITE,fieldbackground=WHITE)
+    style.configure("Compact.Print.Treeview",rowheight=px(23))
     _flat_tabs(app,style)
     style.configure("TPanedwindow",background=GROUND)
     style.configure("Sash",sashthickness=px(6),sashpad=px(1),gripcount=2)
@@ -233,6 +252,6 @@ def fitted_label(app, parent, variable, *, style="File.TLabel", width=282):
         if str(label["text"])!=shown:
             label.configure(text=shown)
     label.bind("<Configure>",refresh)
-    variable.trace_add("write", refresh)
+    watch(label, variable, refresh)
     refresh()
     return label
