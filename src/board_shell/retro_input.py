@@ -22,11 +22,12 @@ SCHEMA = "board-shell/retro-board-1"
 
 def snapshot(data):
     return dict(schema=SCHEMA,units="mm",label=data.label,items=data.items,holes=data.holes,
+                **({"blank":data.blank} if data.blank else {}),
                 missing=list(data.missing),notes=list(data.notes))
 
 
 def from_snapshot(doc):
-    fields(doc,("schema","units","label","items","holes","missing","notes"))
+    fields(doc,("schema","units","label","items","holes","missing","notes","blank"))
     if doc.get("schema")!=SCHEMA or doc.get("units")!="mm":
         raise ValidationError("请选择毫米换板记录。")
     for key in ("missing","notes"):
@@ -34,7 +35,7 @@ def from_snapshot(doc):
             raise ValidationError("换板记录的备注或缺项无效。")
     return board(caption(doc.get("label"),"板名",150),doc.get("items"),doc.get("holes",[]),
                  [caption(x) for x in doc.get("missing",[])],
-                 [caption(x,"备注",300) for x in doc.get("notes",[])])
+                 [caption(x,"备注",300) for x in doc.get("notes",[])],blank=doc.get("blank",""))
 
 
 def dimensions_template(refs):

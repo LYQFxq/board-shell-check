@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>嘉立创 B 版 · J1 右移 3 mm · 隔套对比</title><style>
+*{box-sizing:border-box}
+:root{font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#172635;background:#eef1f5;font-variant-numeric:tabular-nums}
+body,h1,h2,p,figure,ul{margin:0}
+header{background:#15263b;color:white}
+header div,main{width:min(1248px,96%);margin:auto}
+header div,.summary,.line,figcaption,.legend,.actions{display:flex;align-items:center;gap:12px}
+header div{min-height:58px}
+header strong{font-size:18px}
+header span{color:#d3e2f4}
+.badge{margin-left:auto;color:#fff1c9}
+main{padding-bottom:26px}
+.summary,.line,figcaption{justify-content:space-between}
+.summary{padding:22px 2px;gap:18px}
+h1{font-size:26px;line-height:1.34;margin:4px 0}
+h2{font-size:17px}
+.meta,.line span,.subtle,small,footer,.heat>p,.list>p,figcaption span{color:#526477}
+.meta{overflow-wrap:anywhere}
+a,button,input{font:inherit}
+button,input,a{border-radius:5px;padding:6px 11px;margin:0}
+button,a.primary{cursor:pointer;font-weight:600}
+button,input{color:inherit;border:1px solid #b5c5d3;background:white}
+button:hover{border-color:#155fba;color:#155fba;background:#f1f6fd}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #2381d9;outline-offset:3px}
+button:disabled{cursor:default;color:#667688;background:#f5f7fa}
+a.primary,button[aria-pressed=true]{text-decoration:none;color:white;background:#155fba;border-color:#155fba;white-space:nowrap}
+a.primary{padding:10px 16px}
+a.primary:hover,button[aria-pressed=true]:hover{background:#104e9d}
+.work{display:grid;align-items:start;grid-template-columns:minmax(0,1fr) 364px;gap:16px}
+.sheet{background:white;border:1px solid #d9e2eb;border-radius:9px;padding:18px 20px;min-width:0}
+.drawings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+figcaption{margin-bottom:6px;flex-wrap:wrap;gap:4px;font-size:13px}
+figure{min-width:0}
+svg{width:100%;display:block;user-select:none;cursor:crosshair}
+svg text{font-weight:600}
+.legend{font-size:13px;flex-wrap:wrap;gap:4px 14px}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend span:before{content:"";width:9px;height:9px;border:2px solid #b54914;border-radius:50%}
+.legend span+span:before{background:#155fba;border:none;border-radius:1px;width:11px;height:11px}
+.legend small{margin-left:auto;font-size:12px}
+.detail{padding-top:12px;margin-top:12px;border-top:1px solid #e3e9ef}
+.detail ul{padding-left:18px}
+.detail p,.detail li{overflow-wrap:anywhere;margin-top:4px}
+.heat>p,.list>p{margin:7px 0 12px}
+.fields{display:grid;grid-template-columns:1fr minmax(80px,116px);gap:9px 12px;align-items:center}
+label span{color:#526477;margin-left:4px}
+input{width:100%;text-align:right}
+.actions{flex-wrap:wrap;gap:6px;margin:14px 0}
+.actions button{font-size:13px;padding:7px 9px}
+.heat #air{margin:16px 0 8px;font-weight:600;color:#116751;border-top:1px solid #e3e9ef;padding-top:12px}
+.heat #hint{font-size:13px;margin-bottom:0}
+#air.error,.error,.state.no{color:#a33317}
+.list{margin-top:16px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 12px;text-align:right;border-bottom:1px solid #e3e9ef}
+thead th{color:#526477;background:#f5f7fa;font-weight:500}
+th:first-child,th:last-child,td:last-child{text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:#f5f8fb}
+tbody tr.active{background:#edf5ff}
+tbody button{min-width:83px}
+.state{font-weight:600;color:#116751}
+td small{font-size:12px;color:#ad2935}
+footer{margin:20px 2px;font-size:13px;max-width:96ch}
+footer h2{font-size:15px;color:#172635}
+footer p,details{margin-top:7px}
+summary{cursor:pointer;color:#155fba}
+code{overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:1030px){
+.work{grid-template-columns:minmax(0,1fr) 313px}
+.sheet{padding:14px}
+th,td{padding:8px}
+.actions button{font-size:12px;padding:6px}
+}
+@media(max-width:880px){
+.work{grid-template-columns:1fr}
+header div,main{width:calc(100% - 34px)}
+.summary{flex-wrap:wrap}
+.heat .fields{grid-template-columns:auto 100px auto 100px}
+thead{display:none}
+table,tbody{display:block}
+tbody{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+tbody tr{display:block;border:1px solid #d9e2eb;padding:12px;border-radius:6px}
+tbody td,tbody th{display:flex;justify-content:space-between;border:0;padding:3px;gap:6px}
+td:before{content:attr(data-key);color:#526477;font-weight:400}
+}
+@media(max-width:610px){
+h1{font-size:22px}
+header .badge{display:none}
+header div{gap:10px;flex-wrap:wrap}
+header strong{font-size:16px}
+header span,.line span{font-size:12px}
+.summary{padding:15px 0}
+.heat .fields{grid-template-columns:1fr 104px}
+.drawings{gap:8px}
+figcaption{display:grid;gap:1px}
+figcaption span,.legend{font-size:12px}
+.legend small{display:none}
+tbody{grid-template-columns:1fr}
+.actions button{font-size:13px;padding:7px}
+}
+@media print{
+body,:root{background:white;color:black}
+header,.actions,#fit,#trial,.legend small{display:none}
+main{width:100%;padding:0}
+.summary{padding:10px 0}
+.work{display:block}
+.sheet{break-inside:avoid;padding:10px;border:none}
+.heat .fields{grid-template-columns:1fr 100px 1fr 100px}
+table{display:table}thead{display:table-header-group}tbody{display:table-row-group}
+tbody tr{display:table-row}tbody td,tbody th{display:table-cell}
+th,td{padding:5px}td:before{content:none}
+tbody button{color:black!important;background:white!important;padding:0;min-width:50px;border:0}
+}
+</style></head>
+<body><header><div><strong>板壳校核</strong><span>外壳与散热　/　隔套对比</span>
+<span class="badge">试装与温升未实测</span></div></header>
+<main>
+<section class="summary"><div><p class="meta">嘉立创 B 版 · J1 右移 3 mm　·　dome.stl</p>
+<h1 id="verdict" aria-live="polite">建议试装 4 mm 隔套</h1>
+<p id="why">固定孔位，比较 6 档候选高度。先筛预留和风量，再选改动少、去料少的方案。</p></div></section>
+<div class="work">
+<section class="sheet"><div class="line"><h2>筋柱改动</h2><button type="button" id="fit">全图</button></div>
+<div class="drawings">
+<figure><figcaption><strong>原板位</strong><span>5 处　160.9 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="原板位改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="231.83" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · PCB</title></circle><circle cx="67.84" cy="40.16" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · PCB</title></circle><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2 / PCB</title></circle><circle cx="336.17" cy="40.16" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · PCB</title></circle><circle cx="156.00" cy="206.53" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>筋 · J1</title></circle></svg></figure>
+<div id="plans"><figure data-plan="0" hidden><figcaption><strong>隔套 2 mm</strong>
+<span>2 处　99.8 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 2 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle><circle cx="156.00" cy="206.53" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>筋 · J1</title></circle></svg></figure><figure data-plan="1" hidden><figcaption><strong>隔套 3 mm</strong>
+<span>2 处　70.2 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 3 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle><circle cx="156.00" cy="206.53" r="10.00" fill="none" stroke="#b54914" stroke-width="2.6"><title>筋 · J1</title></circle></svg></figure><figure data-plan="2" hidden><figcaption><strong>隔套 3.5 mm</strong>
+<span>1 处　55.9 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 3.5 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle></svg></figure><figure data-plan="3"><figcaption><strong>隔套 4 mm</strong>
+<span>1 处　50.2 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 4 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle></svg></figure><figure data-plan="4" hidden><figcaption><strong>隔套 4.5 mm</strong>
+<span>1 处　44.6 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 4.5 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle></svg></figure><figure data-plan="5" hidden><figcaption><strong>隔套 5 mm</strong>
+<span>1 处　38.9 mm³</span></figcaption>
+<svg viewBox="0 0 404 272" tabindex="0" role="img" aria-label="隔套 5 mm 改动"><polygon points="48.667,251.000 48.667,21.000 355.333,21.000 355.333,251.000" fill="#e5eff4" stroke="#446685" stroke-width="1.4"/><rect x="155.628" y="76.966" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C1</title></rect><rect x="213.128" y="115.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C2</title></rect><rect x="201.628" y="161.300" width="6.119" height="3.067" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C3</title></rect><rect x="253.756" y="78.524" width="38.316" height="38.286" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>C4</title></rect><text x="272.91" y="101.67" fill="#193049" font-size="11" text-anchor="middle">C4</text><rect x="233.875" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D1</title></rect><text x="244.34" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D1</text><rect x="161.041" y="170.733" width="20.930" height="22.534" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>D2</title></rect><text x="171.51" y="186.00" fill="#193049" font-size="11" text-anchor="middle">D2</text><rect x="117.594" y="185.067" width="41.285" height="37.567" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>J1</title></rect><text x="138.24" y="207.85" fill="#193049" font-size="11" text-anchor="middle">J1</text><rect x="284.453" y="195.896" width="37.950" height="22.042" fill="#155fba" stroke="#0f4f9a" stroke-width=".8"><title>J2</title></rect><text x="303.43" y="210.92" fill="#fff" font-size="11" text-anchor="middle">J2</text><rect x="144.287" y="103.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R1</title></rect><rect x="144.287" y="126.781" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R2</title></rect><rect x="217.120" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R3</title></rect><rect x="144.287" y="180.447" width="6.210" height="3.105" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>R4</title></rect><rect x="174.666" y="125.381" width="37.549" height="30.360" fill="#b5cbd9" stroke="#68869d" stroke-width=".8"><title>U1</title></rect><text x="193.44" y="144.56" fill="#193049" font-size="11" text-anchor="middle">U1</text><circle cx="67.84" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="67.84" cy="40.16" r="6.13" fill="white" stroke="#42637c"/><circle cx="336.17" cy="231.83" r="15.72" fill="none" stroke="#b54914" stroke-width="2.6"><title>柱 · J2</title></circle></svg></figure></div></div><div class="legend"><span>橙圈标出改动</span><span>蓝色为最近包络</span>
+<small>滚轮向前放大 · Shift 微调 · 中键平移 · 双击中键全图</small></div><div data-plan="0" class="detail" hidden>
+<p><strong>最近包络 J2　0.71 → 1.04 mm</strong>，比原板位少去料 61.0 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li><li>J1 旁，中心 (48.00, 31.60)，端面 Z 22.00 → 23.47 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="0">3.50</span> mm。
+</p></div><div data-plan="1" class="detail" hidden>
+<p><strong>最近包络 J2　1.04 mm</strong>，比原板位少去料 90.7 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li><li>J1 旁，中心 (48.00, 31.60)，端面 Z 22.00 → 22.47 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="1">2.50</span> mm。
+</p></div><div data-plan="2" class="detail" hidden>
+<p><strong>最近包络 J2　0.71 → 1.04 mm</strong>，比原板位少去料 104.9 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="2">2.00</span> mm。
+</p></div><div data-plan="3" class="detail">
+<p><strong>最近包络 J2　0.71 → 1.04 mm</strong>，比原板位少去料 110.6 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="3">1.50</span> mm。
+</p></div><div data-plan="4" class="detail" hidden>
+<p><strong>最近包络 J2　0.71 → 1.04 mm</strong>，比原板位少去料 116.3 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="4">0.99995 <small>&lt; 1</small></span> mm。
+</p></div><div data-plan="5" class="detail" hidden>
+<p><strong>最近包络 J2　0.71 → 1.04 mm</strong>，比原板位少去料 122.0 mm³</p><ul><li>J2 旁，中心 (95.00, 25.00)，柱颈半径 4.10 → 3.63 mm</li></ul>
+<p class="subtle">最低点 D1，离底盖 <span data-bottom="5">0.50</span> mm。
+</p></div></section>
+<section class="sheet heat"><h2>装配与风量试算</h2>
+<p>输入底盖最高点或新的热负荷，看哪一档仍能试装。</p>
+<div class="fields">
+<label for="floor">底盖最高点 Z <span>mm</span></label><input id="floor" type="number" value="0.0" min="-10000" max="10000" step="any">
+<label for="power">整机发热 <span>W</span></label><input id="power" type="number" value="8.0" step="any" min="0.01" max="100000">
+<label for="rise">允许空气温升 <span>K</span></label><input id="rise" type="number" value="12.0" step="any" min=".1" max="150">
+<label for="flow">有效风量 <span>m³/h</span></label><input id="flow" type="number" value="2.4" placeholder="待补" step="any" min="0" max="1000000">
+<label for="limit">最多改动 <span>处</span></label><input id="limit" type="number" min="0" max="10000" step="1" value="1" ></div>
+<div class="actions"><button id="double">功率翻倍</button><button id="fill">代入所需风量</button><button id="reset">还原</button></div>
+<p id="air" role="status">所需有效风量 ≥ 1.99 m³/h</p>
+<p class="subtle" id="hint">仅估算空气温升，芯片温度和风道阻力仍需实测。</p></section></div>
+<section class="sheet list"><div class="line"><h2>逐档校核</h2><span>单击高度看图　·　尺寸单位 mm</span></div>
+<p>每面至少 1 mm（已加 0）　·　柱端 Z 10.5　·　底盖最高点 Z <span id="datum">0</span>　·　允许局部避让</p>
+<table><thead><tr><th>隔套高度</th><th>底盖间隙</th><th>最近包络与间隙</th><th>散热可用高</th>
+<th>改动</th><th>去料 mm³</th><th>校核结果</th></tr></thead><tbody><tr data-row="0"><th scope="row"><button aria-pressed="false">2 mm</button></th>
+<td data-key="底盖间隙" data-bottom="0">3.50</td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">8.3</td><td data-key="改动">2 处</td>
+<td data-key="去料 mm³">99.8</td><td data-key="校核结果" class="state">改动超限</td></tr><tr data-row="1"><th scope="row"><button aria-pressed="false">3 mm</button></th>
+<td data-key="底盖间隙" data-bottom="1">2.50</td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">9.3</td><td data-key="改动">2 处</td>
+<td data-key="去料 mm³">70.2</td><td data-key="校核结果" class="state">改动超限</td></tr><tr data-row="2"><th scope="row"><button aria-pressed="false">3.5 mm</button></th>
+<td data-key="底盖间隙" data-bottom="2">2.00</td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">9.8</td><td data-key="改动">1 处</td>
+<td data-key="去料 mm³">55.9</td><td data-key="校核结果" class="state">可选</td></tr><tr data-row="3"><th scope="row"><button aria-pressed="true">4 mm</button></th>
+<td data-key="底盖间隙" data-bottom="3">1.50</td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">10.3</td><td data-key="改动">1 处</td>
+<td data-key="去料 mm³">50.2</td><td data-key="校核结果" class="state">建议试装</td></tr><tr data-row="4"><th scope="row"><button aria-pressed="false">4.5 mm</button></th>
+<td data-key="底盖间隙" data-bottom="4">0.99995 <small>&lt; 1</small></td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">10.8</td><td data-key="改动">1 处</td>
+<td data-key="去料 mm³">44.6</td><td data-key="校核结果" class="state">底盖间隙不足</td></tr><tr data-row="5"><th scope="row"><button aria-pressed="false">5 mm</button></th>
+<td data-key="底盖间隙" data-bottom="5">0.50</td><td data-key="最近包络与间隙">J2　1.04</td>
+<td data-key="散热可用高">11.3</td><td data-key="改动">1 处</td>
+<td data-key="去料 mm³">38.9</td><td data-key="校核结果" class="state">底盖间隙不足</td></tr></tbody></table></section>
+<footer><h2>原始条件与试装边界</h2>
+<p>原底盖 Z 0 mm，整机 8 W，允许空气温升 12 K，有效风量 2.40 m³/h，最多改 1 处。热源 C4，散热片 未指定实物，仅查空间。</p>
+<p>固定原板 XY 和方向，库存隔套替代原 Z。按底盖最高平面、器件包络和原壳网格估算，不代表实际最短距离。请复测背面焊脚、连接器、螺钉、筋柱强度、打印公差与带载温升。</p>
+<p>空气显热估算 Q = 3600 P / (ρ cₚ ΔT)，ρ = 1.2 kg/m³，cₚ = 1007 J/(kg·K)。需求向上显示至 0.01 m³/h，间隙按原值比较。额定风量不能代替装机有效风量。</p>
+<details><summary>原壳指纹与输入说明</summary><code>SHA-256　8a46d5cc6cfc21a1d24a4e2ad128c06cb32f33d8541631daf7b1268e5dd26690</code>
+<p>随包 B 版 ControlInterface5V.eprj3 对孔快照。配同版 OBJ，锁定 XY，不改 PCB。</p><p>原生板框、圆孔与 OBJ 几何对照。板厚取较大值。SHA256 748aa06bbd504ed1620c7b7be69e418c6b8655163dadcdc2ac673878957ecc9c</p><p>按同一坐标下的封装原点关联 13 个包络，计入引脚。位置不能证明型号和朝向正确，请核对位号、焊脚和未绑定模型。</p><p>安装孔取自原生工程中已选的独立非金属化无网络圆孔，需按实物确认。</p></details></footer></main>
+<script type="application/json" id="record">{"params":{"spacers":[2.0,3.0,3.5,4.0,4.5,5.0],"floor_z":0.0,"max_edits":1,"reserve":0.0,"power":8.0,"rise":12.0,"flow":2.4},"rho":1.2,"cp":1007.0,"reasons":{"floor":"底盖间隙不足","budget":"改动超限","shell":"板壳不满足","seat":"隔套或柱端不合适","parts":"试件不齐","sink":"散热片装不下","hot":"热源待核","module":"附件未找到空位","air_short":"风量不足","air_unknown":"缺有效风量","air_missing":"热量待核"},"required":1.0,"rows":[{"spacer_mm":2.0,"edits":2,"removed_mm3":99.84222589784622,"blocked":["budget"],"lowest_z_mm":3.499949193000793},{"spacer_mm":3.0,"edits":2,"removed_mm3":70.212319367296,"blocked":["budget"],"lowest_z_mm":2.499949193000793},{"spacer_mm":3.5,"edits":1,"removed_mm3":55.94458024058986,"blocked":[],"lowest_z_mm":1.999949193000793},{"spacer_mm":4.0,"edits":1,"removed_mm3":50.2496538774285,"blocked":[],"lowest_z_mm":1.499949193000793},{"spacer_mm":4.5,"edits":1,"removed_mm3":44.55472751425259,"blocked":["floor"],"lowest_z_mm":0.9999491930007931},{"spacer_mm":5.0,"edits":1,"removed_mm3":38.85980115109123,"blocked":["floor"],"lowest_z_mm":0.4999491930007931}]}</script><script>
+'use strict';
+const $=id=>document.getElementById(id);
+const record=JSON.parse($('record').textContent);
+const {rows,params:p,reasons,required}=record;
+const table=[...document.querySelectorAll('[data-row]')];
+const controls=['floor','power','rise','flow','limit'].map($);
+const n=id=>$(id).valueAsNumber;
+const indices=rows.map((row,i)=>i);
+function show(i){
+    table.forEach((el,j)=>{
+        el.querySelector('button').setAttribute('aria-pressed',String(i===j));
+        el.classList.toggle('active',i===j);
+    });
+    document.querySelectorAll('[data-plan]').forEach(el=>el.hidden=+el.dataset.plan!==i);
+}
+table.forEach((el,i)=>el.addEventListener('click',()=>{
+    show(i);
+    const group=$('plans').closest('section');
+    if(group.getBoundingClientRect().top<0)group.scrollIntoView({block:'start'});
+}));
+const need=()=>3600*n('power')/(record.rho*record.cp*n('rise'));
+const rounded=()=>Math.ceil(need()*100)/100;
+function update(){
+    const empty=$('flow').value==='';
+    const invalid=controls.some(el=>el.validity.badInput||!el.validity.valid||
+        (el.value===''&&el.id!=='flow'));
+    const missing=empty||n('flow')<need();
+    const original=!invalid&&n('floor')===p.floor_z&&n('power')===p.power&&n('rise')===p.rise&&
+        (empty?null:n('flow'))===p.flow&&n('limit')===p.max_edits;
+    const floor=n('floor');
+    $('datum').textContent=Number.isFinite(floor)?String(floor):'待补';
+    document.querySelectorAll('[data-bottom]').forEach(el=>{
+        const v=rows[+el.dataset.bottom].lowest_z_mm-floor;
+        el.textContent=!Number.isFinite(v)?'—':Math.abs(v-required)<.005&&v!==required?
+            v.toFixed(5)+(v<required?' < ':' > ')+required:v.toFixed(2);
+        el.classList.toggle('error',v<required);
+    });
+    const issues=rows.map(row=>{
+        const list=row.blocked.filter(k=>k!=='budget'&&k!=='floor'&&!k.startsWith('air_')).map(k=>reasons[k]);
+        if(invalid)list.push('请核对输入');
+        else{
+            if(row.lowest_z_mm-floor<required)list.push(reasons.floor);
+            if(row.edits>n('limit'))list.push(reasons.budget);
+            if(missing)list.push(empty?reasons.air_unknown:reasons.air_short);
+        }
+        return list;
+    });
+    const order=indices.filter(i=>!issues[i].length).sort((i,j)=>
+        rows[i].edits-rows[j].edits||rows[i].removed_mm3-rows[j].removed_mm3||
+        rows[i].spacer_mm-rows[j].spacer_mm);
+    const best=order[0];
+    table.forEach((el,i)=>{
+        const state=el.querySelector('.state');
+        state.classList.toggle('no',!!issues[i].length);
+        state.textContent=issues[i].join('、')||(best===i?(original?'建议试装':'试算首选'):'可选');
+    });
+    $('fill').disabled=invalid;
+    $('double').disabled=invalid||n('power')>50000;
+    $('air').classList.toggle('error',invalid||missing);
+    $('air').textContent=invalid?'请核对取值范围，处数要填整数。':
+        (empty?'有效风量未知':missing?'有效风量不足':'风量估算满足')+'，需要至少 '+rounded().toFixed(2)+' m³/h';
+    const rise=invalid||empty||n('flow')===0?'':'空气温升约 '+(need()*n('rise')/n('flow')).toFixed(2)+' K。';
+    $('hint').textContent=rise+'整机空气估算，芯片温度与风道阻力仍需实测。';
+    if($('trial'))$('trial').hidden=!original;
+    $('verdict').classList.toggle('error',best===undefined);
+    $('verdict').textContent=(original?'':'试算 · ')+(invalid?'输入未完成':
+        best===undefined?'没有满足全部条件的隔套':(original?'建议试装 ':'首选 ')+rows[best].spacer_mm+' mm 隔套');
+    const prefix=original?'':'试算未生成新文件。还原后可查看原结果。';
+    const msg=best===undefined?'逐档查看排除原因。':order.length+' 档符合输入条件，先选改动少、再选去料少的方案。';
+    $('why').textContent=prefix+msg;
+    show(best===undefined?indices.slice().sort((i,j)=>issues[i].length-issues[j].length||rows[i].edits-rows[j].edits||
+        rows[i].removed_mm3-rows[j].removed_mm3)[0]:best);
+}
+controls.forEach(el=>el.addEventListener('input',update));
+$('fill').onclick=()=>{$('flow').value=rounded();update()};
+$('double').onclick=()=>{$('power').value=n('power')*2;update()};
+$('reset').onclick=()=>{controls.forEach(el=>el.value=el.defaultValue);update()};
+update();
+
+// The same model-space transform on both plans. No pan/zoom edits the report.
+const svgs=[...document.querySelectorAll('.drawings svg')];
+let zoom=1,x=0,y=0,drag=null;
+function render(){
+    svgs.forEach(el=>el.setAttribute('viewBox',[x,y,404/zoom,272/zoom].join(' ')));
+}
+function fit(){zoom=1;x=y=0;drag=null;render()}
+$('fit').onclick=fit;
+let last=null;
+for(const s of svgs){
+    s.addEventListener('wheel',e=>{
+        const delta=e.deltaY||(e.shiftKey?e.deltaX:0);
+        if(!delta||e.ctrlKey||drag)return;
+        e.preventDefault();
+        s.focus({preventScroll:true});
+        const bounds=s.getBoundingClientRect();
+        const amount=e.deltaMode===0?Math.min(1,Math.abs(delta)/100):1;
+        const factor=Math.pow(e.shiftKey?1.05:1.25,-Math.sign(delta)*amount);
+        const next=Math.max(.15,Math.min(32,zoom*factor));
+        x+=(e.clientX-bounds.left)*404/bounds.width*(1/zoom-1/next);
+        y+=(e.clientY-bounds.top)*272/bounds.height*(1/zoom-1/next);
+        zoom=next;render();
+    },{passive:false});
+    s.onkeydown=e=>{
+        if(e.key.toLowerCase()==='f'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+            e.preventDefault();fit();
+        }
+    };
+    s.onpointerdown=e=>{
+        if(e.button!==1)return;
+        e.preventDefault();
+        s.focus({preventScroll:true});
+        if(last&&e.timeStamp-last.time<410&&Math.hypot(last.x-e.clientX,last.y-e.clientY)<5){
+            last=null;fit();return;
+        }
+        drag={id:e.pointerId,a:e.clientX,b:e.clientY,x,y};
+        s.setPointerCapture(e.pointerId);
+    };
+    s.onpointermove=e=>{
+        if(!drag||e.pointerId!==drag.id)return;
+        const b=s.getBoundingClientRect();
+        x=drag.x-(e.clientX-drag.a)*404/(b.width*zoom);
+        y=drag.y-(e.clientY-drag.b)*272/(b.height*zoom);
+        render();
+    };
+    s.onpointerup=e=>{
+        if(!drag||e.pointerId!==drag.id)return;
+        last=Math.hypot(e.clientX-drag.a,e.clientY-drag.b)<4?{x:e.clientX,y:e.clientY,time:e.timeStamp}:null;
+        drag=null;
+    };
+    s.onpointercancel=s.onlostpointercapture=()=>{drag=null};
+    s.onauxclick=e=>{if(e.button===1)e.preventDefault()};
+}
+</script></body></html>

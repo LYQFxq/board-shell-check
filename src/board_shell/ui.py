@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
-from .ui_lifetime import bind_marker, watch
+from .ui_lifetime import bind_marker, defer_exit, finish_exit, watch
 from . import DESKTOP_BUILD
 
 from .core import ValidationError, check_geometry, read_dxf, transform_point
@@ -81,6 +81,10 @@ class App:
         from .windows_update import home_for
         self.runtime_dir = home_for(self.project_root) / ".runtime"
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        from .ui_mouse import read_steps
+        self.mouse_dialog = None
+        self.root._wheel_steps = read_steps(self.runtime_dir)
+        self.root.bind("<F1>", self._mouse_settings)
         self.sample_cases, self.sample_manifest_error = self._load_sample_cases()
         self.project_path = self.panel_path = self.assembly_path = None
         self.panel_source_mode, self.stl_options, self.stl_model = "dxf", None, None
@@ -116,6 +120,7 @@ class App:
         self.stl_dialog_vars = {}
         self.busy, self.dirty, self._closing = False, True, False
         self._mesh_preview_worker = None
+        self._solid_buffer=self._mesh_motion=self._next_motion=self._mesh_timer=None
         self._mesh_preview_requested_key = None
         self._mesh_preview_current_key = None
         self._mesh_preview_error = None
@@ -383,6 +388,8 @@ class App:
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Configure>", lambda e: self._draw())
         self.canvas.bind("<MouseWheel>", self._wheel_zoom)
+        for gesture in ("<Double-Button-2>","<KeyPress-f>","<KeyPress-F>"):
+            self.canvas.bind(gesture,self._fit_view)
         for button in (2, 3):
             self.canvas.bind(f"<ButtonPress-{button}>", self._begin_pan)
             self.canvas.bind(f"<B{button}-Motion>", self._move_pan)
@@ -469,7 +476,7 @@ class App:
         self.detail_var.trace_add("write", self._sync_detail_text)
         self._sync_detail_text()
         self.outline_detail_label = self.detail_label
-        ttk.Label(result_area, text="单位 mm     ·     滚轮缩放，中键或右键平移     ·     拖动分隔条调整视图", style="Caption.TLabel").grid(row=2, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(result_area, text="单位 mm     ·     滚轮向前放大，中键平移    ·    F1 调速度", style="Caption.TLabel").grid(row=2, column=0, sticky="w", pady=(4, 0))
         sheet.bind("<Configure>", lambda e: [w.configure(wraplength=max(self._px(300), e.width-self._px(42))) for w in (self.evidence_label, self.edge_label)])
         start_panel(self)
         self._build_assembly_tab()
@@ -656,9 +663,11 @@ class App:
             self._result_split_fraction = max(.50, min(.78, self.result_panes.sashpos(0)/width))
             self.result_panes.sashpos(0, round(width*self._result_split_fraction))
 
-    def _fit_view(self):
+    def _fit_view(self, event=None):
+        self._end_pan()
         self.viewport.auto_fit = True
         self._draw()
+        return "break"
 
     def _zoom_view(self, factor, x=None, y=None):
         width, height = self.canvas.winfo_width(), self.canvas.winfo_height()
@@ -667,10 +676,14 @@ class App:
 
     def _wheel_zoom(self, event):
         if event.delta:
-            self._zoom_view(1.2**max(-3, min(3, event.delta/120)), event.x, event.y)
+            from .view_controls import wheel_factor
+            self.canvas.focus_set()
+            factor = wheel_factor(event.delta, step=self.root._wheel_steps[0], fine=bool(getattr(event,"state",0) & 1))
+            self._zoom_view(factor, event.x, event.y)
         return "break"
 
     def _begin_pan(self, event):
+        self.canvas.focus_set()
         self._pan_start = (event.x, event.y)
         self.canvas.configure(cursor="fleur")
         return "break"
@@ -805,6 +818,14 @@ class App:
         decorate(self.check_button,"inspect",self._px,WHITE,size=18)
         self.check_button.grid(row=18,column=0,sticky="ew",pady=(8,0))
 
+    def _mouse_settings(self, event=None):
+        from .ui_mouse import MouseDialog
+        if self.mouse_dialog:
+            self.mouse_dialog.window.lift()
+        elif not self._closing and self.root.grab_current() is None:
+            self.mouse_dialog = MouseDialog(self)
+        return "break"
+
     def _settings(self):
         if self.busy:
             return
@@ -887,7 +908,7 @@ class App:
         self.model_import_button.grid(row=0,column=3,padx=(10,0))
         summary=ttk.Label(toolbar,textvariable=self.model_summary,style="Strong.TLabel",wraplength=self._px(410))
         summary.grid(row=0,column=0,sticky="ew")
-        scope=ttk.Label(tab, text="截面坐标参与原点、轴向与孔配对。装配高度另行设置，模型导入本身不判断干涉。",
+        scope=ttk.Label(tab, text="三维滚轮向后放大，中键旋转，Ctrl + 中键平移。截面滚轮向前放大。F1 调速度。",
                         style="Caption.TLabel",wraplength=self._px(680))
         scope.grid(row=1,column=0,sticky="w",pady=(6,10))
         actions=ttk.Frame(tab)
@@ -899,6 +920,13 @@ class App:
         self.model_canvas = tk.Canvas(tab, bg="#f8fbff", highlightthickness=1, highlightbackground=BORDER)
         self.model_canvas.grid(row=2, column=0, sticky="nsew")
         self.model_canvas.bind("<Configure>", lambda _event: self._draw_model())
+        from .view_controls import Navigation
+        self.model_zoom=1.
+        self.model_orbit=self.model_grab=self.model_fit=self._view_identity=None
+        self.model_nav=Navigation(self.model_canvas,self,"model_zoom",self._model_camera_moved,
+                                  spatial=lambda:self.model_mode.get()=="mesh",
+                                  enabled=lambda:bool(self.stl_model),reset=self._fit_model,
+                                  rotate=(self._start_model_orbit,self._move_model_orbit,self._end_model_orbit))
         detail = ttk.Label(tab, textvariable=self.model_detail, style="Caption.TLabel", wraplength=self._px(680), justify="left")
         detail.grid(row=3, column=0, sticky="ew", pady=(10, 0))
         def size(e):
@@ -1026,6 +1054,59 @@ class App:
         self.summary_var.set("截面已读取，尚未检查")
         self.status_var.set("已读取实际 STL 与孔位截面。请确认轮廓、单位、截面位置和配对；检查仍会重新读取原生 PCB。")
 
+    def _model_camera_moved(self):
+        # Keep a finished image and its matching cut together during movement.
+        # One frame can finish while newer inputs replace only the queued pose.
+        cv=self.model_canvas
+        if (self.model_mode.get()!="mesh" or not self.mesh_cache
+                or not self.mesh_cache[2].get("native") or self._mesh_preview_error
+                or not cv.find_withtag("mesh-solid")):
+            self._draw_model()
+            return
+        from .ui_mesh import preview_request
+        self._next_motion=preview_request(self,cv.winfo_width(),cv.winfo_height())
+        self._send_motion()
+
+    def _send_motion(self):
+        if self._mesh_motion is not None or self._next_motion is None:
+            return
+        request,self._next_motion=self._next_motion,None
+        key=request["key"]
+        if self.mesh_cache and key==self.mesh_cache[0]:
+            return
+        self._mesh_motion=request
+        self._mesh_preview_requested_key=self._mesh_preview_current_key=key
+        self._mesh_preview_worker.submit(key,request)
+        if self._mesh_timer is None:
+            self._mesh_timer=self.root.after(8,self._watch_motion)
+
+    def _watch_motion(self):
+        self._mesh_timer=None
+        if self._closing:
+            return
+        self._poll_mesh_preview()
+        if self._mesh_motion is not None and self._mesh_timer is None:
+            self._mesh_timer=self.root.after(8,self._watch_motion)
+
+    def _start_model_orbit(self,event):
+        self.model_grab=(event.x,event.y,*(self.model_orbit or (45.,35.264389682754654)))
+
+    def _move_model_orbit(self,event):
+        if self.model_grab:
+            from .orbit import orbit_angles
+            x,y,yaw,pitch=self.model_grab
+            if (event.x,event.y)!=(x,y) or self.model_orbit is not None:
+                self.model_orbit=orbit_angles(yaw,pitch,event.x-x,event.y-y,sense=-1)
+                self._model_camera_moved()
+
+    def _end_model_orbit(self,event):
+        self._move_model_orbit(event)
+        self.model_grab=None
+
+    def _fit_model(self):
+        self.model_fit=self.model_orbit
+        self.model_grab=None
+
     def _rotate_model(self):
         if self.stl_model and self.model_mode.get()=="mesh":
             self.model_turn=(self.model_turn+1)%4
@@ -1035,12 +1116,19 @@ class App:
         if not hasattr(self, "model_canvas"):
             return
         canvas = self.model_canvas
+        self._mesh_motion=self._next_motion=None
         canvas.delete("all")
         width, height = max(200, canvas.winfo_width()), max(180, canvas.winfo_height())
         mode=self.model_mode.get()
+        identity=(id(self.stl_model),mode)
+        if identity!=self._view_identity:
+            self._view_identity=identity
+            self.model_orbit=self.model_grab=self.model_fit=None
+            self.model_nav.clear()
         for b in (self.mesh_check,self.rotate_model_button):
             b.state(["!disabled" if self.stl_model and mode=="mesh" else "disabled"])
-        canvas.configure(cursor="")
+        if not self.model_nav.drag:
+            canvas.configure(cursor="")
         for button,key in ((self.mesh_button,"mesh"),(self.section_button,"section")):
             button.state(["!disabled" if self.stl_model else "disabled"])
             from .ui_navigation import choice
@@ -1065,7 +1153,9 @@ class App:
         self._mesh_preview_requested_key = None
         self._mesh_preview_current_key = None
         self._mesh_preview_error = None
+        self._mesh_motion=self._next_motion=None
         if clear_cache:
+            self._solid_buffer=None
             self.mesh_cache = None
 
     def _poll_mesh_preview(self):
@@ -1084,7 +1174,7 @@ class App:
         if frame.get("key") != result.key or not self.stl_model or result.key[0] != id(self.stl_model):
             return
         try:
-            image = tk.PhotoImage(data=frame["png_b64"], format="PNG")
+            image = tk.PhotoImage(master=self.model_canvas,data=frame.pop("ppm"),format="PPM")
         except tk.TclError as exc:
             self._mesh_preview_error = (result.key, exc)
             self._draw_model()
@@ -1092,7 +1182,14 @@ class App:
         self.mesh_cache = (result.key, image, frame)
         self._mesh_preview_error = None
         if self.model_mode.get() == "mesh":
-            self._draw_model()
+            if self._mesh_motion and self._next_motion:
+                from .ui_mesh import display_mesh
+                request,self._mesh_motion=self._mesh_motion,None
+                self.model_canvas.delete("all")
+                display_mesh(self,self.model_canvas,request,True)
+                self._send_motion()
+            else:
+                self._draw_model()
 
     def _build_assembly_tab(self):
         tab = self.assembly_tab
@@ -2064,11 +2161,14 @@ class App:
                     self.status_var.set(event[1])
                 elif event[0] == "error":
                     self._finish_worker()
+                    finish_exit(self, False)
                     if self._pending_sample is not None:
                         self._mark_incomplete_preset()
                     self._show_error("STL 截面读取失败" if event[1].startswith("stl") else "原生工程读取失败", event[2])
                 elif event[0] == "done":
                     self._finish_worker()
+                    if finish_exit(self, True):
+                        return
                     if event[4] != self._input_revision:
                         self._show_error("读取期间输入已改变", "已丢弃之前参数的读取结果。请确认当前工程、配对和设置后重新读取。")
                     elif event[1] == "list":
@@ -2664,26 +2764,19 @@ class App:
     def close(self):
         if getattr(self,"retro_page",None) and not self.retro_page.close(exit_app=True):
             return
+        if defer_exit(self):
+            return
         if getattr(self,"shell_page",None) and not self.shell_page.close():
             return
         if getattr(self,"bench_page",None) and not self.bench_page.close():
             return
         if getattr(self,"print_page",None):
-            if self.print_page.busy:
-                self.print_page.status.set("正在处理试件，请等本次核验结束后关闭。")
-                return
             self.print_page.close()
         if getattr(self,"service_page",None) and not self.service_page.close():
             return
         if getattr(self,"layout_page",None) and not self.layout_page.close():
             return
         if getattr(self,"curve_page",None) and not self.curve_page.close():
-            return
-        if getattr(self,"joint_window",None) and self.joint_window.busy:
-            self.joint_window.status.set("共壳设计正在处理文件，请等本次操作结束后关闭。")
-            return
-        if self.busy:
-            self.status_var.set("正在读取原生工程，请等待读取会话结束后关闭窗口。")
             return
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
@@ -2695,6 +2788,9 @@ class App:
         if self._page_cleanup is not None:
             self.root.after_cancel(self._page_cleanup)
             self._page_cleanup = None
+        if self._mesh_timer is not None:
+            self.root.after_cancel(self._mesh_timer)
+            self._mesh_timer=None
         if getattr(self, "_mesh_preview_worker", None):
             self._mesh_preview_worker.close()
         if getattr(self,"_poll_id",None):
@@ -2712,4 +2808,3 @@ def main(project_root=None):
     app = App(root, project_root or Path(__file__).resolve().parents[2])
     app.mainloop()
     return app
-

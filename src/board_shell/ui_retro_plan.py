@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 
 from .ui_theme import INK,BLUE,MUTED,RED,GREEN,WHITE,WASH,FACE
+from .view_controls import fixed_label
 from .retro_report import mm
 
 
@@ -60,6 +61,19 @@ def selected_label(c,p,w,h,k,span,cx,cy,hit,after,index):
                       fill=RED if row["state"]!="clear" else INK,font=(FACE,9),tags=tags)
 
 
+def _inside_label(c,p,name,width,height):
+    # Measure the actual glyphs at the current Windows font scale. Character
+    # counts badly underestimate CJK labels. Keep both axes inside the part.
+    if height<p(10) or width<p(6) or "\n" in name or "\r" in name:
+        return False
+    face=(FACE,9,"bold")
+    actual=int(c.tk.call("font","measure",face,"-displayof",c._w,name))
+    if width<actual+p(4):
+        return False
+    line=int(c.tk.call("font","metrics",face,"-displayof",c._w,"-linespace"))
+    return height>=line+p(2)
+
+
 def draw(page):
     page.paint_id=None
     c,p=page.canvas,page.p
@@ -74,7 +88,8 @@ def draw(page):
     xa,ya,xb,yb=min(lo[0],x),min(lo[1],y),max(hi[0],u),max(hi[1],v)
     k=page.zoom*max(.001,min((w-p(46))/(xb-xa),(h-p(46))/(yb-ya)))
     def xy(a,b):
-        return (w/2+k*(a-(xa+xb)/2),h/2-k*(b-(ya+yb)/2))
+        dx,dy=page.navigation.offset
+        return (w/2+dx+k*(a-(xa+xb)/2),h/2+dy-k*(b-(ya+yb)/2))
     def points(ring):
         return [a for q in ring for a in xy(*q)]
     if page.lines:
@@ -85,6 +100,13 @@ def draw(page):
     selected=page.table.selection()
     index=int(selected[0]) if selected else -1
     c.create_polygon(points(b.rim),fill="#d6ebfa",outline=BLUE,width=p(2 if index else 3))
+    for a,d,e,f in r.get("frame",{}).get("strips_mm",[]):
+        c.create_rectangle(*xy(a,d),*xy(e,f),fill="#8acbb5",outline="",tags=("beam",))
+    for ring in r.get("frame",{}).get("rings_mm",[]):
+        c.create_line(points([*ring,ring[0]]),fill="#166550",width=p(1))
+    for a,d,e,f in r["options"].get("avoid",[]):
+        c.create_rectangle(*xy(a,d),*xy(a+e,d+f),fill="#ffe8cc",outline="#b15111",dash=(5,3),width=p(2),
+                           tags=("reserve",))
     for feature in r["features"]:
         a,d,e,f=feature["bounds"]
         paint=c.create_oval if feature["kind"]=="boss" else c.create_rectangle
@@ -99,8 +121,15 @@ def draw(page):
         c.create_rectangle(*xy(a,d),*xy(e,f),fill=color,outline=INK if i==index else color,
                            width=p(3 if i==index else 1),tags=(f"row{i}",))
         ref=row["ref"]
-        if i!=index and (e-a)*k>p(7*len(ref)+3) and (f-d)*k>p(16):
+        if i!=index and _inside_label(c,p,ref,(e-a)*k,(f-d)*k):
             c.create_text(*xy((a+e)/2,(d+f)/2),text=ref,fill=WHITE,font=(FACE,9,"bold"),tags=(f"row{i}",))
+    t=r["sink"]
+    if t.get("requested_mm") and t.get("box"):
+        a,d,_,e,f,_=t["box"]
+        c.create_rectangle(*xy(a,d),*xy(e,f),outline=GREEN if t["status"]=="fits" else RED,width=p(2),dash=(5,2))
+        if r.get("thermal_section",{}).get("shell"):
+            mid=r["thermal_section"]["x"]
+            c.create_line(*xy(mid,ya),*xy(mid,yb),fill="#904e25",dash=(7,4),width=p(1))
     for n,space in enumerate(r["accessory"].get("options",[]),1):
         a,d,_,e,f,_=space["box"]
         c.create_rectangle(*xy(a,d),*xy(e,f),outline=GREEN,width=p(2),dash=(4,3))
@@ -118,6 +147,84 @@ def draw(page):
             a,d,_,e,f,_=hit["box"]
             cx,cy=xy((a+e)/2,(d+f)/2)
         selected_label(c,p,w,h,k,xb-xa,cx,cy,hit,r["after"]["rows"][index],index)
-    c.create_text(p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
+    fixed_label(c,p,p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
                   text=f"原壳俯视   /   板框 {mm(u-x)} × {mm(v-y)} mm")
-    c.create_text(w-p(10),h-p(8),anchor="se",fill=MUTED,font=(FACE,9),text="上 +Y    右 +X")
+    fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=MUTED,font=(FACE,9),text="上 +Y    右 +X")
+
+
+def section(page):
+    from .cooling_section import project
+    c,p=page.canvas,page.p
+    c.delete("all")
+    w,h=c.winfo_width(),c.winfo_height()
+    if not page.result or h<p(74) or w<p(180):
+        return
+    r=page.result.report
+    t=r["sink"]
+    contact=r.get("contact")
+    if contact:
+        from .contact_report import plot
+        rows,edges,shapes=plot(r,w,h,p(20),p(32))
+        t=contact
+    else:
+        rows,edges,cap=project(r,w,h,p(20),p(32))
+    # Move geometry only. Information at the edges stays readable.
+    dx,dy=page.navigation.offset
+    def xy(x,y):
+        return w/2+dx+(x-w/2)*page.zoom,h/2+dy+(y-h/2)*page.zoom
+    rows=[(name,color,*xy(x,y),*xy(u,v)) for name,color,x,y,u,v in rows]
+    edges=[(*xy(x,y),*xy(u,v)) for x,y,u,v in edges]
+    if contact:
+        shapes=[(name,color,[xy(*pt) for pt in shape]) for name,color,shape in shapes]
+    elif cap:
+        cap=(*xy(*cap[:2]),*xy(*cap[2:]))
+    for name,color,x,y,u,v in rows:
+        is_sink=name=="散热片"
+        c.create_rectangle(x,y,u,v,fill=color,outline=color,tags=("sink-box" if is_sink else "part",))
+        if is_sink:
+            for n in range(1,7):
+                a=x+(u-x)*n/7
+                c.create_line(a,y,a,y+(v-y)*.79,fill=WASH,width=1)
+        if name==t["ref"] and _inside_label(c,p,name,u-x,v-y):
+            c.create_text((x+u)/2,(y+v)/2,text=name,fill=WHITE,font=(FACE,9,"bold"))
+    for line in paths(edges):
+        c.create_line([n for point in line for n in point],fill=INK,width=max(1,p(2)),tags=("shell-cut",))
+    if contact:
+        for name,color,shape in shapes:
+            c.create_polygon([n for pt in shape for n in pt],fill=color,outline=color,tags=("pad-face",))
+        fixed_label(c,p,p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
+                      text=f'贴壳剖面   /   X = {mm(r["thermal_section"]["x"])} mm')
+        lo,hi=t["height_mm"]
+        info=f'试装块 {lo:.2f}–{hi:.2f} mm' if t["status"]!="pad" else "仅用垫片"
+        fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=INK,font=(FACE,9,"bold"),text=info)
+        if h>p(170) and w>p(420):
+            x0,y0=shapes[-1][-1][-1]
+            other=x0<w*.5
+            tx=p(13) if other else w-p(13)
+            edge=tx+(p(91) if other else -p(91))
+            ty=max(p(55),min(h-p(52),y0+p(22)))
+            c.create_line(edge,ty,x0,y0,width=p(1),fill="#96520e")
+            c.create_text(tx,ty,anchor="w" if other else "e",fill="#8f490c",font=(FACE,9,"bold"),
+                          text=f'垫片 {t["pad"][0]:g} mm')
+        return
+    _,color,x,y,u,v=rows[-1]
+    if cap:
+        a,b,d,e=cap
+        c.create_line(a-p(8),b,d+p(8),e,fill="#ce720c",width=p(3),dash=(6,2))
+    side="w" if (x+u)/2<w/2 else "e"
+    left=p(12) if side=="w" else w-p(12)
+    label=f'{t["requested_mm"][2]:g} mm'
+    tx=x if side=="w" else u
+    if min(tx,w-tx)>p(112) and h>p(180):
+        ty=max(p(52),min(h-p(55),y+(v-y)/2))
+        c.create_text(left,ty-p(11),anchor=side,text="试装总高",fill=MUTED,font=(FACE,9))
+        c.create_text(left,ty+p(8),anchor=side,text=label,fill=color,font=(FACE,11,"bold"))
+        c.create_line(left+(p(76) if side=="w" else -p(76)),ty,tx,y+(v-y)/2,
+                      fill=color,width=p(1))
+    fixed_label(c,p,p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
+                  text=f'热源剖面   /   X = {mm(r["thermal_section"]["x"])} mm')
+    if t.get("height_mm") is not None:
+        fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=INK,font=(FACE,9,"bold"),
+                      text=f'含预留上限 {t["height_mm"]:g} mm')
+    if w>p(400):
+        fixed_label(c,p,p(10),h-p(8),anchor="sw",text="上 +Z    右 +Y",font=(FACE,9),fill=MUTED)

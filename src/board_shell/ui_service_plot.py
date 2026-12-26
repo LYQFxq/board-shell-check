@@ -2,6 +2,7 @@
 from tkinter import font
 from .ui_theme import FACE, INK, MUTED, RED, GREEN, AMBER, BLUE, WHITE, WASH, BORDER
 from .ui_curve_plot import segments,sections
+from .view_controls import fit_hint
 
 
 def _inside(x,y,X,Y,box):
@@ -178,6 +179,7 @@ def draw(w):
     if not w.active:
         return
     cv=w.canvas
+    w.section_view=None
     cv.delete("all")
     width,height=cv.winfo_width(),cv.winfo_height()
     if w.volume and w.result:
@@ -192,6 +194,35 @@ def draw(w):
     row=data["rows"][w.index]
     split=round(width*.54)
     mesh=w.job.proposal.window.mesh if w.job and w.job.proposal else w.study.mesh
-    cv.create_line(split,0,split,height,fill=WHITE,width=w.px(7))
+    cv.create_line(split,0,split,height,fill=WHITE,width=w.px(7),tags=("view-guide",))
     _section(w,data,row,(0,0,split-w.px(3),height),mesh)
     _front(w,data,row,(split+w.px(3),0,width,height))
+    if w.scale_plan!=1.:
+        cv.scale("all",width/2,height/2,w.scale_plan,w.scale_plan)
+    cv.move("all",*w.navigation.offset)
+    fit_hint(cv,w.px)
+    w.section_view=(width,height,id(w.result),w.index,id(w.job)),_placement(w,width,height)
+
+
+def _placement(w,width,height):
+    dx,dy=w.navigation.offset
+    return width/2+dx,height/2+dy,w.scale_plan
+
+
+def navigate(w):
+    """Only move the verified section. Editing a condition still calls draw()."""
+    cv=w.canvas
+    width,height=cv.winfo_width(),cv.winfo_height()
+    last=getattr(w,"section_view",None)
+    key=width,height,id(w.result),w.index,id(w.job)
+    if not w.active:
+        return
+    if w.volume or not last or last[0]!=key:
+        w.draw()
+        return
+    from .view_controls import move_drawing
+    current=_placement(w,width,height)
+    cv.delete("fit-hint")
+    move_drawing(cv,"all",last[1],current)
+    fit_hint(cv,w.px)
+    w.section_view=key,current

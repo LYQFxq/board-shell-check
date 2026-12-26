@@ -10,7 +10,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from .ui_lifetime import watch
+from .ui_lifetime import finish_exit, watch
 from .core import ValidationError, _number
 from .cohousing import digest
 from .trial import inspect_part, inspect_dxf
@@ -182,6 +182,8 @@ class PrintPage(CanvasActions):
             self.bar.stop()
             self.bar.pack_forget()
             self.busy=False
+            if finish_exit(self, success):
+                return
             if success:
                 done(value)
             else:
@@ -296,7 +298,8 @@ class PrintPage(CanvasActions):
             self.reset_dims()
             self.updating=False
             self.selected = set(part.suggested)
-            self.center,self.zoom_scale=None,1.
+            self.center=None
+            self.plan_nav.clear()
             self.set_layout("both")
             self.change_mode("frame")
             self.refresh_table()
@@ -357,7 +360,8 @@ class PrintPage(CanvasActions):
         if not self.current_wall() or self.busy:
             return
         self.upper=not self.upper
-        self.center,self.zoom_scale=None,1.
+        self.center=None
+        self.plan_nav.clear()
         if self.layout=="mesh":
             self.set_layout("both")
         self.hint.set("只切换立板圆孔，其他开口保留　·　高度相对底板上表面　·　从外侧看" if self.upper else
@@ -427,14 +431,16 @@ class PrintPage(CanvasActions):
             self.update_size()
         if self.layout=="mesh":
             self.set_layout("both")
-        self.center,self.zoom_scale=None,1.
+        self.center=None
+        self.plan_nav.clear()
         self.paint_plan()
         self.clear("选择孔位后生成，手工孔不会替换识别结果。" if which=="frame" else "框选或输入范围，再生成原件局部试件。")
         self.sync()
 
     def change_view(self,key):
         self.view=key
-        self.center,self.zoom_scale=None,1.
+        self.center=None
+        self.plan_nav.clear()
         self.paint_plan()
         self.sync()
 
@@ -679,7 +685,7 @@ class PrintPage(CanvasActions):
 
     def ready(self,trial):
         self.trial=trial
-        self.mesh_zoom=1.
+        self.mesh_nav.clear()
         self.drag3=None
         self.paths=self.proof=None
         r=trial.report

@@ -5,6 +5,7 @@ import math
 
 from .stl import _cross3
 from .ui_trial_preview import TrialPreview
+from .view_controls import fixed_label
 from .trial_wall import original
 from .ui_print_layout import TEAL, BOARD, PALE
 from .ui_theme import INK, MUTED, FACE, WHITE, BLUE, GROUND
@@ -46,7 +47,9 @@ def _map(w,width,height):
     scale = min((width-w.px(95))/max(.01,U-u), (height-w.px(128))/max(.01,V-v))
     scale = max(.000001,scale)*w.zoom_scale
     a,b = w.center or ((u+U)/2,(v+V)/2)
-    return (width/2-a*scale, height/2+b*scale, scale)
+    from .view_controls import offset
+    dx,dy=offset(w.plan)
+    return (width/2+dx-a*scale, height/2+dy+b*scale, scale)
 
 
 def screen(w,x,y):
@@ -64,7 +67,7 @@ def _path(w, points):
 
 
 def _tag(c,px,x,y,text):
-    c.create_text(x,y,text=text,font=(FACE,9,"bold"),anchor="nw",fill=DARK)
+    fixed_label(c,px,x,y,text=text,font=(FACE,9,"bold"),anchor="nw",fill=DARK)
 
 
 def _dimensions(w, points, color):
@@ -78,8 +81,10 @@ def _dimensions(w, points, color):
     font = (FACE,9,"bold")
     i,j=w.projection()
     left,base=screen(w,w.part.bounds[i],w.part.bounds[j])
-    if X-x > px(64) and not w.center:
-        yy = min(c.winfo_height()-px(39), max(y,base)+px(23))
+    # A dimension attached to a hidden edge must not float across a detail.
+    yy=max(y,base)+px(23)
+    if (not w.center and X-x>px(64) and px(4)<=x<X<=c.winfo_width()-px(4)
+            and px(38)<=yy<=c.winfo_height()-px(37)):
         for xx in (x,X):
             c.create_line(xx,base+px(4),xx,yy+px(4),fill="#9db3c5")
         c.create_line(x,yy,X,yy,fill=color,width=px(1),arrow="both",arrowshape=(px(5),px(6),px(2)))
@@ -88,8 +93,9 @@ def _dimensions(w, points, color):
         mid = (x+X)/2
         c.create_rectangle(mid-px(25),yy-px(9),mid+px(25),yy+px(9),fill=BOARD,outline="")
         c.create_text(mid,yy,text=f"{r-l:.2f}",font=font,fill=color)
-    if y-Y > px(65) and not w.center:
-        xx = max(px(19),min(x,left)-px(23))
+    xx=min(x,left)-px(23)
+    if (not w.center and y-Y>px(65) and px(32)<=Y<y<=c.winfo_height()-px(28)
+            and px(15)<=xx<=c.winfo_width()-px(15)):
         for yy in (y,Y):
             c.create_line(xx-px(4),yy,left-px(4),yy,fill="#9db3c5")
         c.create_line(xx,y,xx,Y,fill=color,width=px(1),arrow="both",arrowshape=(px(5),px(6),px(2)))
@@ -129,7 +135,7 @@ def _hole_pattern(w):
             x0,x1 = min(t[0] for t in ring),max(t[0] for t in ring)
             c.create_line(*at(x0,wall.plane),*at(x1,wall.plane),fill="#e28c26",width=px(5))
     _markers(w)
-    c.create_text(px(14),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=TEAL,
+    fixed_label(c,px,px(14),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=TEAL,
                   text=f"已选 {len(w.selected)} 孔" + ("    蓝线  立板" if wall else "") +
                        ("    橙线  开口" if wall and wall.openings else ""))
 
@@ -190,8 +196,8 @@ def _elevation(w):
                   text="Z = 0" if front else "底面基准   0.00",fill=BLUE,font=(FACE,9))
     _markers(w)
     _tag(c,px,px(14),px(12),"立板外侧   /   UZ   mm")
-    c.create_text(c.winfo_width()-px(12),px(13),anchor="ne",font=(FACE,9),fill=MUTED,text=f"{w.zoom_scale:.1f}×")
-    c.create_text(px(14),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=TEAL,
+    fixed_label(c,px,c.winfo_width()-px(12),px(13),anchor="ne",font=(FACE,9),fill=MUTED,text=f"{w.zoom_scale:.1f}×")
+    fixed_label(c,px,px(14),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=TEAL,
                   text=f"立孔已选 {len(w.wall_selected)} / {len(wall.bores)}   ·   底面保留 {len(w.selected)} 孔")
 
 
@@ -210,36 +216,17 @@ def _selection(w):
             size=px(4)
             c.create_rectangle(a-size,d-size,a+size,d+size,fill=WHITE,outline=BLUE,width=px(2))
     _dimensions(w,corners,BLUE)
-    c.create_text(px(13),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=BLUE,text="蓝框以内保留    ·    可拖出新范围")
+    fixed_label(c,px,px(13),c.winfo_height()-px(15),anchor="w",font=(FACE,9),fill=BLUE,text="蓝框以内保留    ·    可拖出新范围")
 
 
-def plan(w):
-    c,px = w.plan,w.px
-    c.delete("all")
-    w.hit = []
-    width,height = c.winfo_width(),c.winfo_height()
-    if not w.part or width < px(115) or height < px(145):
-        return
-    if w.pending_scan:
-        w.transform=None
-        c.create_text(width/2,height/2,text="重新识别后显示孔位",font=(FACE,11),fill=MUTED)
-        return
-    w.transform = _map(w,width,height)
-    axis = w.projection()
-    plane = "".join("XYZ"[i] for i in axis)
-    for i in range(width//2%px(27),width,px(27)):
-        c.create_line(i,0,i,height,fill="#eaf0f6")
-    for j in range(height//2%px(27),height,px(27)):
-        c.create_line(0,j,width,j,fill="#eaf0f6")
-    if w.upper:
-        _elevation(w)
-        return
+def _geometry(w,axis):
+    c,px=w.plan,w.px
     section = w.part.section
     if axis == w.part.axes[:2] and section:
         for a in section["areas"]:
-            c.create_polygon(_path(w,a["points"]),fill="#e5eef6",outline="#839fb7",width=px(1))
+            c.create_polygon(_path(w,a["points"]),fill="#e5eef6",outline="#839fb7",width=px(1),tags="trial-part")
         for row in section["holes"]+section["unsupported_features"]:
-            c.create_polygon(_path(w,row["points"]),fill=BOARD,outline="#93abc1")
+            c.create_polygon(_path(w,row["points"]),fill=BOARD,outline="#93abc1",tags="trial-part")
     i,j = axis
     if w.lines:
         drawn = set()
@@ -248,17 +235,55 @@ def plan(w):
             if p==q or (p,q) in drawn or (q,p) in drawn:
                 continue
             drawn.add((p,q))
-            c.create_line(*screen(w,*p),*screen(w,*q),fill="#94aec5",width=px(1))
+            c.create_line(*screen(w,*p),*screen(w,*q),fill="#94aec5",width=px(1),tags="trial-part")
     elif axis != w.part.axes[:2] or not section:
         b = w.part.bounds
-        c.create_rectangle(*screen(w,b[i],b[j]),*screen(w,b[i+3],b[j+3]),outline=MUTED,dash=(4,2))
+        c.create_rectangle(*screen(w,b[i],b[j]),*screen(w,b[i+3],b[j+3]),outline=MUTED,dash=(4,2),tags="trial-part")
+
+
+def plan(w,*,navigation=False):
+    c,px = w.plan,w.px
+    w.hit = []
+    width,height = c.winfo_width(),c.winfo_height()
+    previous=getattr(w,"plan_view",None)
+    w.plan_view=None
+    if not w.part or width < px(115) or height < px(145):
+        w.transform=None
+        c.delete("all")
+        return
+    if w.pending_scan:
+        w.transform=None
+        c.delete("all")
+        c.create_text(width/2,height/2,text="重新识别后显示孔位",font=(FACE,11),fill=MUTED)
+        return
+    axis = w.projection()
+    key = id(w.part),id(w.lines),axis,w.mode,width,height
+    w.transform = _map(w,width,height)
+    plane = "".join("XYZ"[i] for i in axis)
+    if navigation and previous and not w.upper and key==previous[0]:
+        # The grid is fixed. Re-evaluate selectable holes and labels at screen size.
+        from .view_controls import move_drawing
+        c.delete("!trial-static")
+        move_drawing(c,"trial-part",previous[1],w.transform)
+    else:
+        c.delete("all")
+        for i in range(width//2%px(27),width,px(27)):
+            c.create_line(i,0,i,height,fill="#eaf0f6")
+        for j in range(height//2%px(27),height,px(27)):
+            c.create_line(0,j,width,j,fill="#eaf0f6")
+        if w.upper:
+            _elevation(w)
+            return
+        _geometry(w,axis)
+        c.addtag_all("trial-static")
+    w.plan_view=key,w.transform
     if w.mode == "frame":
         _hole_pattern(w)
     else:
         _selection(w)
     label = "原件选孔" if w.mode == "frame" else "原件框选"
     _tag(c,px,px(14),px(12),label+"   /   "+plane+"   mm")
-    c.create_text(width-px(12),px(13),anchor="ne",font=(FACE,9),fill=MUTED,text=f"{w.zoom_scale:.1f}×")
+    fixed_label(c,px,width-px(12),px(13),anchor="ne",font=(FACE,9),fill=MUTED,text=f"{w.zoom_scale:.1f}×")
 
 
 def model(w):
@@ -281,9 +306,9 @@ def model(w):
     iw,ih=int(area_w*scale),int(area_h*scale)
     c.delete("!trial-frame")
     w.trial_preview.show(w.trial.triangles, (iw, ih), (width//2,height//2+px(3)),
-                         min(px(15),iw//5,ih//5), w.yaw, w.pitch, w.mesh_zoom)
+                         min(px(15),iw//5,ih//5), w.yaw, w.pitch, w.mesh_zoom, w.mesh_nav.offset)
     _tag(c,px,px(14),px(12),"打印试件   /   STL 回读")
-    label="拖动旋转   滚轮缩放   " if width>=px(332) else ""
+    label="中键旋转 · Ctrl+中键平移   " if width>=px(418) else ""
     c.create_text(width-px(13),px(13),anchor="ne",text=label+f"{w.mesh_zoom:.0%}",font=(FACE,9),fill=MUTED)
     c.create_text(width//2,height-px(15),fill=DARK,font=(FACE,9,"bold"),
                   text=" × ".join(f"{n:.2f}" for n in w.trial.report["size_mm"])+"  mm")

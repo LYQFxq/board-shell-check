@@ -59,7 +59,7 @@ def scene(study,result,index):
                  row["board"],row["ref"],rim if row.get("sweep_shape")=="board-z" else None)
 
 
-def projection(model,width,height,yaw,pitch,zoom):
+def projection(model,width,height,yaw,pitch,zoom,offset=(0.,0.)):
     center,scale=frame(model.bounds,width,height,12,zoom)
     a,e=math.radians(yaw),math.radians(pitch)
     co,si,ce,se=math.cos(a),math.sin(a),math.cos(e),math.sin(e)
@@ -68,7 +68,7 @@ def projection(model,width,height,yaw,pitch,zoom):
         y=(p[1]-center[1])*scale
         z=(p[2]-center[2])*scale
         d=x*si-y*co
-        return (width*.5+x*co+y*si,height*.5+d*se-z*ce,d*ce+z*se)
+        return (width*.5+offset[0]+x*co+y*si,height*.5+offset[1]+d*se-z*ce,d*ce+z*se)
     return Camera(width,height,point,scale)
 
 
@@ -123,20 +123,22 @@ def _faces(camera,tris,kind):
         yield screen,start+round(31*level)
 
 
-def render(model,camera,mode):
+def render(model,camera,mode,cancelled=None):
     if mode not in STYLES:
         raise ValueError("请选择装配显示方式。")
     w,h=camera.width,camera.height
     parts=list(chain.from_iterable(_faces(camera,_box(v["box"],v.get("outline_mm")),v["role"])
                                    for v in model.members))
     walls=_faces(camera,model.triangles,"shell") if mode!="body" else ()
-    front=shade_mesh(w,h,chain(walls,parts))
+    front=shade_mesh(w,h,chain(walls,parts),cancelled)
     rgb=bytearray(3*w*h)
     for i,channel in enumerate(CHANNELS):
         rgb[i::3]=front.translate(channel)
     if mode=="xray":
-        back=shade_mesh(w,h,parts)
+        back=shade_mesh(w,h,parts,cancelled)
         for i,level in enumerate(front):
+            if i%8192==0 and cancelled is not None and cancelled.is_set():
+                return None
             if 0<level<=32:
                 k=3*i
                 a,b,c=PALETTE[back[i]]

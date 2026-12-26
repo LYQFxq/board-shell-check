@@ -114,3 +114,5 @@ class LatestPreviewRenderer:
                 if (not self._closed and task.token == self._token
                         and not task.cancelled.is_set()):
                     self._result = result
+            # Do not retain a large, closed preview while waiting for the next request.
+            del task, result

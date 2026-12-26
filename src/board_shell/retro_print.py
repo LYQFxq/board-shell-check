@@ -137,3 +137,47 @@ def mockup(data,proof,mesh_reader):
         raise ValidationError("元件试件回读未通过，已停用此导出。")
     return raw,dict(count=len(pads),height_mm=mesh["bounds_mm"]["max"][2],volume_mm3=bulk,
                     origin_mm=[x,y,z],sha256=mesh["source_sha256"])
+
+
+# Fixed, local filenames. Never interpolate a user-provided reference into a path.
+BACK_FILES = tuple(f"back-{i:02}.stl" for i in range(1,65))
+
+
+def backing(data,mesh_reader):
+    """Detach the lower boxes so both the PCB and the gauges can print flat."""
+    from .core import _inside_polygon
+    from .obstacles import _through_inside
+    from .trial_output import volume
+    x,y,base,*_=data.pcb["box"]
+    below=[p for p in data.items[1:] if p["box"][2]<base-.0001]
+    if not below:
+        return {},[]
+    if data.missing or len(below)>len(BACK_FILES):
+        raise ValidationError("背面尺寸不全或超过 64 件。")
+    files,parts,occupied={},[],[]
+    for name,p in zip(BACK_FILES,below):
+        a,b,z,u,v,hi=p["box"]
+        ref=p["ref"]
+        size=(u-a,v-b,base-z)
+        if hi<base-.0001 or min(size)<.01:
+            raise ValidationError(ref+" 未贴合板底或占位尺寸太小。")
+        lo,upper=(a-.02,b-.02),(u+.02,v+.02)
+        if (any(not _inside_polygon(pt,data.rim) for pt in (lo,upper,(lo[0],upper[1]),(upper[0],lo[1]))) or
+                any(_through_inside(i,j,lo,upper) for i,j in edges(data.rim))):
+            raise ValidationError(ref+" 超出或贴近板边。")
+        if any(math.hypot(max(a-c,0,c-u),max(b-d,0,d-v))<=diam/2+.02 for c,d,diam in data.holes):
+            raise ValidationError(ref+" 贴近安装孔。")
+        if any(c<u+.02 and a<e+.02 and d<v+.02 and b<f+.02 for c,d,e,f in occupied):
+            raise ValidationError(ref+" 与其他背面占位块相叠或贴合。")
+        occupied.append((a,b,u,v))
+        w,h,t=size
+        raw=solid([[(0.,0.),(w,0.),(w,h),(0.,h)]],t)
+        mesh=mesh_reader(raw,name)
+        bounds=mesh["bounds_mm"]
+        if (any(abs(hi-target)>.002 or abs(lo)>.002 for lo,hi,target in zip(bounds["min"],bounds["max"],size)) or
+                not math.isclose(volume(mesh["triangles_mm"]),w*h*t,rel_tol=1e-5)):
+            raise ValidationError(ref+" 背面占位块回读尺寸或体积不符。")
+        parts.append(dict(file=name,ref=ref,size_mm=list(size),origin_mm=[a,b,z],
+                          board_offset_mm=[a-x,b-y],sha256=mesh["source_sha256"]))
+        files[name]=raw
+    return files,parts

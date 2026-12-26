@@ -334,7 +334,7 @@ class ServiceUI(unittest.TestCase):
         self.assertEqual(zoom,p.scale3d)
         self.assertNotEqual(yaw,p.angles[0])
         self.assertEqual(pitch,p.angles[1])
-        p.zoom_scene(Event(delta=120))
+        p.navigation.wheel(Event(delta=-120,x=20,y=30))
         self.assertGreater(p.scale3d,zoom)
         p.original_view.invoke()
         self.wait_render(p)

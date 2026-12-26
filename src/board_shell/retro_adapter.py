@@ -13,7 +13,7 @@ from .tray import _binary
 from .trial_planar import edges, triangulate
 
 
-def _adapter(rim,seats,base):
+def _adapter(rim,seats,base,*,windows=()):
     tris, bottom, top = [],[rim],[rim]
 
     def wall(ring,lo,hi):
@@ -26,6 +26,10 @@ def _adapter(rim,seats,base):
             tris.append([(*p,height) for p in (tri if up else reversed(tri))])
 
     wall(rim,0,base)
+    for void in windows:
+        bottom.append(void)
+        top.append(void)
+        wall(void,0,base)
     for s in seats:
         x,y = s["local_mm"]
         inside=circle(x,y,s["bore_mm"])[::-1]
@@ -41,7 +45,7 @@ def _adapter(rim,seats,base):
     return _binary(tris)
 
 
-def transfer(mesh,data,caps,gap,reopen):
+def mount_seats(mesh,data,caps,gap):
     old=posts(caps)
     if len(old)<2 or len(data.holes)<2 or len(old)+len(data.holes)>16:
         raise ValidationError("需至少两个原壳柱位和两个板孔，总数至多 16。")
@@ -68,6 +72,11 @@ def transfer(mesh,data,caps,gap,reopen):
         for other in seats[:i]:
             if math.dist(s["center_mm"],other["center_mm"]) < s["radius_mm"]+other["radius_mm"]+gap:
                 raise ValidationError("两组支承位置太近，需改用偏置支架。")
+    return seats, floor
+
+
+def transfer(mesh,data,caps,gap,reopen):
+    seats,floor=mount_seats(mesh,data,caps,gap)
     x,y = [min(s["center_mm"][i]-s["radius_mm"] for s in seats)-1.5 for i in range(2)]
     u,v = [max(s["center_mm"][i]+s["radius_mm"] for s in seats)+1.5 for i in range(2)]
     base=[x,y,floor,u,v,floor+2]

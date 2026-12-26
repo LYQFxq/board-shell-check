@@ -206,7 +206,7 @@ def standalone(path,z=8.,mount_diameter=None):
            "M 编号为相触零件的合并包络，包含引脚。模型不能证明元件完整性或电气位号，请与原工程逐件核对。"
            if refs else "仅裸板。未核对元件、焊脚和散热片。"]
     notes.extend(scan["notes"][:5])
-    return board(scan["kind"],items,holes,notes=notes)
+    return board(scan["kind"],items,holes,notes=notes,blank="" if refs else "model")
 
 def _near_contour(a,b):
     from .core import _distance_segment

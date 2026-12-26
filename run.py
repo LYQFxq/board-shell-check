@@ -67,6 +67,10 @@ def main():
     design.add_argument("--design-copy",type=Path,help="以未命名副本打开 .bscproj，不覆盖原件")
     design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
+    parser.add_argument("--contact-ui",action="store_true",help="打开贴壳导热试装")
+    parser.add_argument("--spacer-ui",action="store_true",help="打开嘉立创 B 版，比较隔套和底盖间隙")
+    parser.add_argument("--cooling-ui",action="store_true",help="打开外壳与散热片试装")
+    parser.add_argument("--frame-ui",action="store_true",help="打开免改壳支架试装")
     parser.add_argument("--adapt-ui",action="store_true",help="用既有毫米 STL 自动避让并试打")
     parser.add_argument("--shell-ui",action="store_true",help="从 PCB 生成 U 形底壳，内置离线样板")
     parser.add_argument("--bench-ui",action="store_true",help="直接查看双板装配复核样件")
@@ -102,6 +106,8 @@ def main():
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     argv=desktop_args(sys.argv[1:])
     args = parser.parse_args(argv)
+    if (args.cooling_ui or args.frame_ui or args.contact_ui or args.spacer_ui) and len(argv)!=1:
+        parser.error("请单独使用 --cooling-ui、--contact-ui、--spacer-ui 或 --frame-ui。")
     if args.adapt_ui and argv!=["--adapt-ui"]:
         parser.error("请单独使用 --adapt-ui。")
     if args.shell_ui and argv != ["--shell-ui"]:
@@ -321,9 +327,11 @@ def execute(args, parser):
         from board_shell.ui_updates import controller
         updater=controller(app)
         root.after(3500,lambda:updater.start(background=True))
-    if args.adapt_ui:
+    if args.adapt_ui or args.cooling_ui or args.frame_ui or args.contact_ui or args.spacer_ui:
         from board_shell.ui_retrofit import open_retro
-        root.after_idle(lambda:open_retro(app))
+        key=("jlc-b" if args.spacer_ui else "cool" if args.cooling_ui else "contact" if args.contact_ui
+             else "bump" if args.frame_ui else None)
+        root.after_idle(lambda:open_retro(app,key))
     if args.shell_ui:
         from board_shell.ui_u_shell import open_shell
         root.after_idle(lambda:open_shell(app))

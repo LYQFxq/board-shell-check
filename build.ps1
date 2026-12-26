@@ -67,6 +67,9 @@ $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0�
 # Build a checked offline reference and editable copies. Never write into a user's project.
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.11.1-操控与隔套试装.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/隔套与散热对比.html' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.11.0-外壳与散热.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.10.0-旧壳换板与更新.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.3-生成底壳.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.3-R1-卡顿与错位.md' -Destination $runtimeDocs -Force
@@ -91,6 +94,10 @@ $traceLauncher = @('@echo off','setlocal','chcp 65001 >nul','cd /d "%~dp0"','set
 [IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动并记录卡顿.cmd'),$traceLauncher,[Text.UTF8Encoding]::new($false))
 $commands = [ordered]@{
     '回退到内置版本.cmd' = '"%~dp0BoardShellCLI.exe" update rollback && echo 下次请从原目录启动。 && pause'
+    '试用外壳与散热.cmd' = 'start "" "%~dp0板壳校核.exe" --cooling-ui'
+    '试用隔套对比.cmd' = 'start "" "%~dp0板壳校核.exe" --spacer-ui'
+    '试用贴壳导热.cmd' = 'start "" "%~dp0板壳校核.exe" --contact-ui'
+    '试用免改壳支架.cmd' = 'start "" "%~dp0板壳校核.exe" --frame-ui'
     '启动旧壳换板.cmd' = 'start "" "%~dp0板壳校核.exe" --adapt-ui'
     '试用生成底壳.cmd' = 'start "" "%~dp0板壳校核.exe" --shell-ui'
     '试用装配复核.cmd' = 'start "" "%~dp0板壳校核.exe" --bench-ui'
@@ -110,4 +117,3 @@ Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不
         [Environment]::SetEnvironmentVariable($buildVariable, $savedBuildEnvironment[$buildVariable], 'Process')
     }
 }
-

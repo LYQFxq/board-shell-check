@@ -7,7 +7,7 @@ from .service_view import scene,projection,render,edges,STYLES
 from .ui_theme import BLUE,RED,FACE,INK,MUTED,GREEN,WHITE
 from .ui_service_form import button
 from .ui_navigation import choice
-from .orbit import orbit_angles,zoom_step
+from .orbit import orbit_angles
 
 NORMAL=1.52
 
@@ -16,6 +16,7 @@ def view_controls(w):
     w.volume=w.painting=False
     w.model3d=w.rendered_image=w.frame_timer=w.grabbed=None
     w.draw_sequence=0
+    w.frame_stop=None
     w.scale3d=NORMAL
     w.angles=(20.,28.)
     w.view_mode="xray"
@@ -31,11 +32,16 @@ def view_controls(w):
     w.original_view.pack(side="left",padx=w.px(7))
     w.controls.append(w.original_view)
     button(w,f,"复位",w.reset_scene,"Compact","right")
-    ttk.Label(f,text="拖动旋转　滚轮缩放",style="Muted.TLabel").pack(side="right",padx=w.px(7))
+    ttk.Label(f,text="中键旋转　Ctrl + 中键平移",style="Muted.TLabel").pack(side="right",padx=w.px(7))
     w.canvas.bind("<ButtonPress-1>",w.grab_scene)
     w.canvas.bind("<B1-Motion>",w.drag_scene)
     w.canvas.bind("<ButtonRelease-1>",w.release_scene)
-    w.canvas.bind("<MouseWheel>",w.zoom_scene)
+    from .view_controls import Navigation
+    from .ui_service_plot import navigate
+    w.scale_plan=1.
+    w.navigation=Navigation(w.canvas,w,lambda:"scale3d" if w.volume else "scale_plan",lambda:navigate(w),
+                            spatial=lambda:w.volume,enabled=lambda:bool(w.result and not w.busy),
+                            rotate=(w.grab_scene,w.drag_scene,w.release_scene))
     w.canvas.bind("<Double-Button-3>",lambda e:w.reset_scene())
 
 
@@ -53,6 +59,8 @@ class Inspector:
             self.show_source.set(False)
 
     def revoke_frame(self):
+        if self.frame_stop:
+            self.frame_stop.set()
         self.draw_sequence+=1
         self.rendered_image=self.model3d=None
         if self.frame_timer and (not self.painting or not self.active):
@@ -61,6 +69,8 @@ class Inspector:
 
     def toggle_view(self):
         self.volume=not self.volume
+        self.navigation.normal=NORMAL if self.volume else 1.
+        self.navigation.clear()
         if self.volume:
             self.viewbar.pack(fill="x",before=self.canvas,pady=(0,self.px(1)))
         else:
@@ -82,7 +92,7 @@ class Inspector:
     def reset_scene(self):
         if self.volume:
             self.angles=(20.,28.)
-            self.scale3d=NORMAL
+            self.navigation.clear()
             self.draw()
 
     def grab_scene(self,e):
@@ -92,7 +102,7 @@ class Inspector:
     def drag_scene(self,e):
         if self.grabbed and self.volume:
             x,y,yaw,pitch=self.grabbed
-            self.angles=orbit_angles(yaw,pitch,e.x-x,e.y-y)
+            self.angles=orbit_angles(yaw,pitch,e.x-x,e.y-y,sense=-1)
             self.draw()
 
     def release_scene(self,e=None):
@@ -100,21 +110,21 @@ class Inspector:
             self.grabbed=None
             self.draw()
 
-    def zoom_scene(self,e):
-        if self.volume:
-            self.scale3d=zoom_step(self.scale3d,e.delta)
-            self.draw()
-
     def camera(self):
         w,h=self.canvas.winfo_width(),self.canvas.winfo_height()
         # An unmapped automation window has no client size. Still validate its mesh and pose.
         width,height=(min(1550,w),min(1000,h)) if w>30 and h>30 else (510,320)
-        return projection(self.model3d,width,height,*self.angles,self.scale3d)
+        return projection(self.model3d,width,height,*self.angles,self.scale3d,self.navigation.offset)
 
     def request_frame(self):
         if not self.volume or not self.result or self.tab!="check":
             return
         self.draw_sequence+=1
+        if self.frame_stop:
+            self.frame_stop.set()
+        if self.frame_timer and not self.painting:
+            self.top.after_cancel(self.frame_timer)
+            self.frame_timer=None
         self.rendered_image=None
         current=self.job.proposal.window if self.job and self.job.proposal and not self.show_source.get() else self.study
         self.model3d=scene(current,self.result,self.index)
@@ -122,7 +132,7 @@ class Inspector:
         if self.grabbed:
             return
         if not self.painting and not self.frame_timer:
-            self.frame_timer=self.top.after(24,self.paint_model)
+            self.frame_timer=self.top.after(85,self.paint_model)
 
     def wire(self,camera,quick=False):
         cv,p,m=self.canvas,self.px,self.model3d
@@ -200,11 +210,12 @@ class Inspector:
         if not self.active or self.tab!="check" or not self.volume or not self.model3d or self.grabbed or self.painting:
             return
         self.painting=True
+        stop=self.frame_stop=threading.Event()
         camera,model,mode,ticket=self.camera(),self.model3d,self.view_mode,self.draw_sequence
         result=queue.Queue()
         def compute():
             try:
-                result.put(render(model,camera,mode))
+                result.put(render(model,camera,mode,cancelled=stop))
             except Exception as exc:
                 result.put(str(exc) or "无法绘制当前壳体。")
 
@@ -218,10 +229,11 @@ class Inspector:
                 self.frame_timer=self.top.after(35,complete)
                 return
             self.painting=False
+            self.frame_stop=None
             if not self.volume or self.tab!="check" or not self.model3d:
                 return
             if ticket!=self.draw_sequence:
-                self.paint_model()
+                self.frame_timer=self.top.after(60,self.paint_model)
                 return
             if isinstance(frame,str):
                 self.note(frame,RED)

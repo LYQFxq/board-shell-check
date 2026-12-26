@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk
 
-from .ui_lifetime import watch
+from .ui_lifetime import finish_exit, watch
 from .core import ValidationError
 from .curve_fit import STATES
 from .curve_study import analyse
@@ -214,6 +214,8 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
             self.progress.pack_forget()
             self.busy=False
             self.scan_active=False
+            if finish_exit(self, ok):
+                return
             if ok:
                 try:
                     done(data)

@@ -108,6 +108,8 @@ class Editor:
         self.canvas=tk.Canvas(panel,bg=WASH,highlightthickness=0,width=10,height=40)
         self.canvas.pack(fill="both",expand=True,pady=px(7))
         self.canvas.bind("<Configure>",self.preview)
+        from .view_controls import Navigation
+        self.navigation=Navigation(self.canvas,self,None,self.preview)
         every=ttk.Frame(panel)
         every.pack(fill="x")
         ttk.Label(every,text="孔距 U × V × Ø",style="Muted.TLabel").pack(side="left")
@@ -324,8 +326,9 @@ class Editor:
             a,b=(val(self.vars[k].get(),"宽高",.05,5000) for k in "uv")
         except ValidationError:
             return
-        cx,cy=w/2,h/2
-        scale=max(.001,min((w-self.px(56))/a,(h-self.px(46))/b))
+        dx,dy=self.navigation.offset
+        cx,cy=w/2+dx,h/2+dy
+        scale=self.navigation.value*max(.001,min((w-self.px(56))/a,(h-self.px(46))/b))
         def coords(x,y,X,Y):
             return (cx+x*scale,cy-Y*scale,cx+X*scale,cy-y*scale)
         c.create_rectangle(*coords(-a/2,-b/2,a/2,b/2),fill=BLUE_BG,outline=BLUE,width=self.px(2))

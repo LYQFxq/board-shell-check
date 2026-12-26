@@ -1,8 +1,50 @@
 # 钣金协同工作台 · 板壳校核
 
+**0.11.1 · Windows x64**　[下载便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/windows/BoardShellCheck-0.11.1.zip)　[操控与隔套试装](docs/v0.11.1-操控与隔套试装.md)
+
+#嘉立创EDA AI生态热身赛
+
+**一块板换进旧监控壳，能少改几根柱？** 先用嘉立创工程和配套模型核对孔位、安装高度与背面引脚，再比较不同隔套、加强筋避让、散热片空间和整机风量。保留原工程，另存试件。
+
+双击 **试用隔套对比.cmd**，计算完点 **隔套对比**。随包 B 版样例的改动从 5 处降到 1 处。假设底盖 Z = 0，至少预留 1 mm，六档中先试 4 mm。试把总发热从 8 W 改为 16 W，原有效风量不足，报告会撤下试件链接。示例按假设工况计算，实物试装与温升待测。免安装体验可下载并在浏览器打开[单文件对比页](docs/隔套与散热对比.html)。
+
+**二维**　滚轮向前放大，中键拖动平移。**三维**　滚轮向后放大，中键拖动旋转，Ctrl 加中键平移，Shift 加中键连续缩放。两种视图都围绕鼠标位置缩放，双击中键回全图。按 **F1** 在两张小图上试滚，分别保存二维和三维的速度。按住 Shift 滚动可临时微调。
+
+**板能放下，散热片还放得下吗？** 支持用已有监控上盖、PCB 板框和器件包络，比较板位、试装散热片、估算整机风量，或按壳内曲面生成导热接触占位块。孔位换了时可试免改壳支架。保留原始模型，所有输出用于尺寸复核。
+
+解压本版便携包后双击「试用外壳与散热.cmd」。也可以在首页点「外壳与散热」。热源投影、垫片条件、支架禁入区与裸板入口见[外壳与散热试装说明](docs/v0.11.0-外壳与散热.md)。
+
+### 目标验收表
+
+在便携包目录用 PowerShell 运行下列命令。源码环境使用 Windows Python 3.12（含 Tk），把 `./BoardShellCLI.exe` 换成 `python -B run.py`。试验均用包内上盖，无需 EDA。输出目录必须是新目录。
+
+```powershell
+./BoardShellCLI.exe adapt run --sample cool --no-change --drop 3 --hot U2 --sink-size 18 12 22 --power 8 --rise 12 --flow 1 --output test-hot
+./BoardShellCLI.exe adapt run --sample cool --no-change --drop 3 --hot U2 --sink-size 18 12 14 --power 8 --rise 12 --flow 2.4 --output test-fit
+./BoardShellCLI.exe adapt run --sample contact --hot T1 --pad 2 10 30 0.1 --output test-pad
+./BoardShellCLI.exe adapt run --sample bump --drop 3 --frame --avoid 38 22 11 10 --output test-frame
+./BoardShellCLI.exe adapt run --sample bump --drop 3 --frame --avoid 21 21 8 8 --output test-stop
+./BoardShellCLI.exe adapt replay --stl samples/curved/dome.stl --record test-frame
+```
+
+| 验收目标 | 预期结果 | 返回码 |
+|---|---|---|
+| 原壳能留但散热不满足 | test-hot 同时报高度和风量不足，所选方向高度上限 15.9 mm | 3 |
+| 核对调整后的空间和风量 | test-fit 下移 3 mm，散热片试转 90°，估算空气温升 9.93 K | 0 |
+| 对照内壁试做导热块 | test-pad 平顶块无法兼顾两端。输出随形 contact-gauge.stl | 0 |
+| 连接原柱与新板孔 | test-frame 保留排线空间，导出支架和两份 DXF | 0 |
+| 负例不出支架 | test-stop 明示支座 1 受阻，无 frame.stl | 3 |
+| 复核试件 | 同一输入重算一致，改动受控试件后拒绝复查 | 0 |
+
+温升按给定有效风量估算，导热接触仅做几何试配。未验证局部温度、应力、热阻或实物装配。3D 打印件仅供断电核对尺寸。
+
+打开 test-fit 或 test-pad 中的「换板报告.html」，可以填写三组同工况的试装与温升读数。在浏览器内保存独立的 JSON，重新读入时核对方案是否一致。报告没有预填实测值。
+
+### 上一公开版本
+
 **0.10.2 · 2026-12-21 · Windows x64**
 
-[下载 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/windows/BoardShellCheck-0.10.2.zip)　[换板与更新说明](docs/v0.10.0-旧壳换板与更新.md)
+[下载 Windows 0.10.2 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/windows/BoardShellCheck-0.10.2.zip)　[换板与更新说明](docs/v0.10.0-旧壳换板与更新.md)
 
 解压到可写的独立目录，双击「板壳校核.exe」。按 **F2** 用旧监控壳换板，按 **F3** 从孔位生成底壳。先试「L 形缺角板」「圆形转接板」「超宽板」。换板页支持嘉立创原生工程、装配 OBJ 或 ZIP、裸板 STL、包络和共壳复核。工程配同版 OBJ 时会对照轮廓、孔和位号位置。按需试四向对孔与允许下移量，导出改前改后小件、带孔板、元件占位试件及满足条件的转接板或隔套。发热件净空、有效风量和固定孔各自判断。所有几何结论均待实物复核。
 
@@ -10,7 +52,7 @@
 
 **0.10.1 修复**　原壳改名、移动或复制到中文目录后仍可复查。程序校验原始内容并比对每份结果，旧文件名只用作报告中的显示文字。
 
-**更新**　便携版会在启动后向本仓库的 windows 分支检查已签名更新，支持关闭、手动检查和回退。更新只下载公开程序文件。工作数据保留在本机。老版本需要先手动换到本版，之后保留同一启动入口。命令行查询用 `BoardShellCLI.exe --version`。既有报告仍使用 0.9.3 的写入格式，便于复核。
+**更新**　便携版会在启动后向本仓库的 windows 分支检查已签名更新，支持关闭、手动检查和回退。更新只下载公开程序文件。工作数据保留在本机。未带更新功能的旧版请先解压到独立目录。命令行查询用 `BoardShellCLI.exe --version`。既有报告仍使用 0.9.3 的写入格式，便于复核。
 
 ## 连续操作与诊断
 
@@ -142,7 +184,7 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
     python -B -X utf8 -m unittest -v experiments.wiring.test_build
     node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs experiments/wiring/test_route.cjs
     python -m pip install -r requirements-build.txt
-    ./build.ps1 -Python python -DistPath dist-v091 -WorkPath build-v091
+    ./build.ps1 -Python python -DistPath dist-v0111 -WorkPath build-v0111
 
 ## 复核程序联动
 

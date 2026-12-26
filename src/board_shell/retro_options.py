@@ -43,7 +43,7 @@ def _placement(data,b,gap):
     return min(margin,min((_separation(b,i["box"]) for i in data.items[1:]),default=1e6))
 
 
-def accessory(mesh,data,size,gap):
+def accessory(mesh,data,size,gap,*,keep=()):
     dims=vec(size,3,"附加模块长宽高",.1,1000)
     out=dict(size_mm=dims,checked=0,options=[])
     if data.missing:
@@ -62,6 +62,8 @@ def accessory(mesh,data,size,gap):
                 a,b=x+gap+i*dx/8,y+gap+j*dy/8
                 box=[a,b,z,a+w,b+d,z+h]
                 clearance=_placement(data,box,gap)
+                if keep:
+                    clearance=min(clearance,min(_separation(box,q) for q in keep))
                 if clearance+1e-7>=gap:
                     raw.append((clearance,box,angle*90))
     if not raw:

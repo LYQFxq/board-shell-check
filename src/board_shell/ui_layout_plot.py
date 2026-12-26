@@ -40,7 +40,7 @@ def paint(w,evt=None):
     show_air=air and w.notebook.select()==str(w.air) and not w.dirty and w.show_fixed.get()
     w.vent_refs={(h["board"],h["ref"]) for port in [air,*air["intakes"]]
                  if w.iso or w.view_face()==port["face"] for h in port["obstructions"]} if show_air else set()
-    w.legend.set("左键拖动旋转    ·    滚轮缩放    ·    右键双击复位" if w.iso else
+    w.legend.set("中键旋转   ·   Ctrl + 中键平移   ·   双击中键全图" if w.iso else
                  "虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
     c.configure(cursor="fleur" if w.iso else "arrow")
     if w.vent_refs:
@@ -52,8 +52,10 @@ def paint(w,evt=None):
     face=w.view_face()
     x,y,X,Y=projection(w.scene["box"],face)
     p=w.px
-    f=max(.001,min((W-p(62))/(X-x),(H-p(56))/(Y-y)))
-    l,t=(W-(X-x)*f)/2,(H-(Y-y)*f)/2
+    from .view_controls import offset,magnification
+    dx,dy=offset(c)
+    f=magnification(c)*max(.001,min((W-p(62))/(X-x),(H-p(56))/(Y-y)))
+    l,t=(W-(X-x)*f)/2+dx,(H-(Y-y)*f)/2+dy
     def pos(u,v):
         return l+(u-x)*f,t+(Y-v)*f
     w.to_xy=pos
@@ -199,6 +201,8 @@ def overlay(w, item, tag, color):
 def _isometric(w,W,H):
     c=w.canvas
     box=w.scene["box"]
+    from .view_controls import offset
+    dx,dy=offset(c)
     center,unit=frame(box,W,H,w.px(18),w.iso_zoom)
     az,el=math.radians(w.yaw),math.radians(w.pitch)
     ca,sa,ce,se=math.cos(az),math.sin(az),math.cos(el),math.sin(el)
@@ -210,7 +214,7 @@ def _isometric(w,W,H):
         return [project(p) for p in product(*zip(b,b[3:]))]
     wall=points(box)
     def xy(pt):
-        return W/2+pt[0]*unit,H/2+pt[1]*unit
+        return W/2+dx+pt[0]*unit,H/2+dy+pt[1]*unit
     def wire(pts,hue,width=1,dash=(),tags=()):
         for i in range(8):
             for j in (1,2,4):

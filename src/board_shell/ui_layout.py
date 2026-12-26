@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import ttk, messagebox
 
-from .ui_lifetime import watch
+from .ui_lifetime import finish_exit, watch
 from .core import ValidationError
 from .layout import FACES, LABELS, manual_scene, plane, projection
 from .layout_project import assess, make_plan, baseline, assert_current, open_plan
@@ -20,7 +20,7 @@ from .ui_layout_plot import paint, overlay
 from .ui_layout_form import build
 from .ui_navigation import choice
 from .ui_module_editor import numbers, fmt, choose
-from .orbit import orbit_angles,zoom_step
+from .orbit import orbit_angles
 from .thermal import FLAGS
 from .ui_theme import RED, GREEN, MUTED, AMBER, BLUE, INK, WHITE
 
@@ -127,6 +127,8 @@ class LayoutPage(Actions):
         self.active=False
         self.release_project()
         self.app.destroy_page(self.page)
+        # Do not let the next mesh worker collect Tk variables through a cycle.
+        self.review.w=None
         self.app.layout_page=None
         for w,settings in self.layout:
             w.pack(**settings)
@@ -187,7 +189,10 @@ class LayoutPage(Actions):
                 else:
                     (error or self.warn)(data)
             except (ValueError,OSError) as exc:
+                ok=False
                 self.warn(exc)
+            # Record any changes before the usual unsaved-edits prompt.
+            finish_exit(self, ok)
         try:
             threading.Thread(target=task,daemon=True).start()
         except RuntimeError as exc:
@@ -205,6 +210,7 @@ class LayoutPage(Actions):
         self.project_token=document.token if document else None
         self.changed=False
         self.iso=False
+        self.navigation.clear()
         self.face.set("顶盖")
         self.view_button.configure(text="轴测")
         enable(self.home_button,False)
@@ -687,6 +693,7 @@ class LayoutPage(Actions):
             return self.warn("先应用位置修改或撤销。")
         self.review.clear_link()
         self.iso=False
+        self.navigation.clear()
         self.reset_moves()
         self.focused_cut=None
         enable(self.home_button,False)
@@ -725,6 +732,7 @@ class LayoutPage(Actions):
     def switch_view(self):
         self.selection_drag=None
         self.iso=not self.iso
+        self.navigation.clear()
         enable(self.home_button,self.iso)
         self.view_button.configure(text="平面" if self.iso else "轴测")
         self.paint()
@@ -732,13 +740,8 @@ class LayoutPage(Actions):
     def home_iso(self,event=None):
         if self.iso:
             self.selection_drag=None
-            self.yaw,self.pitch,self.iso_zoom=32,27,1.
-            self.paint()
-        return "break"
-
-    def zoom_iso(self,event):
-        if self.iso and not self.selection_drag and not self.busy:
-            self.iso_zoom=zoom_step(self.iso_zoom,event.delta)
+            self.yaw,self.pitch=32,27
+            self.navigation.clear()
             self.paint()
         return "break"
 

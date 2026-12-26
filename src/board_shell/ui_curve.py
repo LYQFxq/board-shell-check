@@ -7,7 +7,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog
 
-from .ui_lifetime import watch
+from .ui_lifetime import finish_exit, watch
 from .core import ValidationError
 from .curve_fit import STATES
 from .curve_study import analyse, read_boxes, save, manual_items
@@ -165,6 +165,8 @@ class CurvePage:
             self.busy=False
             self.progress.stop()
             self.progress.pack_forget()
+            if finish_exit(self, ok):
+                return
             self.sync()
             if ok:
                 try:
@@ -235,7 +237,8 @@ class CurvePage:
         size=[b-a for a,b in zip(r["bounds_mm"]["min"],r["bounds_mm"]["max"])]
         self.extent.set(" × ".join(f"{x:.2f}" for x in size)+" mm")
         self.preview=None
-        self.magnification=1.
+        self.navigation.clear()
+        self.focus_row=False
         self.reset_result()
         def display(data):
             self.preview=data
@@ -387,7 +390,8 @@ class CurvePage:
         problems=len(self.rows)-d["counts"].get("clear",0)
         self.summary.set(f'共 {len(self.rows)} 项    /    待处理 {problems}    /    每面预留 {d["required_mm"]:.2f} mm')
         self.problems.set(False)
-        self.magnification=1.
+        self.navigation.clear()
+        self.focus_row=False
         self.filter_rows()
         info=("异形板按外轮廓与板厚检查，内孔未扣除。"
               if any(r.get("outline_mm") for r in self.rows) else "仅校核给定包络与所选单壳。")
@@ -433,13 +437,17 @@ class CurvePage:
             self.paint()
 
     def set_plane(self,key):
+        self.navigation.clear()
+        self.focus_row=False
         self.plane=key
         for name,b in self.plane_buttons.items():
             choice(b,name==key)
         self.paint()
 
     def set_zoom(self,value):
-        self.magnification=min(20.,max(1.,value))
+        self.navigation.clear()
+        self.magnification=min(32.,max(1.,value))
+        self.focus_row=value>1
         self.paint()
 
     def folder(self):

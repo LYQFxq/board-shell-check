@@ -28,7 +28,12 @@ STANDARD_MODULES = set(getattr(sys, "stdlib_module_names", ())) | set(sys.builti
 # The Windows CPython 3.12 build used here ships this platform.py helper
 # without an entry in sys.stdlib_module_names. Pin its bytes and location.
 # Verify a new CPython distribution separately if it changes.
-WINDOWS_PLATFORM_HELPER_SHA256 = "1a105311a5ed88a31472b141b4b6daa388a1cd359fe705d9a7a4aba793c5749f"
+# CPython x64. The 3.12.10 digest was matched against the PSF-signed
+# _wmi.pyd in python-3.12.10-embed-amd64.zip from python.org.
+WINDOWS_PLATFORM_HELPERS = frozenset({
+    "1a105311a5ed88a31472b141b4b6daa388a1cd359fe705d9a7a4aba793c5749f",  # 3.12.3
+    "a980f1e7a29842bd946863fc2693fbeb555a9dc0f9e1630dfed9a2fcdef3ece2",  # 3.12.10
+})
 FORBIDDEN_DIRS = {".cache", ".runtime", "logs", "log", "private", "node_modules", ".venv", "venv"}
 TEXT_EXTENSIONS = {
     ".py", ".pyw", ".ps1", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".json", ".jsonl",
@@ -353,7 +358,7 @@ def audit(root: Path, output: Path) -> dict:
                         complete = False
                         continue
                     digest = _sha256(path)
-                    if path.name == "_wmi.pyd" and digest != WINDOWS_PLATFORM_HELPER_SHA256:
+                    if path.name.casefold() == "_wmi.pyd" and digest not in WINDOWS_PLATFORM_HELPERS:
                         finding("error", "unknown-python-extension", relative, "平台辅助模块与已核对的 CPython 发行文件摘要不一致")
                     after = path.stat()
                     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):

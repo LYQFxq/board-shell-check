@@ -19,7 +19,8 @@ def _faces(shell):
 
 
 def camera(request):
-    shell, width, height, yaw, pitch, zoom = request
+    shell, width, height, yaw, pitch, zoom, *pan = request
+    ox,oy=pan[0] if pan else (0.,0.)
     if width*height > MAX_PIXELS:
         ratio = sqrt(MAX_PIXELS/(width*height))
         width, height = int(width*ratio), int(height*ratio)
@@ -31,7 +32,7 @@ def camera(request):
     def project(x,y,z):
         x,y,z = x-cx, y-cy, z-cz
         v = x*syaw-y*cyaw
-        return (width/2+k*(x*cyaw+y*syaw), height/2+k*(v*sp-z*cp), k*(v*cp+z*sp))
+        return (width/2+ox+k*(x*cyaw+y*syaw), height/2+oy+k*(v*sp-z*cp), k*(v*cp+z*sp))
 
     return width, height, project, (syaw*cp, -cyaw*cp, sp)
 
@@ -170,9 +171,11 @@ def plan_view(cv, shell, flat, active, p, reference=None):
         return
     width,depth = shell.flat if flat else shell.outside[:2]
     s = shell.settings
-    scale = min((w-p(168))/width, (h-p(134))/depth)
-    left,top = (w-width*scale)/2, (h-depth*scale)/2
-    right,bottom = w-left,h-top
+    from .view_controls import magnification,offset,fit_hint
+    ox,oy=offset(cv)
+    scale = magnification(cv)*min((w-p(168))/width, (h-p(134))/depth)
+    left,top = (w-width*scale)/2+ox, (h-depth*scale)/2+oy
+    right,bottom = left+width*scale,top+depth*scale
     def point(x,y):
         return left+x*scale,bottom-y*scale
     def rect(x,y,X,Y,**kw):
@@ -201,7 +204,7 @@ def plan_view(cv, shell, flat, active, p, reference=None):
         if (min(shell.width, shell.depth)*scale > p(106) and shell.width*scale>p(200)
                 and all(abs((hole.x-width/2)*scale)>p(108)+hole.diameter*scale/2 or
                         abs((hole.y-depth/2)*scale)>p(20)+hole.diameter*scale/2 for hole in shell.holes)):
-            cv.create_text(w/2,h/2,fill=BLUE,font=(FACE,10,"bold"),
+            cv.create_text(w/2+ox,h/2+oy,fill=BLUE,font=(FACE,10,"bold"),
                            text="PCB   "+dims((shell.width,shell.depth)))
     for hole in shell.holes:
         x,y = point(hole.x+(shell.shift if flat else 0),hole.y)
@@ -225,4 +228,5 @@ def plan_view(cv, shell, flat, active, p, reference=None):
         caption="上折中心 X   " + "   /   ".join(mm(x) for x in shell.folds)+" mm"
     else:
         caption=f"板边至侧壁内面   {mm(s.gap)} mm"
-    cv.create_text(w/2,bottom+p(32),text=caption,fill=BLUE,font=(FACE,10))
+    cv.create_text(w/2+ox,bottom+p(32),text=caption,fill=BLUE,font=(FACE,10))
+    fit_hint(cv,p)

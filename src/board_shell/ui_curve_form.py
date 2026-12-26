@@ -121,7 +121,13 @@ def build(w):
     w.canvas=tk.Canvas(right,width=1,height=p(162),highlightthickness=0,bg=PAPER)
     w.canvas.pack(fill="both",expand=True,pady=p(6))
     w.canvas.bind("<Configure>",lambda e:w.paint())
-    w.canvas.bind("<MouseWheel>",lambda e:w.set_zoom(w.magnification*(1.16 if e.delta>0 else 1/1.16)))
+    from .view_controls import Navigation
+    w.focus_row=False
+    def center():
+        lift=0 if w.row and w.study else w.px(5)
+        return w.canvas.winfo_width()/2,w.canvas.winfo_height()/2+lift
+    w.navigation=Navigation(w.canvas,w,"magnification",w.paint,enabled=lambda:not w.busy,
+                            center=center,reset=lambda:setattr(w,"focus_row",False))
     w.canvas.bind("<Double-Button-1>",lambda e:w.set_zoom(1))
     w.focus_label=tag(right,w.focus_title,"Strong",1)
     tag(right,w.details,"Muted",2)

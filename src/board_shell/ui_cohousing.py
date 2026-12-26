@@ -10,6 +10,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from .ui_lifetime import finish_exit
 from .cohousing import load_study, capture, analyse, digest
 from .core import ValidationError
 from .ui_navigation import choice
@@ -670,6 +671,8 @@ class JointWindow:
                 continue
             self.busy = False
             self.meter.stop()
+            if finish_exit(self, event in ("read","save")):
+                return
             if event=="read":
                 self.accept_pair(data)
             elif event=="save":

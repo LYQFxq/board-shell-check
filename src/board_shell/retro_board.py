@@ -17,6 +17,7 @@ class Board:
     holes: list
     missing: tuple = ()
     notes: tuple = ()
+    blank: str = ""  # native = outline preview, model = standalone physical blank
 
     @property
     def pcb(self):
@@ -28,7 +29,7 @@ class Board:
         return self.pcb.get("outline_mm") or [[x,y],[u,y],[u,v],[x,v]]
 
 
-def board(label, items, holes=(), missing=(), notes=()):
+def board(label, items, holes=(), missing=(), notes=(), *, blank=""):
     items = manual_items(items)
     if sum(i["ref"]=="PCB" for i in items) != 1:
         raise ValidationError("一次仅放一块板，板框位号须为 PCB。")
@@ -37,7 +38,9 @@ def board(label, items, holes=(), missing=(), notes=()):
     items.sort(key=lambda row:row["ref"]!="PCB")
     if not isinstance(holes,(list,tuple)) or len(holes)>32:
         raise ValidationError("每板最多支持 32 个明确的安装孔。")
-    result = Board(label,items,[],tuple(missing),tuple(notes))
+    if blank not in ("","native","model") or (blank and len(items)!=1):
+        raise ValidationError("裸板预检只能包含一个板框。")
+    result = Board(label,items,[],tuple(missing),tuple(notes),blank)
     for raw in holes:
         x,y,d = vec(raw,3,"孔心 X、Y、孔径")
         val(d,"孔径",.4,80)
@@ -57,7 +60,7 @@ def pcb_item(rim,z,thickness):
 
 
 SHAPES = {"rect":"矩形板", "notch":"L 形缺角板", "bevel":"八边削角板", "step":"凹槽板",
-          "round":"圆形转接板", "wide":"超宽板"}
+          "round":"圆形转接板", "wide":"超宽板", "cool":"散热试装板", "bump":"背面凸台圆板", "contact":"贴壳导热板"}
 
 
 def sample(key):
@@ -67,8 +70,15 @@ def sample(key):
              dict(ref="J2",box=[81,28,9.6,92,36,19.9]),
              dict(ref="C4",box=[73.5,55,9.6,83.5,65,27.8]),
              dict(ref="U1",box=[54.31,45.31,9.6,61.31,52.31,15.1])]
-    if key=="rect":
+    if key in ("rect","cool"):
+        if key=="cool":
+            parts[1]=dict(ref="J2",box=[78,28,9.6,89,36,19.9])
+            parts[2]=dict(parts[2],ref="U2")
         rim = [(20,20),(100,20),(100,80),(20,80)]
+    elif key=="contact":
+        rim=[(20,20),(100,20),(100,80),(20,80)]
+        parts=[dict(ref="T1",box=[68,68,9.6,78,78,36.7]),
+               dict(ref="定位块",box=[70,34,9.6,76,42,22.])]
     elif key=="notch":
         rim = [(20,20),(100,20),(100,80),(40,80),(40,50),(20,50)]
         holes.pop()
@@ -76,16 +86,19 @@ def sample(key):
         rim = [(25,20),(95,20),(100,25),(100,75),(95,80),(25,80),(20,75),(20,25)]
     elif key=="step":
         rim = [(20,20),(100,20),(100,80),(71,80),(71,65),(51,65),(51,80),(20,80)]
-    elif key=="round":
+    elif key in ("round","bump"):
         rim = [(60+29*math.cos(i*math.tau/48),50+29*math.sin(i*math.tau/48)) for i in range(48)]
         holes = [[60,26,3.2],[84,50,3.2],[60,74,3.2],[36,50,3.2]]
         parts = [parts[-1],dict(ref="J1",box=[46,31,9.6,54,36,23.9])]
+        if key=="bump":
+            parts.append(dict(ref="底部凸台",box=[41,40,5,53,49,8]))
     elif key=="wide":
         rim = [(-15,20),(135,20),(135,80),(-15,80)]
     else:
         raise ValidationError("未知的换板试验。")
-    return board(SHAPES[key],[pcb_item(rim,8,1.6)]+parts,holes,
+    data=board(SHAPES[key],[pcb_item(rim,8,1.6)]+parts,holes,
                  notes=["人工几何试验。孔和器件用来复现避让问题，未连接电路。"])
+    return pose(data,0,0,0,-1) if key=="contact" else data
 
 def pose(data, rotation=0, x=0, y=0, z=0):
     """A rigid transform about world (0,0), with no rescaling or mirroring."""
@@ -101,7 +114,7 @@ def pose(data, rotation=0, x=0, y=0, z=0):
             row["outline_mm"] = [transform_point(p,shift) for p in item["outline_mm"]]
         items.append(row)
     holes = [[*transform_point((a,b),shift),d] for a,b,d in data.holes]
-    return board(data.label,items,holes,data.missing,data.notes)
+    return board(data.label,items,holes,data.missing,data.notes,blank=data.blank)
 
 
 def posts(features):

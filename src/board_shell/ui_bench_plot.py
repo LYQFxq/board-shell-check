@@ -1,4 +1,5 @@
 """Draw the selected stroke in the shell coordinate system. Projections, not a solid model."""
+from .view_controls import fixed_label
 from .bench_record import entry, mm
 from .ui_theme import (BLUE, BLUE_BG, INK, MUTED, RED, RED_BG, WHITE, LINE, WASH, SMALL, UNIT, BOLD)
 
@@ -39,8 +40,11 @@ def draw(w):
     if scale <= 0:
         return
 
+    from .view_controls import magnification, offset
+    scale*=magnification(cv)
+    dx,dy=offset(cv)
     def pt(u,v):
-        return width*.5+(u-(x+X)*.5)*scale, height*.5-(v-(z+Z)*.5)*scale
+        return width*.5+dx+(u-(x+X)*.5)*scale, height*.5+dy-(v-(z+Z)*.5)*scale
 
     def box(left,bottom,right,high,outline,shade="",dash=()):
         cv.create_rectangle(*pt(left,bottom),*pt(right,high),fill=shade,outline=outline,width=p(1.5),dash=dash)
@@ -68,8 +72,8 @@ def draw(w):
                        font=SMALL,anchor="w" if right else "e",width=p(93))
 
     if height >= p(175):
-        cv.create_text(p(12),p(10),text=title,fill=MUTED,font=SMALL,anchor="nw")
-        cv.create_text(width-p(12),p(10),text="mm",fill=MUTED,font=UNIT,anchor="ne")
+        fixed_label(cv,p,p(12),p(10),text=title,fill=MUTED,font=SMALL,anchor="nw")
+        fixed_label(cv,p,width-p(12),p(10),text="mm",fill=MUTED,font=UNIT,anchor="ne")
     if wire:
         box(*r["window"],BLUE,WHITE)
         box(*r["original"],MUTED,dash=(p(4),p(3)))
@@ -92,7 +96,8 @@ def draw(w):
             callout(b["face"][2],(b["face"][1]+b["face"][3])/2, "右余量 "+mm(b["revised"]["right"]),INK)
         callout(b["face"][0],(b["face"][1]+b["face"][3])/2, "左余量 "+mm(b["revised"]["left"]),INK,False)
         if height >= p(175):
-            cv.create_text(width/2,height-p(6),text="虚线  原窗      蓝框  共窗      深框  端子端面",anchor="s",font=SMALL,fill=MUTED)
+            fixed_label(cv,p,width/2,height-p(6),text="虚线  原窗      蓝框  共窗      深框  端子端面",anchor="s",font=SMALL,fill=MUTED)
+        cv.tag_raise("view-caption")
         return
     line(x,top,X,top,MUTED if cfg["lid_open"] else RED,dash=(p(4),p(3)) if cfg["lid_open"] else ())
     if not cfg["lid_open"]:
@@ -134,4 +139,5 @@ def draw(w):
     if not static:
         callout(u-a,(v+min(top,h))/2, "刀杆 Ø"+mm(2*a), INK, False)
     if height >= p(175):
-        cv.create_text(width/2,height-p(6),text=foot,anchor="s",font=SMALL,fill=MUTED)
+        fixed_label(cv,p,width/2,height-p(6),text=foot,anchor="s",font=SMALL,fill=MUTED)
+        cv.tag_raise("view-caption")

@@ -112,6 +112,9 @@ def _preview(w,body):
     w.plot = tk.Canvas(right,width=px(390),height=px(135),bg=WASH,highlightthickness=0)
     w.plot.grid(row=3,sticky="nsew")
     w.plot.bind("<Configure>",lambda _:draw(w))
+    from .view_controls import Navigation
+    w.plot_view=None
+    w.navigation=Navigation(w.plot,w,None,lambda:draw(w),enabled=lambda:bool(w.result and not w.busy))
     w.binding_panel = ttk.Frame(right,style="Wash.TFrame",padding=px(7))
     w.binding_textbox = tk.Text(w.binding_panel,wrap="char",width=15,height=3,bg=WASH,fg=INK,font=(FACE,10),
                                 padx=px(7),pady=px(4),relief="flat",highlightthickness=0,spacing3=px(2))
@@ -279,6 +282,21 @@ def display(w):
 
 
 def draw(w):
+    # Both comparison panes use the same affine view transform.
+    nav=getattr(w,"navigation",None)
+    identity=(id(w.result),w.view)
+    if nav and w.plot_view!=identity:
+        nav.clear()
+        w.plot_view=identity
+    _draw(w)
+    if nav and w.result:
+        cv=w.plot
+        if nav.value!=1.:
+            cv.scale("all",*nav.center(),nav.value,nav.value)
+        cv.move("all",*nav.offset)
+
+
+def _draw(w):
     c = w.plot
     px = w.app._px
     c.delete("all")

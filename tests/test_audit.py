@@ -30,14 +30,20 @@ class CandidateAuditTests(unittest.TestCase):
         result = self.audit_files({"samples/example/project.eprj3": json.dumps(data)})
         self.assertEqual(result["status"], "pass", result["findings"])
 
+    def test_windows_platform_pins_are_limited_to_verified_x64_builds(self):
+        self.assertEqual(auditor.WINDOWS_PLATFORM_HELPERS, {
+            "1a105311a5ed88a31472b141b4b6daa388a1cd359fe705d9a7a4aba793c5749f",
+            "a980f1e7a29842bd946863fc2693fbeb555a9dc0f9e1630dfed9a2fcdef3ece2",
+        })
+
     def test_windows_platform_helper_requires_approved_bytes_and_packaged_location(self):
         from unittest.mock import patch
         import hashlib
         content = "mock bytes for module-level verification"
-        with patch.dict(auditor.__dict__, {"WINDOWS_PLATFORM_HELPER_SHA256":hashlib.sha256(content.encode()).hexdigest()}):
+        with patch.dict(auditor.__dict__, {"WINDOWS_PLATFORM_HELPERS": {hashlib.sha256(content.encode()).hexdigest()}}):
             valid = self.audit_files({"_internal/_wmi.pyd": content})
             self.assertEqual(valid["status"], "pass", valid["findings"])
-            for case in ({"_internal/_wmi.pyd": content+"X"}, {"_wmi.pyd": content},
+            for case in ({"_internal/_wmi.pyd": content+"X"}, {"_internal/_WMI.PYD": content+"X"}, {"_wmi.pyd": content},
                          {"_internal/_wmi.x64.pyd":content}, {"_internal/private_addon.pyd":content}):
                 failure = self.audit_files(case)
                 self.assertTrue(any(f["rule"] == "unknown-python-extension" for f in failure["findings"]),case)

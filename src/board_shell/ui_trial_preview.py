@@ -5,16 +5,25 @@ from math import ceil, sqrt
 import tkinter as tk
 
 from .trial_render import raster
+from .motion_mesh import MotionMesh
 from .ui_async_preview import LatestPreviewRenderer
 from .ui_theme import RED, FACE
 
 
 def _render(payload, cancelled):
     triangles, view, step = payload
-    width, height, padding, yaw, pitch, zoom = view
+    width, height, padding, yaw, pitch, zoom, dx, dy = view
+    offset = (dx/step, dy/step)
     w, h = ceil(width / step), ceil(height / step)
-    rgb = raster(triangles, w, h, yaw, pitch, padding=padding / step,
-                 orbit_zoom=zoom, cancelled=cancelled)
+    rgb = None
+    if isinstance(triangles, MotionMesh):
+        if step > 1:
+            rgb = triangles.fast(w, h, padding/step, yaw, pitch, zoom, cancelled, offset)
+        if rgb is None:
+            triangles = triangles.full()
+    if rgb is None:
+        rgb = raster(triangles, w, h, yaw, pitch, padding=padding / step,
+                     orbit_zoom=zoom, cancelled=cancelled, offset=offset)
     return f"P6\n{w} {h}\n255\n".encode() + rgb
 
 
@@ -28,7 +37,7 @@ class TrialPreview:
     def __init__(self, canvas):
         self.canvas = canvas
         self.worker = None
-        self.triangles = self.view = self.photo = None
+        self.triangles = self.source = self.view = self.photo = None
         self.poll_id = self.settle_id = self.running = self.pending = None
         canvas.bind("<Destroy>", self.close, add="+")
 
@@ -40,7 +49,7 @@ class TrialPreview:
         if self.worker is not None:
             self.worker.invalidate()
         self.poll_id = self.settle_id = self.running = self.pending = None
-        self.triangles = self.view = self.photo = None
+        self.triangles = self.source = self.view = self.photo = None
         cv.delete("trial-frame")
 
     def close(self, event):
@@ -49,10 +58,10 @@ class TrialPreview:
         for timer in (self.poll_id, self.settle_id):
             if timer is not None:
                 self.canvas.after_cancel(timer)
-        self.worker = self.photo = self.triangles = None
+        self.worker = self.photo = self.triangles = self.source = None
 
-    def show(self, triangles, size, center, padding, yaw, pitch, zoom):
-        view = (*size, padding, yaw, pitch, zoom)
+    def show(self, triangles, size, center, padding, yaw, pitch, zoom, offset=(0.,0.)):
+        view = (*size, padding, yaw, pitch, zoom, *offset)
         if self.triangles is not triangles or (self.view and self.view[:3] != view[:3]):
             self.clear()
         self.center = center
@@ -60,6 +69,8 @@ class TrialPreview:
             if self.photo:
                 self.canvas.coords("trial-frame", *center)
             return
+        if self.triangles is not triangles:
+            self.source = MotionMesh(triangles) if isinstance(triangles,bytes) else triangles
         self.triangles, self.view = triangles, view
         if self.settle_id is not None:
             self.canvas.after_cancel(self.settle_id)
@@ -86,7 +97,7 @@ class TrialPreview:
         if self.worker is None:
             self.worker = LatestPreviewRenderer(_render)
         self.running, self.pending = self.pending, None
-        self.worker.submit(self.running, (self.triangles, *self.running))
+        self.worker.submit(self.running, (self.source, *self.running))
         if self.poll_id is None:
             self.poll_id = self.canvas.after(6, self.poll)
 

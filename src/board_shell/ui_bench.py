@@ -253,6 +253,10 @@ class BenchPage:
         self.canvas = tk.Canvas(left, bg=WASH, highlightthickness=0, width=1, height=p(135))
         self.canvas.grid(row=1, column=0, sticky="nsew", pady=p(8))
         self.canvas.bind("<Configure>", lambda e: draw(self))
+        from .view_controls import Navigation
+        self.plan_zoom=1.
+        self.navigation=Navigation(self.canvas,self,"plan_zoom",lambda:draw(self),
+                                   enabled=lambda:bool(self.report and not self.busy))
         self.detail = ttk.Label(left, style="Strong.TLabel")
         self.detail.grid(row=2, column=0, sticky="ew")
         line = ttk.Frame(left)

@@ -15,7 +15,7 @@ def location(app):
         page = getattr(app, name, None)
         if page:
             if name == "retro_page":
-                label += " / 立体" if page.view else " / 俯视"
+                label += (" / 热源剖面" if page.view=="section" else " / 立体" if page.view else " / 俯视")
             elif name == "shell_page":
                 label += " / " + {"solid":"立体", "plan":"对位", "flat":"展开"}.get(page.mode, "切换")
             elif name == "service_page" and page.tab == "zones":

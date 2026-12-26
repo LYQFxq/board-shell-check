@@ -8,9 +8,9 @@ import unittest
 def probe(action,request,events,cancel):
     if action=="crash":
         return
-    if action=="cancel":
-        cancel.wait(5)
     events.put(("progress","准备"))
+    if action=="cancel":
+        cancel.wait(10)
     events.put(("done",(os.getpid(),request,cancel.is_set())))
 
 
@@ -19,10 +19,17 @@ class WorkerTests(unittest.TestCase):
         from board_shell.retro_worker import isolated
         for case in ("run","cancel","crash"):
             with self.subTest(case=case):
-                events=Queue()
                 flag=Event()
-                if case=="cancel":
-                    flag.set()
+
+                class ProgressQueue(Queue):
+                    def put(self, event):
+                        super().put(event)
+                        # The child is already running. A pre-set flag now
+                        # prevents process creation and is tested separately.
+                        if case=="cancel" and event[0]=="progress":
+                            flag.set()
+
+                events=ProgressQueue()
                 isolated(probe,case,"样件",events,flag)
                 if case=="crash":
                     self.assertEqual(events.get_nowait()[0],"error")

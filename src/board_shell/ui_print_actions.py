@@ -9,7 +9,7 @@ from .core import ValidationError,_number
 from .stl import BASES
 from .trial import Hole
 from .trial_report import view_angles
-from .orbit import orbit_angles,zoom_step
+from .orbit import orbit_angles
 from .ui_theme import BLUE, FACE, RED, WHITE
 from . import ui_print_canvas as drawing
 
@@ -21,34 +21,22 @@ class CanvasActions:
         return tuple("XYZ".index(ch) for ch in self.view)
 
     def home_view(self):
-        self.center,self.zoom_scale = None,1.
+        self.center=None
+        self.plan_nav.clear()
         self.paint_plan()
         self.home_mesh()
 
     def home_mesh(self,event=None):
-        self.mesh_zoom=1.
+        self.mesh_nav.clear()
         self.orient(None)
-
-    def zoom_mesh(self,event):
-        if self.trial and not self.drag3 and not self.busy:
-            self.mesh_zoom=zoom_step(self.mesh_zoom,event.delta)
-            self.request_mesh()
-        return "break"
-
-    def zoom(self,event):
-        if not self.part or not self.transform or not event.delta:
-            return
-        scale = min(max(1., self.zoom_scale * (1.3 if event.delta > 0 else 1/1.3)), 12.)
-        point = drawing.world(self,event.x,event.y)
-        old_center = drawing.world(self,self.plan.winfo_width()/2,self.plan.winfo_height()/2)
-        self.center = (tuple(p+(old-p)*self.zoom_scale/scale for p,old in zip(point,old_center))
-                       if scale > 1.0001 else None)
-        self.zoom_scale = scale
-        self.paint_plan()
 
     def paint_plan(self,_=None):
         if self.active:
             drawing.plan(self)
+
+    def navigate_plan(self):
+        if self.active:
+            drawing.plan(self,navigation=True)
 
     def request_mesh(self,_=None):
         if self.active and not self.paint_id:
@@ -183,7 +171,8 @@ class CanvasActions:
         self.manual.append(Hole(label,u,v,d))
         if len(self.selected) < 4:
             self.selected.add(label)
-        self.center,self.zoom_scale=None,1.
+        self.center=None
+        self.plan_nav.clear()
         self.selection_changed()
         self.table.see(label)
         self.status.set(f"已加入 {label}。手工点只核验输入坐标，不继承 PCB 配对。")

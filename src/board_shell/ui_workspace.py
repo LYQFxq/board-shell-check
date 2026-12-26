@@ -205,8 +205,7 @@ def start_panel(app):
     art.bind("<Configure>", lambda e:illustrate(art,e.width,e.height))
     message=ttk.Frame(intro,style="Wash.TFrame")
     message.grid(row=0,column=1,sticky="w",padx=(8,0))
-    ttk.Label(message,text="嘉立创 EDA 专业版",background=WASH,style="Blue.TLabel").pack(anchor="w")
-    ttk.Label(message,text="PCB 与底板对位",background=WASH,style="Intro.TLabel").pack(anchor="w",pady=(GUTTER,INSET))
+    ttk.Label(message,text="PCB 与底板对位",background=WASH,style="Intro.TLabel").pack(anchor="w",pady=(0,INSET))
     how=ttk.Label(message,style="Hint.TLabel",text="输入 1:1 毫米 DXF 或 STL 截面。\n按图纸设置原点、旋向和孔中心容差。",
                   justify="left",wraplength=app._px(320))
     how.pack(anchor="w")
@@ -217,13 +216,25 @@ def start_panel(app):
     decorate(open_file,"open",app._px,WHITE).pack(side="left")
     app.start_shell=app._button(actions,"生成底壳  F3",lambda:app.shell_button.invoke(),style="Tint.TButton")
     app.start_shell.pack(side="left",padx=(GUTTER,0))
-    app.home_retro=app._button(message,"旧壳换板  F2",lambda:app.start_retro.invoke(),
+    tools=ttk.Frame(message,style="Wash.TFrame")
+    tools.pack(anchor="w")
+    from .ui_retrofit import open_retro
+    app.home_retro=app._button(tools,"旧壳换板  F2",lambda:app.start_retro.invoke(),
                               style="Tint.TButton",takefocus=False)
-    app.home_retro.pack(anchor="w")
+    app.home_retro.pack(side="left")
+    app.home_cooling=app._button(tools,"外壳与散热",lambda:open_retro(app,"cool"),
+                                 style="Action.TButton",takefocus=True)
+    def enter_cooling(event):
+        event.widget.invoke()
+        return "break"
+    app.home_cooling.bind("<Return>",enter_cooling)
+    app.home_cooling.pack(side="left",padx=(GUTTER,0))
     caption=ttk.Frame(panel)
     caption.grid(row=1,column=0,sticky="ew",pady=(MARGIN,GUTTER))
     ttk.Label(caption,text="内置案例",style="Section.TLabel").pack(side="left")
-    ttk.Label(caption,text="下方为样件条件，载入后按实际读取结果判定",style="Caption.TLabel").pack(side="left",padx=(12,0))
+    app.home_mouse=app._button(caption,"鼠标与缩放  F1",app._mouse_settings,style="Compact.TButton",takefocus=False)
+    app.home_mouse.pack(side="right")
+    ttk.Label(caption,text="以载入后的实际结果为准",style="Caption.TLabel").pack(side="left",padx=(12,0))
     samples=ttk.Frame(panel)
     samples.grid(row=2,column=0,sticky="ew",pady=(0,5))
     app.sample_shortcuts={}

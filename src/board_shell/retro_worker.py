@@ -23,6 +23,11 @@ def _run(worker,action,payload,writer,stop):
 
 def isolated(worker,action,payload,events,cancel):
     """Run from the event bridge thread. No UI objects, public ports or result files."""
+    # Coalesce edits made immediately after opening a demo. Wait only on
+    # the bridge thread. A canceled attempt still completes the UI handshake.
+    if cancel.is_set() or (action=="compute" and cancel.wait(.030)):
+        events.put(("error","已取消旧条件的计算。"))
+        return
     process=None
     reader=writer=None
     last=("error","试装计算未正常结束，未采用任何结果。请重试或检查可用内存。")
@@ -31,7 +36,8 @@ def isolated(worker,action,payload,events,cancel):
         reader,writer=ctx.Pipe(duplex=False)
         stop=ctx.Event()
         if cancel.is_set():
-            stop.set()
+            last=("error","已取消旧条件的计算。")
+            return
         process=ctx.Process(target=_run,args=(worker,action,payload,writer,stop),
                             name="BoardShell-Fit",daemon=True)
         process.start()

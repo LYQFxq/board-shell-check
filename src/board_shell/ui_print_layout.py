@@ -228,12 +228,18 @@ def _workspace(w,group):
     w.plan.bind("<B1-Motion>",w.drag_pick)
     w.plan.bind("<ButtonRelease-1>",w.finish_pick)
     w.plan.bind("<Shift-Button-1>",w.manual_at)
-    w.plan.bind("<MouseWheel>",w.zoom)
+    from .view_controls import Navigation
+    w.plan_nav=Navigation(w.plan,w,"zoom_scale",w.navigate_plan,
+        enabled=lambda:bool(w.part and w.transform and not w.drag2 and not w.busy),
+        reset=lambda:setattr(w,"center",None))
     w.plan.bind("<Double-Button-3>",lambda _:w.home_view())
     w.model.bind("<ButtonPress-1>",w.start_orbit)
     w.model.bind("<B1-Motion>",w.orbit)
     w.model.bind("<ButtonRelease-1>",w.end_orbit)
-    w.model.bind("<MouseWheel>",w.zoom_mesh)
+    w.mesh_nav=Navigation(w.model,w,"mesh_zoom",w.request_mesh,
+        enabled=lambda:bool(w.trial and not w.busy),spatial=True,
+        center=lambda:(w.model.winfo_width()/2,w.model.winfo_height()/2+px(3)),
+        rotate=(w.start_orbit,w.orbit,w.end_orbit))
     w.model.bind("<Double-Button-3>",w.home_mesh)
     row=ttk.Frame(group,padding=(px(14),0,px(14),px(10)))
     row.pack(fill="x")

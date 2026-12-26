@@ -127,9 +127,9 @@ def paint(page):
     row=page.row
     pad=page.px
     for i in range(0,w,pad(32)):
-        cv.create_line(i,0,i,h,fill="#e7eef3")
+        cv.create_line(i,0,i,h,fill="#e7eef3",tags=("view-guide",))
     for i in range(0,h,pad(32)):
-        cv.create_line(0,i,w,i,fill="#e7eef3")
+        cv.create_line(0,i,w,i,fill="#e7eef3",tags=("view-guide",))
     if not row or not page.study:
         from .ui_curve_preview import visible,paint_section,paint_small
         if visible(page):
@@ -155,11 +155,13 @@ def paint(page):
     lo,hi=bounds["min"],bounds["max"]
     cx,cy=(lo[u]+hi[u])/2,(lo[v]+hi[v])/2
     s=page.magnification*min(max(w-pad(85),20)/(hi[u]-lo[u]),max(h-pad(76),20)/(hi[v]-lo[v]))
-    if page.magnification>1.0001:
+    from .view_controls import offset
+    dx,dy=offset(cv)
+    if getattr(page,"focus_row",False):
         cx,cy=q[u],q[v]
 
     def point(x,y):
-        return w/2+(x-cx)*s,h/2+(cy-y)*s
+        return w/2+dx+(x-cx)*s,h/2+dy+(cy-y)*s
 
     token=page.plane,q[k]
     if page.seg_id!=token:
@@ -201,6 +203,8 @@ def paint(page):
         r=pad(7)
         cv.create_oval(x-r,y-r,x+r,y+r,fill=color,outline="white",width=pad(2))
         cv.create_oval(x-pad(2),y-pad(2),x+pad(2),y+pad(2),fill="white",outline="")
+    from .view_controls import fit_hint
+    fit_hint(cv,pad)
     note=f"{page.plane}   /   {'XYZ'[k]} = {q[k]:.3f} mm   /   {page.magnification:.1f}×"
     caption_label(cv,pad(12),pad(8),note,INK)
     hint="真实板框" if row.get("outline_mm") else "虚线为预留"

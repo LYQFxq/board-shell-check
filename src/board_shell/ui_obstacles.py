@@ -74,6 +74,10 @@ class ObstacleView:
                                 highlightthickness=1, highlightbackground="#dce3e8")
         panels.add(self.canvas, weight=6)
         self.canvas.bind("<Configure>", self.draw)
+        from .view_controls import Navigation
+        self.plan_center=(0.,0.)
+        self.navigation=Navigation(self.canvas,self,None,self.draw,center=lambda:self.plan_center,
+                                   enabled=lambda:bool(self.active))
         label = ttk.Label(tab, textvariable=self.detail, style="Sheet.TLabel", wraplength=app._px(655),
                           justify="left")
         label.grid(row=2, column=0, sticky="ew", pady=(10, 5))
@@ -88,6 +92,7 @@ class ObstacleView:
     def toggle(self):
         if not self.active:
             return
+        self.navigation.clear()
         self.full_board=not self.full_board
         self.toggle_button.configure(text="局部放大" if self.full_board else "查看全板")
         self.draw()
@@ -178,6 +183,8 @@ class ObstacleView:
         row = self.check["rows"][int(picked[0])]
         ob = next(item for item in self.check["obstacles"] if item["id"] == row["obstacle_id"])
         target = next(item for item in self.check["targets"] if item["id"] == row["target_id"])
+        if not self.active or row is not self.active[2]:
+            self.navigation.clear()
         self.active = ob, target, row
         first = f'{ob["id"]} × {row["ref"]}    {row["message"]}'
         if "clearance_mm" in row:
@@ -221,9 +228,12 @@ class ObstacleView:
         hi = [max(p[i] for p in pts) for i in (0, 1)]
         scale = max(1e-10, min((w-px(52))/max(hi[0]-lo[0], 1e-8),
                                (xy_bottom-px(48))/max(hi[1]-lo[1], 1e-8)))
+        self.plan_center=w/2,(xy_bottom+px(24))/2
+        scale*=self.navigation.value
+        dx,dy=self.navigation.offset
         def screen(p):
-            return (w/2+(p[0]-(hi[0]+lo[0])/2)*scale,
-                    (xy_bottom+px(24))/2-(p[1]-(hi[1]+lo[1])/2)*scale)
+            return (self.plan_center[0]+dx+(p[0]-(hi[0]+lo[0])/2)*scale,
+                    self.plan_center[1]+dy-(p[1]-(hi[1]+lo[1])/2)*scale)
         for shape in background:
             coords = [v for p in points(shape) for v in screen(p)]
             draw=c.create_polygon if shape["shape"]=="polygon" else c.create_oval
@@ -238,6 +248,13 @@ class ObstacleView:
                 c.create_polygon(*xy, **paint)
             else:
                 c.create_oval(*xy, **paint)
+        if self.navigation.value!=1. or dx or dy:
+            # Keep magnified geometry out of the independent Z diagram.
+            c.create_rectangle(0,xy_bottom,w,h,fill="#f8fbff",outline="")
+            header=c.create_rectangle(0,0,w,px(30),fill="#f8fbff",outline="")
+            for item in c.find_all():
+                if c.type(item)=="text":
+                    c.tag_raise(item,header)
         if h < px(230) or w < px(210):
             c.create_text(w/2, xy_bottom+px(18), width=w-px(12), fill=INK,
                           text=f'{target["ref"]} / {ob["id"]}    {LABELS[row["kind"]]}')

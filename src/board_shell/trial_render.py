@@ -22,7 +22,7 @@ def _palette(tone):
 _CHANNELS = tuple(bytes(ch) for ch in zip(*[_palette(i) for i in range(256)]))
 
 
-def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, orbit_zoom=None, cancelled=None):
+def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, orbit_zoom=None, cancelled=None, offset=(0.,0.)):
     """Orthographic view from the front-right. Z-buffer uses every triangle."""
     a, e = math.radians(azimuth), math.radians(elevation)
     co, si, ce, se = math.cos(a), math.sin(a), math.cos(e), math.sin(e)
@@ -41,7 +41,7 @@ def raster(triangles, width, height, azimuth=24., elevation=41., padding=16, *, 
         box=tuple(op(p[i] for p in coords) for op in (min,max) for i in range(3))
         center,scale=frame(box,width,height,padding,orbit_zoom)
         x0,y0,_=project(center)
-        left,top=width/2,height/2
+        left,top=width/2+offset[0],height/2+offset[1]
     else:
         # Static report pictures can use their entire printable area.
         x0 = min(p[0] for p in coords.values())

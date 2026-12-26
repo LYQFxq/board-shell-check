@@ -72,8 +72,11 @@ def draw_section(app,c,w,h):
     lo=[min(p[i] for p in points) for i in (0,1)]
     hi=[max(p[i] for p in points) for i in (0,1)]
     scale=max(1e-8,min((w-px(112))/max(hi[0]-lo[0],1e-6),(h-px(110))/max(hi[1]-lo[1],1e-6)))
+    from .view_controls import offset,magnification,fit_hint,fixed_label
+    dx,dy=offset(c)
+    scale*=magnification(c)
     def project(p):
-        return w/2+(p[0]-(lo[0]+hi[0])/2)*scale,h/2-(p[1]-(lo[1]+hi[1])/2)*scale
+        return w/2+dx+(p[0]-(lo[0]+hi[0])/2)*scale,h/2+dy-(p[1]-(lo[1]+hi[1])/2)*scale
     def flat(item):
         return [v for p in item["points"] for v in project(p)]
     active=app.area_options.get(app.area_var.get())
@@ -102,11 +105,12 @@ def draw_section(app,c,w,h):
             c.create_text(x+a*(r+px(6)),y+b*(r+px(6)),text=hole["layer"],fill=tone,
                           anchor=("n" if b>0 else "s")+("w" if a>0 else "e"),font=(FACE,10,"bold"),tags=tag)
         bind_marker(c, tag, lambda key=hole["id"]: app._section_picked(key))
+    fit_hint(c,px)
     opt=app.stl_options
     u,v={"x":"YZ","y":"ZX","z":"XY"}[opt["axis"]]
-    c.create_text(px(16),px(14),text=f'{opt["axis"].upper()} = {opt["level_mm"]:g} mm     /     U = {u}    V = {v}',
+    fixed_label(c,px,px(16),px(14),text=f'{opt["axis"].upper()} = {opt["level_mm"]:g} mm     /     U = {u}    V = {v}',
                   anchor="nw",fill=INK,font=(FACE,10,"bold"))
-    c.create_text(w-px(16),px(14),text=f'轮廓 {len(outlines)}    圆孔 {len(holes)}    未支持 {len(issues)}',
+    fixed_label(c,px,w-px(16),px(14),text=f'轮廓 {len(outlines)}    圆孔 {len(holes)}    未支持 {len(issues)}',
                   anchor="ne",fill=AMBER if issues else MUTED,font=(FACE,9))
-    c.create_text(w/2,h-px(20),text="点选圆孔可定位已有配对。橙色为粗网格孔或未支持特征，孔号仅在本截面有效。",
+    fixed_label(c,px,w/2,h-px(20),text="点选圆孔可定位已有配对。橙色为粗网格孔或未支持特征，孔号仅在本截面有效。",
                   fill=MUTED,font=(FACE,9),width=w-px(32),justify="center")

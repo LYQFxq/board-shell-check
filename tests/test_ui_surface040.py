@@ -107,6 +107,13 @@ class SurfaceTests(unittest.TestCase):
             self.assertTrue(view.canvas.find_withtag("local-context"))
             self.assertTrue(view.canvas.find_withtag("local-target"))
             self.assertTrue(view.canvas.find_withtag("local-overlap"))
+            points=view.canvas.coords("local-target")
+            height=view.canvas.coords("local-overlap")
+            view.navigation.zoom_at(170,95,2.)
+            for i,(x,y) in enumerate(zip(points,view.canvas.coords("local-target"))):
+                self.assertAlmostEqual(y,2*x-(170 if not i%2 else 95))
+            self.assertEqual(view.canvas.coords("local-overlap"),height)
+            view.navigation.fit()
             self.assertEqual((a.result,a.config,view.active),before)
             view.toggle_button.invoke()
             self.assertFalse(view.canvas.find_withtag("local-context"))

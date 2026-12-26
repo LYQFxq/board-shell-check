@@ -81,15 +81,20 @@ def paint_section(page,cv,name,main=False):
     x,y=data["center"][u],data["center"][v]
     zoom=page.magnification if main else 1.
     scale=zoom*min((w-p(36))/max(a,1e-7),(h-p(44))/max(c,1e-7))
+    from .view_controls import offset
+    dx,dy=offset(cv) if main else (0.,0.)
     def pt(s,t):
-        return w/2+(s-x)*scale,h/2+p(5)+(y-t)*scale
-    cv.create_line(p(10),pt(x,y)[1],w-p(10),pt(x,y)[1],dash=(5,4),fill="#ccdbe6")
-    cv.create_line(w/2,p(20),w/2,h-p(5),dash=(5,4),fill="#ccdbe6")
+        return w/2+dx+(s-x)*scale,h/2+p(5)+dy+(y-t)*scale
+    cv.create_line(p(10),pt(x,y)[1],w-p(10),pt(x,y)[1],dash=(5,4),fill="#ccdbe6",tags=("view-guide",))
+    cv.create_line(w/2+dx,p(20),w/2+dx,h-p(5),dash=(5,4),fill="#ccdbe6",tags=("view-guide",))
     if data[name]:
         draw_paths(cv, data["paths"][name], pt, "#124b68", max(1,p(2 if main else 1.4)))
     else:
         cv.create_text(w/2,h/2,text="此中心截面过密或无交线，请换轴查看。",fill=MUTED,
                        font=(FACE,9),width=w-p(18))
+    if main and data[name]:
+        from .view_controls import fit_hint
+        fit_hint(cv,p)
     caption=f"{name}   /   {'XYZ'[k]} = {data['center'][k]:.3f} mm"
     caption_label(cv,p(10),p(7),caption,INK if main else BLUE)
     if main:

@@ -11,13 +11,13 @@ from tkinter import ttk, filedialog
 
 from .core import ValidationError, transform_point
 from .eda import read_project
-from .orbit import orbit_angles, zoom_step
+from .orbit import orbit_angles
 from .u_shell import FIELDS, Settings, candidates, plan
 from .u_shell_export import SAMPLES, ensure_current, export, sample, source_notice
 from .u_shell_report import mm, dims
 from .ui_async_preview import LatestPreviewRenderer
 from .ui_bench import scroll
-from .ui_lifetime import watch
+from .ui_lifetime import finish_exit, watch
 from .ui_navigation import back_link, choice
 from .ui_theme import (WHITE, MUTED, INK, RED, AMBER, GREEN, BLUE, FACE, MONO,
                        auto_scrollbar)
@@ -128,7 +128,10 @@ class ShellPage:
         self.canvas.bind("<ButtonPress-1>",self.press)
         self.canvas.bind("<B1-Motion>",self.move)
         self.canvas.bind("<ButtonRelease-1>",self.release)
-        self.canvas.bind("<MouseWheel>",self.wheel)
+        from .view_controls import Navigation
+        self.navigation=Navigation(self.canvas,self,"zoom",self.schedule,
+            spatial=lambda:self.mode=="solid",enabled=lambda:self.shell is not None,
+            rotate=(self.press,self.move,self.release))
         self.canvas.bind("<Double-Button-1>",self.fit)
         self.canvas.bind("<Key>", self.orbit_key)
 
@@ -496,6 +499,11 @@ class ShellPage:
                 if kind=="progress":
                     self.message(data)
                 else:
+                    if getattr(self,"_exit_after_job",False):
+                        self.busy=False
+                        self.progress.stop()
+                        if finish_exit(self, kind!="error"):
+                            return
                     self.finish(kind,data)
         except Empty:
             pass
@@ -534,7 +542,7 @@ class ShellPage:
     def current(self, request):
         return (request is not None and request == self.request and self.mode == "solid"
                 and request == (self.shell, self.canvas.winfo_width(), self.canvas.winfo_height(),
-                                self.yaw, self.pitch, self.zoom))
+                                self.yaw, self.pitch, self.zoom, self.navigation.offset))
 
     def refine(self, request):
         self.refine_id = None
@@ -591,6 +599,7 @@ class ShellPage:
             self.schedule()
             return
         self.mode=mode
+        self.navigation.clear()
         for key,btn in self.views.items():
             choice(btn,key==mode)
         if mode=="solid":
@@ -603,6 +612,7 @@ class ShellPage:
 
     def fit(self,event=None):
         self.drag = None
+        self.navigation.clear()
         self.yaw,self.pitch,self.zoom=18,49,1
         self.schedule()
 
@@ -614,7 +624,8 @@ class ShellPage:
             self.yaw=(self.yaw+{"Left":-10,"Right":10}.get(name,0))%360
             self.pitch=max(-90,min(90,self.pitch+{"Up":10,"Down":-10}.get(name,0)))
         elif name in ("plus","equal","minus","KP_Add","KP_Subtract"):
-            self.zoom=zoom_step(self.zoom,-1 if name in ("minus","KP_Subtract") else 1)
+            self.navigation.zoom_at(*self.navigation.center(),1/1.13 if name in ("minus","KP_Subtract") else 1.13)
+            return "break"
         elif name=="Home":
             self.fit()
         else:
@@ -630,19 +641,13 @@ class ShellPage:
     def move(self,event):
         if self.drag and self.mode=="solid":
             x,y,yaw,pitch=self.drag
-            self.yaw,self.pitch=orbit_angles(yaw,pitch,event.x-x,event.y-y)
+            self.yaw,self.pitch=orbit_angles(yaw,pitch,event.x-x,event.y-y,sense=-1)
             self.schedule()
 
     def release(self,event):
         if self.drag and self.mode == "solid":
             self.move(event)
         self.drag=None
-
-    def wheel(self,event):
-        if self.mode=="solid":
-            self.zoom=zoom_step(self.zoom,event.delta)
-            self.schedule()
-        return "break"
 
     def schedule(self,event=None,*,immediate=False):
         if immediate:
@@ -668,8 +673,8 @@ class ShellPage:
             self.empty("正在核对工程，请稍候…" if self.busy else self.error)
             return
         if self.mode=="solid":
-            self.detail.configure(text="拖动旋转   /   滚轮缩放   /   双击复位     ·     显示底壳，不含 PCB 和紧固件")
-            request=self.shell,w,h,self.yaw,self.pitch,self.zoom
+            self.detail.configure(text="中键旋转 · Ctrl+中键平移 · 双击中键全图　/　仅底壳")
+            request=self.shell,w,h,self.yaw,self.pitch,self.zoom,self.navigation.offset
             if request==self.request:
                 return
             self.cancel_model()

@@ -168,7 +168,11 @@ def build(w):
     c.bind("<Button-1>",w.press)
     c.bind("<B1-Motion>",w.drag)
     c.bind("<ButtonRelease-1>",w.release)
-    c.bind("<MouseWheel>",w.zoom_iso)
+    from .view_controls import Navigation
+    w.plan_zoom=1.
+    w.navigation=Navigation(c,w,lambda:"iso_zoom" if w.iso else "plan_zoom",w.paint,
+                            spatial=lambda:w.iso,enabled=lambda:bool(w.scene and not w.busy),
+                            rotate=(w.press,w.drag,w.release))
     c.bind("<Double-Button-3>",w.home_iso)
     ttk.Label(center,textvariable=w.legend,style="Muted.TLabel",width=6).pack(fill="x",pady=p(3))
     tree=ttk.Frame(center)

@@ -14,7 +14,7 @@ from .service_layout import suggested_zone
 from .service_project import regions,read_zones
 from .service_report import ACTIONS
 from .ui_trial_preview import TrialPreview
-from .orbit import orbit_angles,zoom_step
+from .orbit import orbit_angles
 
 
 def trial_controls(w):
@@ -86,7 +86,10 @@ def trial_controls(w):
     cv.bind("<ButtonPress-1>",w.begin_orbit)
     cv.bind("<B1-Motion>",w.move_orbit)
     cv.bind("<ButtonRelease-1>",w.end_orbit)
-    cv.bind("<MouseWheel>",w.zoom_orbit)
+    from .view_controls import Navigation
+    w.trial_nav=Navigation(cv,w,"zoom3",w.schedule_3d,normal=1.14,spatial=True,
+                           enabled=lambda:bool(w.job and w.zkey in w.job.trials and not w.zdirty),
+                           rotate=(w.begin_orbit,w.move_orbit,w.end_orbit))
     cv.bind("<Double-Button-3>",lambda e:w.reset_orbit())
     f=line(right,p(4))
     label(f,"拖动旋转　滚轮缩放",side="right")
@@ -329,7 +332,7 @@ class Trials:
 
     def reset_orbit(self):
         self.drag = None
-        self.zoom3=1.14
+        self.trial_nav.clear()
         self.yaw,self.pitch=26.,24.
         self.schedule_3d()
 
@@ -339,12 +342,8 @@ class Trials:
     def move_orbit(self,event):
         if self.drag:
             x,y,a,b=self.drag
-            self.yaw,self.pitch=orbit_angles(a,b,event.x-x,event.y-y)
+            self.yaw,self.pitch=orbit_angles(a,b,event.x-x,event.y-y,sense=-1)
             self.schedule_3d()
-
-    def zoom_orbit(self,event):
-        self.zoom3=zoom_step(self.zoom3,event.delta)
-        self.schedule_3d()
 
     def end_orbit(self, event):
         self.move_orbit(event)
@@ -372,7 +371,7 @@ class Trials:
             return
         triangles=self.job.trials[self.zkey].triangles
         self.trial_preview.show(triangles, (min(1600, width), min(960, height)),
-                                (width/2, height/2), self.px(10), self.yaw, self.pitch, self.zoom3)
+                                (width/2, height/2), self.px(10), self.yaw, self.pitch, self.zoom3, self.trial_nav.offset)
 
     def show_export(self):
         if self.job and self.paths and self.valid_job():
