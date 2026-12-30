@@ -56,3 +56,14 @@ class Submission(unittest.TestCase):
                                     ("main", [repo], ["https://example.org/board-shell-check.git"])]:
             with self.assertRaises(ValueError):
                 validate_destination(branch, fetch, push)
+
+    def test_plan_check_enforces_three_distinct_states_and_matches_packaging(self):
+        m = runpy.run_path(str(CHECK))
+        self.assertEqual(set(m["PLANS"]), {"plan-fit", "plan-hot", "plan-closed"})
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            source = (ROOT/"README.md").read_text(encoding="utf8")
+            (root/"README.md").write_text(source.replace("plan-closed", "wrong"), encoding="utf8")
+            self.assertTrue(any("plan-closed" in s for s in m["materials"](root)))
+            self.assertTrue(list(m["check_plan"]("plan-hot", 3, root)))
+            self.assertTrue(list(m["check_plan"]("plan-fit", 0, root)))

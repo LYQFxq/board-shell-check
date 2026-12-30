@@ -26,6 +26,12 @@ def main():
             return rc
     if sys.argv[1:2] == ["update"]:
         return command(sys.argv[2:],base,DESKTOP_BUILD)
+    if sys.argv[1:2] == ["plan"]:
+        from board_shell.plan_cli import main as plan
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None and hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8", errors="strict")
+        return plan(sys.argv[2:])
     if sys.argv[1:2] == ["adapt"]:
         from board_shell.retro_cli import main as adapt
         return adapt(sys.argv[2:],Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT)

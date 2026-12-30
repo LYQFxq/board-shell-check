@@ -15,6 +15,11 @@ CASES = {
     "test-fit": ("cool --no-change --drop 3 --hot U2 --sink-size 18 12 14 --power 8 --rise 12 --flow 2.4", 0, "9.93"),
     "test-stop": ("bump --drop 3 --frame --avoid 21 21 8 8", 3, "frame.stl"),
 }
+PLANS = {
+    "plan-fit": ("--demo", 0, "trial_only", "1.413"),
+    "plan-hot": ("--demo --power 36", 3, "blocked", "4.725"),
+    "plan-closed": ("--demo --sealed", 4, "measure", "密闭"),
+}
 VIDEO = "docs/演示视频.md"
 
 
@@ -33,6 +38,13 @@ def materials(root):
         yield "README.md 请说明安装步骤、Python 版本和启动命令"
     for name, (args, rc, signal) in CASES.items():
         command = "adapt run --sample " + args + " --output " + name
+        if not any(line.endswith(" " + command) for line in readme.splitlines()):
+            yield f"README.md 缺少受测命令 {name}"
+        if not any(line.startswith("|") and name in line and signal in line and
+                   line.rstrip().endswith(f"| {rc} |") for line in readme.splitlines()):
+            yield f"README.md 缺少 {name} 的预期结果 {signal} 或退出码 {rc}"
+    for name, (args, rc, _, signal) in PLANS.items():
+        command = "run.py plan " + args + " --output " + name
         if not any(line.endswith(" " + command) for line in readme.splitlines()):
             yield f"README.md 缺少受测命令 {name}"
         if not any(line.startswith("|") and name in line and signal in line and
@@ -77,10 +89,58 @@ def check_case(name, code, out):
         yield f"{name} 结果不完整，无法复核 {exc}"
 
 
+def check_plan(name, code, out):
+    try:
+        _, expected, status, _ = PLANS[name]
+        data = json.loads((out/"plan.json").read_bytes())["result"]
+        pieces = {p.name for p in out.glob("*.stl")}
+        if code != expected or data["status"] != status or data["production_ready"]:
+            yield f"{name} 结论、退出码或实物标记与验收表不符"
+        if not (out/"方案对比.html").is_file() or data["physical"] != "pending":
+            yield f"{name} 缺少方案对比报告或误标实测"
+        if name == "plan-fit":
+            first, margin, tall = data["choices"]
+            if (pieces != {"stack-gauge.stl", "spacer-gauge.stl", "support-map.stl"}
+                    or not (out/"待测记录.csv").is_file() or first["travel_mm"] != 2.25
+                    or round(margin["weakest_mm"], 3) != 1.413 or tall["sink_mm"] != 16
+                    or data["heat"]["doubled"]["status"] != "short"):
+                yield "plan-fit 选件或打印资料不符"
+        elif pieces or (out/"试装预检.json").exists():
+            yield f"{name} 受阻或缺条件时不得夹带试件"
+        elif name == "plan-hot" and (data["blockers"] != ["airflow"] or
+                                   round(data["heat"]["nominal"]["margin_m3h"], 3) != -4.725):
+            yield "plan-hot 未正确提示 36 W 有效风量不足"
+        elif name == "plan-closed" and (data["missing"] != ["sealed_test"] or data["heat"]["nominal"]):
+            yield "plan-closed 应停止通风估算并补量密闭工况"
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        yield f"{name} 缺少可复核结果 {exc}"
+
+
+def exercise_plans(root, prefix, folder):
+    for name, (inputs, code, _, _) in PLANS.items():
+        out = Path(folder)/name
+        try:
+            run = subprocess.run([*prefix, "plan", *inputs.split(), "--output", str(out)],
+                                 cwd=root, capture_output=True, timeout=90)
+            problems = list(check_plan(name, run.returncode, out))
+            if not problems:
+                repeat = subprocess.run([*prefix, "plan", "--check", str(out)], cwd=root,
+                                        capture_output=True, timeout=90)
+                if repeat.returncode != code or json.loads(repeat.stdout) != json.loads(run.stdout):
+                    problems.append(f"{name} 复算不一致")
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            yield f"{name} 复算失败 {exc}"
+            continue
+        if not problems:
+            print(f"{name} 退出码 {code}，报告和试件复算一致", flush=True)
+        yield from problems
+
+
 def exercise(root, exe):
     # Never execute command text read from Markdown. Use isolated output for every run.
     prefix = [str(exe.resolve())] if exe else [sys.executable, "-B", "-X", "utf8", "run.py"]
     with tempfile.TemporaryDirectory(prefix="hesun-review-") as folder:
+        yield from exercise_plans(root, prefix, folder)
         for name, (inputs, code, _) in CASES.items():
             out = Path(folder) / name
             try:

@@ -10,7 +10,7 @@
 
 先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
 
-- **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方三个离线案例只用标准库，无需模型、密钥或 EDA。
+- **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方六个自检案例只用标准库，无需模型、密钥或 EDA。
 - **读自己的原生板图**　另装嘉立创 EDA 专业版及其 CLI，选择已保存的工程副本。支持范围与生产包输入见[装配预检说明](docs/v0.14.0-装配预检.md)。确认板图正视方向和安装基准，补齐缺少的尺寸。
 - **桌面端与 MCP**　桌面独立运行。需要接入模型时，按[只读工具说明](docs/合榫-MCP.md)选择独立样例目录。外部模型会接收调用参数与工具结果。
 
@@ -20,7 +20,26 @@ py -3.12 -B -X utf8 scripts/check_submission.py
 py -3.12 -B -X utf8 run.py
 ~~~
 
-第二条会逐个运行下表中高散热片、调低后复查、支架受阻三个案例，核对退出码和文件内容。脚本通过时自身返回 0。需要保留报告可逐条运行下方命令，每次换一个空的输出路径。
+第二条会逐个运行三种安装工况以及高散热片、调低后复查、支架受阻六个案例，核对退出码和文件内容。脚本通过时自身返回 0。需要保留报告可逐条运行下方命令，每次换一个空的输出路径。
+
+## 比较三种安装方案
+
+从源码或支持 plan 命令的便携版运行。样例自制，壳内高 27.3 mm，S2 允许向下移动 4 mm。每侧预留 0.5 mm，偏差 0.2 mm。其他最高件 16.6 mm。取发热 18 W、允许空气温升 10 K、假设有效风量 6 m³/h。
+
+~~~powershell
+py -3.12 -B -X utf8 run.py plan --demo --output plan-fit
+py -3.12 -B -X utf8 run.py plan --demo --power 36 --output plan-hot
+py -3.12 -B -X utf8 run.py plan --demo --sealed --output plan-closed
+py -3.12 -B -X utf8 run.py plan --check plan-fit
+~~~
+
+| 验收目标 | 预期结果 | 返回码 |
+|---|---|---|
+| 同一支架比较三种选法 | plan-fit 少改动下移 2.25 mm，留余量方案最小余量约 1.413 mm，最高裸片 16 mm。所选方案另存三件 STL | 0 |
+| 功耗翻倍 | plan-hot 36 W 时有效风量还差约 4.725 m³/h，保留比较记录，不出试件 | 3 |
+| 密闭盒 | plan-closed 停止套用通风公式，提示补做密闭实测，不出试件 | 4 |
+
+打开方案对比.html，核对孔位、上下间隙和风量。定位试片的自由支点观察孔按头径开设，用于目视对照。量块只表示高度。复算命令重新生成并检查记录、报告与试件内容。返回码 2 表示输入有误，3 表示方案受阻，4 表示需要补量或没有形成可复核的试件。只读命令与试装说明见[方案对比](docs/v0.15.0-方案对比.md)。
 
 ## 逐项体验
 
