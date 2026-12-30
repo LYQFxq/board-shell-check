@@ -1,6 +1,28 @@
 # 合榫
 
-把新板装进旧壳之前，先检查孔位、接口、隔套公差和散热空间。
+#嘉立创EDA AI生态热身赛
+
+**换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
+
+[目标验收表](#目标验收表) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
+
+## 安装与运行
+
+先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
+
+- **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方三个离线案例只用标准库，无需模型、密钥或 EDA。
+- **读自己的原生板图**　另装嘉立创 EDA 专业版及其 CLI，选择已保存的工程副本。支持范围与生产包输入见[装配预检说明](docs/v0.14.0-装配预检.md)。确认板图正视方向和安装基准，补齐缺少的尺寸。
+- **桌面端与 MCP**　桌面独立运行。需要接入模型时，按[只读工具说明](docs/合榫-MCP.md)选择独立样例目录。外部模型会接收调用参数与工具结果。
+
+~~~powershell
+py -3.12 --version
+py -3.12 -B -X utf8 scripts/check_submission.py
+py -3.12 -B -X utf8 run.py
+~~~
+
+第二条会逐个运行下表中高散热片、调低后复查、支架受阻三个案例，核对退出码和文件内容。脚本通过时自身返回 0。需要保留报告可逐条运行下方命令，每次换一个空的输出路径。
+
+## 逐项体验
 
 本地试用版原名「板壳校核」。完整解压后双击 `启动合榫.cmd`。为兼容已有快捷方式和更新，主程序文件名仍为 `板壳校核.exe`，旧工程和复核记录可以继续使用。
 
@@ -18,8 +40,6 @@
 
 **0.11.1 · Windows x64**　[下载上一版便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/windows/BoardShellCheck-0.11.1.zip)　[操控与隔套试装](docs/v0.11.1-操控与隔套试装.md)
 
-#嘉立创EDA AI生态热身赛
-
 **一块板换进旧监控壳，能少改几根柱？** 先用嘉立创工程和配套模型核对孔位、安装高度与背面引脚，再比较不同隔套、加强筋避让、散热片空间和整机风量。保留原工程，另存试件。
 
 双击 **试用隔套公差.cmd**，点 **隔套对比**。同样三档库存，只考虑高度偏差时选中 4.1 mm，叠加定位和散热片高度偏差后全部排除。查看隔套高度区间，或在风冷页试用更矮的散热片再复核。结果只作试装参考，须另测实物温升。
@@ -34,7 +54,7 @@
 
 ### 目标验收表
 
-在便携包目录用 PowerShell 运行下列命令。源码环境使用 Windows Python 3.12（含 Tk），把 `./BoardShellCLI.exe` 换成 `python -B run.py`。试验均用包内上盖，无需 EDA。输出目录必须是新目录。
+从源码复制以下命令时，把 `./BoardShellCLI.exe` 换成 `py -3.12 -B -X utf8 run.py`。便携版在 BoardShellCLI.exe 所在目录直接运行。试验均用包内上盖，无需 EDA。输出目录必须尚未创建。
 
 ```powershell
 ./BoardShellCLI.exe adapt run --sample cool --no-change --drop 3 --hot U2 --sink-size 18 12 22 --power 8 --rise 12 --flow 1 --output test-hot
@@ -197,19 +217,20 @@
 
 Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用于构建。requirements-build.txt 固定了构建环境和两项资源验证工具的版本。Pillow 和 pefile 仅供开发时检查 ICO 与 EXE，不随成品程序使用。嘉立创 EDA 专业版另行安装。直接运行源码时从独立源项目根执行下列命令，首行会打开界面。
 
-    python -B -X utf8 run.py
-    python -B -X utf8 -m unittest discover -s tests -v
-    python -B -X utf8 -m unittest -v experiments.wiring.test_build
+    $env:PYTHONPATH = (Resolve-Path .\src).Path
+    py -3.12 -B -X utf8 run.py
+    py -3.12 -B -X utf8 -m unittest discover -s tests -v
+    py -3.12 -B -X utf8 -m unittest -v experiments.wiring.test_build
     node --test --test-reporter=tap tests/test_eda_adapter.mjs tests/test_integrity63_adapter.mjs experiments/wiring/test_route.cjs
-    python -m pip install -r requirements-build.txt
-    ./build.ps1 -Python python -DistPath dist-v0120 -WorkPath build-v0120
+    py -3.12 -m pip install -r requirements-build.txt
+    ./build.ps1 -Python (py -3.12 -c "import sys;print(sys.executable)") -DistPath dist-local -WorkPath build-local
 
 ## 复核程序联动
 
 从本目录运行以下命令。第二条需要真实的本机 EDA，按本机安装位置修改路径。使用新目录以保留旧结果。另存选择器使用测试目录，其余输入从样件副本读取。
 
-    python -B -X utf8 scripts/check_widget_logic_v040.py --output work/offline-check.json
-    python -B -X utf8 scripts/check_native_flow_v040.py --cli "E:/电脑软件/lceda-pro/lceda-pro.exe" --output work/native-check
+    py -3.12 -B -X utf8 scripts/check_widget_logic_v040.py --output work/offline-check.json
+    py -3.12 -B -X utf8 scripts/check_native_flow_v040.py --cli "X:/path/to/lceda-pro.exe" --output work/native-check
 
 前者采用已验证的 PCB 字段，后者从清单到配对与重检都调用真实 EDA。两者保持 Tk 窗口隐藏。原生测试目录内的 private-runtime 保存本机诊断数据，分享时只取核对后的摘要。
 

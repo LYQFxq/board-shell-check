@@ -1,0 +1,116 @@
+"""Offline review of the material shipped with the independent contest project."""
+import argparse
+import hashlib
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+import sys
+
+TOPIC = "#嘉立创EDA AI生态热身赛"
+
+
+CASES = {
+    "test-hot": ("cool --no-change --drop 3 --hot U2 --sink-size 18 12 22 --power 8 --rise 12 --flow 1", 3, "15.9"),
+    "test-fit": ("cool --no-change --drop 3 --hot U2 --sink-size 18 12 14 --power 8 --rise 12 --flow 2.4", 0, "9.93"),
+    "test-stop": ("bump --drop 3 --frame --avoid 21 21 8 8", 3, "frame.stl"),
+}
+VIDEO = "docs/演示视频.md"
+
+
+def read(root, name):
+    path = root / name
+    return path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+
+
+def materials(root):
+    readme = read(root, "README.md")
+    if TOPIC not in map(str.strip, readme.splitlines()):
+        yield f"README.md 请单独一行写全 {TOPIC}"
+    if "目标验收表" not in readme or "预期结果" not in readme:
+        yield "README.md 缺少目标验收表或预期结果"
+    if not all(word in readme for word in ("安装", "Python 3.12", "run.py")):
+        yield "README.md 请说明安装步骤、Python 版本和启动命令"
+    for name, (args, rc, signal) in CASES.items():
+        command = "adapt run --sample " + args + " --output " + name
+        if not any(line.endswith(" " + command) for line in readme.splitlines()):
+            yield f"README.md 缺少受测命令 {name}"
+        if not any(line.startswith("|") and name in line and signal in line and
+                   line.rstrip().endswith(f"| {rc} |") for line in readme.splitlines()):
+            yield f"README.md 缺少 {name} 的预期结果 {signal} 或退出码 {rc}"
+    clip = read(root, VIDEO)
+    if VIDEO not in readme or TOPIC not in map(str.strip, clip.splitlines()):
+        yield f"请在 README.md 链接 {VIDEO}，在演示视频简介中写全 {TOPIC}"
+    for label in ("场景", "操作", "结果", "异常", "限制", "复现"):
+        if label not in clip:
+            yield f"{VIDEO} 需要说明{label}"
+
+
+def check_case(name, code, out):
+    expected = CASES[name][1]
+    if code != expected:
+        yield f"{name} 退出码 {code}，预期 {expected}"
+        return
+    try:
+        report = json.loads((out / "retrofit.json").read_bytes())
+        page = (out / "换板报告.html").read_bytes()
+        if not page or hashlib.sha256(page).hexdigest() != report["files"]["换板报告.html"]:
+            yield f"{name} 报告缺失或不匹配"
+        if report["physical"] != "pending":
+            yield f"{name} 样例未做实物验证"
+        if name == "test-hot":
+            if (report["air"]["status"] != "short" or report["sink"]["height_mm"] != 15.9
+                    or set(report["readiness"]["blockers"]) != {"sink", "flow"}
+                    or (out / "sink-gauge.stl").exists()):
+                yield f"{name} 应同时拦住高度与风量，并撤下散热片试件"
+        elif name == "test-fit":
+            if (report["readiness"]["blockers"] or report["sink"]["rotation"] != 90
+                    or report["air"]["status"] != "estimate"
+                    or round(report["air"]["estimated_rise_k"], 2) != 9.93
+                    or (out / "sink-gauge.stl").stat().st_size <= 84):
+                yield f"{name} 应转 90°、估算 9.93 K 并输出试件"
+        elif name == "test-stop":
+            if (report["decision"] != "noframe" or "支座 1" not in report["frame"]["reason"]
+                    or (out / "frame.stl").exists()):
+                yield f"{name} 应提示支座 1 受阻，禁止生成支架"
+    except (OSError, KeyError, ValueError, TypeError) as exc:
+        yield f"{name} 结果不完整，无法复核 {exc}"
+
+
+def exercise(root, exe):
+    # Never execute command text read from Markdown. Use isolated output for every run.
+    prefix = [str(exe.resolve())] if exe else [sys.executable, "-B", "-X", "utf8", "run.py"]
+    with tempfile.TemporaryDirectory(prefix="hesun-review-") as folder:
+        for name, (inputs, code, _) in CASES.items():
+            out = Path(folder) / name
+            try:
+                result = subprocess.run([*prefix, "adapt", "run", "--sample", *inputs.split(),
+                                         "--output", str(out)], cwd=root, capture_output=True, timeout=180)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                yield f"{name} 运行失败 {exc}"
+                continue
+            problems = list(check_case(name, result.returncode, out))
+            if not problems:
+                print(f"{name} 退出码 {code}，结果文件符合目标验收表", flush=True)
+            yield from problems
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--materials-only", action="store_true")
+    parser.add_argument("--exe", type=Path, help="用便携版的 BoardShellCLI.exe 复核")
+    args = parser.parse_args()
+    errors = list(materials(args.root))
+    if not args.materials_only and not errors:
+        errors.extend(exercise(args.root.resolve(), args.exe))
+    for error in errors:
+        print(error, file=sys.stderr)
+    if errors:
+        return 1
+    print("README、验收条目及演示说明格式通过。实物、播放和评审状态须另验。")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
