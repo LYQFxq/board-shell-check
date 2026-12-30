@@ -24,13 +24,39 @@ class Submission(unittest.TestCase):
         import json
         from unittest.mock import patch
         with patch.object(sys, "path", [str(ROOT/"scripts"), str(ROOT/"src"), *sys.path]):
-            from regression_v040 import CASES as suite
             from verify_reports_v040 import verify_one
             from board_shell import __version__ as writer
 
         def read(path):
             return json.loads(path.read_text("utf-8-sig"))
 
+        # Pin the independent target table. Changing the generator must never
+        # silently change what the submission tests count as a successful run.
+        def stl(case, status, model="normal-binary", assembly="normal"):
+            return (case, "control-board-family/normal/ControlInterface5V.eprj3",
+                    f"stl-original/{model}.stl", f"control-enclosure/assembly-{assembly}.json", status)
+
+        suite = [
+            stl("01-normal-binary", "pass"),
+            stl("02-normal-ascii", "pass", "normal-ascii"),
+            stl("03-h3-plus2", "fail", "h3-plus2x-binary"),
+            stl("04-narrow-right", "fail", "narrow-right-binary"),
+            stl("05-coarse", "incomplete", "coarse8-binary"),
+            stl("06-h3-nonround", "incomplete", "h3-nonround-inner-binary"),
+            stl("07-boundary-plus0p3", "incomplete", "h3-plus0p3x-binary"),
+            stl("08-low-lid", "fail", assembly="low-lid"),
+            stl("09-bad-opening", "fail", assembly="bad-opening"),
+            stl("10-missing-height", "incomplete", assembly="missing-height"),
+            stl("11-right-v-notch", "fail", "right-v-notch-binary"),
+            stl("12-pillar", "fail", assembly="pillar"),
+            stl("13-rib", "fail", assembly="rib"),
+            stl("14-rib-tight", "fail", assembly="rib-tight"),
+            stl("15-rib-clear", "pass", assembly="rib-clear"),
+            stl("16-rib-unknown", "incomplete", assembly="rib-unknown"),
+            ("17-dxf-normal", "baseline/四孔测试.eprj3", "panels/normal.dxf", None, "pass"),
+            ("18-dxf-h3", "h3-offset/四孔测试.eprj3", "panels/normal.dxf", None, "fail"),
+            ("19-dxf-edge", "baseline/四孔测试.eprj3", "panels/narrow.dxf", None, "fail"),
+        ]
         base = ROOT/"evidence/v0.4.0-native-regression"
         summary = read(base/"regression-summary.json")
         self.assertEqual((summary["version"], summary["mode"], summary["status"]),
