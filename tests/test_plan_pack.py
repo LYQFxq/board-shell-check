@@ -83,3 +83,27 @@ class PrintPlan(unittest.TestCase):
                 (folder/"旧件.stl").write_bytes(b"foreign")
                 with self.assertRaises(ValidationError):
                     replay_plan(folder)
+
+    def test_layer_fit_uses_the_selected_parts_and_never_promises_machine_accuracy(self):
+        from board_shell.plan_pack import export_plan, replay_plan
+        job, moves, other = demo_job()
+        with TemporaryDirectory() as d:
+            for goal, label in (("cooling","组件量块 19.9 mm"), ("margin","组件量块 16.6 mm")):
+                folder=Path(d)/goal
+                export_plan(job, moves, folder, other_height=other, goal=goal)
+                html=(folder/"方案对比.html").read_text("utf8")
+                self.assertIn("等层高预查",html)
+                self.assertIn(label,html)
+                if goal=="cooling":
+                    self.assertIn("99 层为 19.8 mm",html)
+                    self.assertIn("100 层为 20 mm",html)
+                    self.assertIn("0.1 mm 时恰为 199 层",html)
+                    self.assertIn("偏矮会高估上方空间",html)
+                else:
+                    self.assertIn("83 层",html)
+                    self.assertNotIn("偏矮会高估上方空间",html)
+                self.assertIn("卡尺",html)
+                replay_plan(folder)
+            stopped=Path(d)/"no-trial"
+            export_plan(job,moves,stopped,other_height=other,sealed=True)
+            self.assertNotIn("等层高预查",(stopped/"方案对比.html").read_text("utf8"))

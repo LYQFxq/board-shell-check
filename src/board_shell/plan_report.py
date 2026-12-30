@@ -200,6 +200,30 @@ def _record(r, job):
 <script id="settings" type="application/json">{_compact_json(settings)}</script><script>{_TOOL}</script>"""
 
 
+def _layers(job, result):
+    """Illustrate layer rounding. Actual toolpath and print height remain unknown."""
+    from .prescreen import um
+    choice = next(c for c in result["choices"] if c["goal"] == result["selected"])
+    parts = (("定位试片", job.dims["thickness"]), ("架高量块", choice["height_mm"]),
+             ("组件量块", choice["stack_mm"]))
+    lines = []
+    for label, value in parts:
+        h = um(value, label, positive=True)
+        layers, remainder = divmod(h, 200)
+        size = f"{label} {h/1000:g} mm"
+        if not remainder:
+            lines.append(f"<li>{size}，共 {layers} 层。</li>")
+            continue
+        warning = ("量块偏矮会高估上方空间。" if label == "组件量块" else
+                   "层数取整会改变试装间隙。")
+        fine = f"首层与后续层均为 0.1 mm 时恰为 {h//100} 层。" if not h % 100 else ""
+        lines.append(f'<li class="warn">{size} 无法整层表示。{layers} 层为 {layers/5:g} mm，'
+                     f'{layers+1} 层为 {(layers+1)/5:g} mm。{warning}{fine}</li>')
+    return ("<h3>等层高预查</h3><p>以首层与后续层均为 0.2 mm、试件平放为例。</p><ul>"
+            + "".join(lines) + "</ul><p>实际层高与层数请看切片预览。打印后用卡尺复量，"
+            "偏差接近预留时不能凭量块判断能否装下。</p>")
+
+
 def page(job, r, files):
     status = STATUS[r["status"]] if not r["gauge_note"] else "仅供复量"
     source = "演示数据，风量为假设。" if job.plate.source == "演示板" else ""
@@ -220,6 +244,7 @@ def page(job, r, files):
                  '<a href="spacer-gauge.stl" download>架高量块</a>底面 12 × 12，'
                  '<a href="stack-gauge.stl" download>组件量块</a>底面 16 × 10。'
                  '量块只模拟高度。试片只供断电对照，禁止按观察孔钻孔。</p>']
+        text.append(_layers(job, r))
     if "支点纸样.html" in files:
         text.append('<p><a href="支点纸样.html">打开原尺寸纸样</a>　先量 50 mm 校准线。</p>')
     text += ['<p><a href="原始预检.json" download>原始预检</a>　<a href="plan.json" download>计算记录</a>']
