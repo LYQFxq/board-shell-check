@@ -4,11 +4,23 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.16.0**　[装入检查与温升对照](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [公开仓库与最新便携包](https://github.com/LYQFxq/board-shell-check)
+**0.16.1**　[操作说明](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [公开仓库与最新便携包](https://github.com/LYQFxq/board-shell-check) · [免安装试装样例（223 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/69e272ef5bb14858e08fc68bd9af6cf596850ad1/%E5%90%88%E6%A6%AB-0.16.0-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip)
 
-在「方案对比」里点「检查装入」，切到「合盖练习」。折边在 0.325 mm 的行程内碰到接口，到终点却有 3.977 mm 间隙。对照原状和试改，由人确认后另存局部图。再切到「温升对照」，查看改造后平均温升下降、第二轮仍超目标的例子。以上为模拟数据。软件不内置模型服务，原有 MCP 只读。
+本次修正了反复另存、导入和导出后，已关闭的试装页面仍可能被后台任务引用的问题。保留 0.16.0 的计算方法和记录格式。
 
-**上一版 0.15.1**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1.zip) · [九组试装和四孔复查（免安装，约 175 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip) · [缩放实测与发布验证](docs/v0.15.1-视图缩放.md)
+**盖子就位时还剩 3.977 mm，为什么盖不上？** 打开「方案对比 → 试跑三种方案 → 检查装入 → 合盖练习」，点「定位首触」。折边会在下降到 25.698 mm 时碰到 J1，接触只持续 0.325 mm。点「看试改」，对比折边缩短 2.7 mm 后的间隙。只有人工确认才另存局部复查图。
+
+**改后平均温升降了，还有哪一轮超标？** 切到「温升对照 → 载入练习」。三轮空气温升平均值从 12 K 降至 8.67 K，B2 仍达 11 K，高于 10 K 的练习目标。下方是 0.16.0 便携版截图，标注数值来自模拟练习，尚无实物结论。
+
+| 合盖时折边碰到接口 | 温升对照保留每一轮的读数 |
+| --- | --- |
+| [![折边与 J1 第一次接触](docs/v0.16.0/lid-contact.png)](docs/v0.16.0/lid-contact.png) | [![六轮原始读数与空气温升超限项](docs/v0.16.0/heat.png)](docs/v0.16.0/heat.png) |
+
+只想试一下，先解压免安装样例，打开 **先看这里.html → 装入与温升**。网页支持拖动行程、对比试改和下载两种空表。用自己的尺寸和读数时请打开桌面版。两项功能均可本地运行，MCP 保持只读。
+
+**0.16.0**　[首版装入与温升便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/69e272ef5bb14858e08fc68bd9af6cf596850ad1/%E5%90%88%E6%A6%AB-0.16.0.zip)。频繁保存、导出后再切换方案的用户请用 0.16.1。
+
+**0.15.1**　[缩放实测与发布验证](docs/v0.15.1-视图缩放.md) · [历史便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1.zip) · [历史试装样例](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip)
 
 想先看一个反例，解压试装样例，打开「先看这里.html」并点「四孔复查」。四个安装孔和二十个开窗中心都没动，开窗加宽 0.10 mm 后，原支点还能沿用吗？
 

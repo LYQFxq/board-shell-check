@@ -620,7 +620,7 @@ class Precheck:
                 q.put((False,str(err) or "读写失败，请核对文件和目录权限。"))
 
         def poll():
-            nonlocal elapsed
+            nonlocal elapsed, poll
             try:
                 ok,result=q.get_nowait()
             except Empty:
@@ -630,6 +630,10 @@ class Precheck:
                     progress.configure(text=f"{title}　已用 {seconds} 秒")
                 self.poll_id=self.root.after(32,poll)
                 return
+            # The retry closure refers to itself and owns the completion
+            # callback. Break the cycle on the Tk thread, even for errors,
+            # so later workers cannot collect a closed panel's variables.
+            poll = None
             self.poll_id=None
             shade.grab_release()
             shade.destroy()

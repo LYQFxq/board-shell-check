@@ -58,6 +58,56 @@ class FieldUI(unittest.TestCase):
         self.wait(lambda: pg.field and pg.field.active == key)
         return pg.field, pg.field.panel
 
+    def test_finished_file_operations_release_both_panels_before_worker_gc(self):
+        import gc
+        import weakref
+
+        station, pane = self.enter()
+        self.wait(lambda: pane.result)
+        # If either panel depends on cyclic collection, a later background
+        # calculation can become the thread that finalizes its Tk variables.
+        enabled = gc.isenabled()
+        gc.disable()
+        try:
+            with TemporaryDirectory() as td:
+                root = Path(td)
+                station.save(root/"装入.json")
+                self.wait(lambda: (root/"装入.json").is_file())
+                station.load(root/"装入.json")
+                self.wait(lambda: pane.result)
+                original = (root/"装入.json").read_bytes()
+                station.save(root/"装入.json")
+                self.wait(lambda: not self.pg.busy)
+                self.assertEqual((root/"装入.json").read_bytes(), original)
+                station.export(root)
+                self.wait(lambda: pane.last)
+                station.tabs["heat"].invoke()
+                heat = station.panel
+                station.save(root/"温升.csv")
+                self.wait(lambda: (root/"温升.csv").is_file())
+                station.load(root/"温升.csv")
+                self.wait(lambda: heat.result)
+                station.export(root)
+                self.wait(lambda: heat.last)
+                saved = heat.last
+                (root/"错表.csv").write_text("unrelated", encoding="utf8")
+                station.load(root/"错表.csv")
+                self.wait(lambda: not self.pg.busy)
+                self.assertEqual(heat.last, saved)
+                probes = {name: weakref.ref(item) for name, item in (
+                    ("装入", pane), ("温升", heat), ("装入行程", pane.stroke),
+                    ("测温读数", heat.cells["A1"]["ambient"]))}
+                station.back.invoke()
+                del station, pane, heat
+                self.root.update()
+                self.assertIsNone(self.pg.field)
+                self.assertEqual([k for k, r in probes.items() if r() is not None], [])
+        finally:
+            # Tk objects left by a regression must be collected on this thread.
+            if enabled:
+                gc.enable()
+            gc.collect()
+
     def test_selected_plan_is_preserved_and_edits_invalidate_the_trial(self):
         station, pane = self.enter()
         original = self.pg.job()

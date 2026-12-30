@@ -53,6 +53,11 @@ Copy-Item -LiteralPath 'docs/v0.15.0-方案对比.md' -Destination $runtimeDocs 
 Copy-Item -LiteralPath 'docs/v0.15.0-发布验证.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.15.1-视图缩放.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.16.0-装入与温升.md' -Destination $runtimeDocs -Force
+$fieldScreens = Join-Path $runtimeDocs 'v0.16.0'
+New-Item -ItemType Directory -Path $fieldScreens -Force | Out-Null
+foreach ($screen in @('lid-contact.png', 'lid-clear.png', 'heat.png')) {
+    Copy-Item -LiteralPath (Join-Path 'docs/v0.16.0' $screen) -Destination $fieldScreens -Force
+}
 & $Python -I -B -X utf8 'scripts/build_trial_examples.py' --field-dir (Join-Path $sampleTarget '装入与温升')
 if ($LASTEXITCODE -ne 0) { throw 'Field exercises failed' }
 Copy-Item -LiteralPath 'docs/合榫-MCP.md' -Destination $runtimeDocs -Force
