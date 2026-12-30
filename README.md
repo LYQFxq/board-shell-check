@@ -4,11 +4,15 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.15.1 · 密集板图**　[缩放与复位实测](docs/v0.15.1-视图缩放.md) · [获取发布版本](https://github.com/LYQFxq/board-shell-check)。方案对比页在密集概览时分组绘孔，回全图时从原坐标重画。用合成的 500 孔板可以独立复测。装配求解和散热条件沿用 0.15.0。
+**0.15.1**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1.zip) · [九组试装和四孔复查（免安装，约 175 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip) · [缩放实测与发布验证](docs/v0.15.1-视图缩放.md)
 
-**0.15.0 演示与配套下载**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/e39559c560be557b7f4ca39773fc7f34b794504a/%E5%90%88%E6%A6%AB-0.15.0.zip) · [演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
+想先看一个反例，解压试装样例，打开「先看这里.html」并点「四孔复查」。四个安装孔和二十个开窗中心都没动，开窗加宽 0.10 mm 后，原支点还能沿用吗？
 
-[发布验证与更新说明](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
+本次改进方案对比页的密集板图缩放与全图复位。装配和散热算例沿用 0.15.0。
+
+**0.15.0 演示与配套资料**　[演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
+
+[0.15.0 验证记录](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
 
 [目标验收表](#目标验收表) · [两页 A4 实测卡](https://raw.githubusercontent.com/LYQFxq/board-shell-check/d89bf44962fed6c7d5bfdff2aa8f893fe296cae0/%E5%90%88%E6%A6%AB-0.15.0-%E5%AE%9E%E6%B5%8B%E5%8D%A1.pdf) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
 
