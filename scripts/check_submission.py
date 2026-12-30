@@ -2,10 +2,12 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 TOPIC = "#嘉立创EDA AI生态热身赛"
 
@@ -26,6 +28,28 @@ VIDEO = "docs/演示视频.md"
 def read(root, name):
     path = root / name
     return path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+
+
+def has_video_link(text):
+    # Offline format check only. Playback and visibility need a separate review.
+    for url in re.findall(r"(?<!!)\[[^\]\n]+\]\((https://[^\s)]+)\)", text):
+        try:
+            target = urlsplit(url)
+            host = target.hostname or ""
+        except ValueError:
+            continue
+        if ("." not in host or target.username is not None or
+                host in {"example.com", "example.net", "example.org", "127.0.0.1"} or
+                host.endswith((".local", ".localhost", ".invalid", ".test"))):
+            continue
+        path = target.path.strip("/")
+        if (path.lower().endswith((".mp4", ".webm", ".mov")) or
+                (host in {"www.bilibili.com", "bilibili.com", "www.douyin.com"} and
+                 path.startswith("video/") and len(path) > 6) or
+                (host in {"b23.tv", "v.douyin.com", "youtu.be"} and path) or
+                (host in {"www.youtube.com", "youtube.com"} and path == "watch" and "v=" in target.query)):
+            return True
+    return False
 
 
 def materials(root):
@@ -53,6 +77,8 @@ def materials(root):
     clip = read(root, VIDEO)
     if VIDEO not in readme or TOPIC not in map(str.strip, clip.splitlines()):
         yield f"请在 README.md 链接 {VIDEO}，在演示视频简介中写全 {TOPIC}"
+    if not has_video_link(clip):
+        yield f"{VIDEO} 缺少演示视频链接，请提供可播放的 HTTPS 视频或发布页"
     for label in ("场景", "操作", "结果", "异常", "限制", "复现"):
         if label not in clip:
             yield f"{VIDEO} 需要说明{label}"

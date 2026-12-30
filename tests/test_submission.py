@@ -84,3 +84,21 @@ class Submission(unittest.TestCase):
             info["result"]["changes_review"]["fixed"] = []
             path.write_text(json.dumps(info), encoding="utf8")
             self.assertTrue(any("复核" in p for p in check()))
+
+    def test_video_needs_a_real_link_in_its_description(self):
+        materials = runpy.run_path(str(CHECK))["materials"]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root/"README.md").write_bytes((ROOT/"README.md").read_bytes())
+            (root/"docs").mkdir()
+            description = root/"docs"/"演示视频.md"
+            def issues(link):
+                description.write_text(TOPIC+"\n场景 操作 结果 异常 限制 复现\n"+link+"\n", encoding="utf8")
+                return list(materials(root))
+            for link in ("稍后补上", "[演示视频](../video.mp4)", "[封面](https://github.com/x/f.jpg)",
+                         "[演示视频](https://localhost/x.mp4)", "[演示视频](https://example.com/soon.mp4)",
+                         "[演示视频](https://github.com/x/README.md)"):
+                self.assertTrue(any("视频链接" in s for s in issues(link)), link)
+            for link in ("[演示视频](https://www.bilibili.com/video/BVabc1234567/)",
+                         "[演示视频](https://raw.githubusercontent.com/a/b/c/d.mp4)"):
+                self.assertEqual(issues(link), [], link)
