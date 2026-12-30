@@ -202,12 +202,19 @@ def validate_outline(points):
     area2 = 2 * _signed_area(pts)
     if abs(area2) <= 1e-8:
         raise ValidationError("PCB 板框面积为零或退化。请使用有效闭合板框。")
-    for i in range(n):
-        for j in range(i + 1, n):
-            if j == i + 1 or (i == 0 and j == n - 1):
+    # Only compare segments that overlap in both projections. Keep the
+    # endpoint tolerance of _segments_meet on both axes, including tangencies.
+    spans = sorted((min(a[0], b[0]), max(a[0], b[0]), min(a[1], b[1]), max(a[1], b[1]), k)
+                   for k, (a, b) in enumerate(zip(pts, pts[1:])))
+    active = []
+    for x0, x1, y0, y1, i in spans:
+        active = [item for item in active if item[0] + 1e-7 >= x0]
+        for _, low, high, j in active:
+            if high + 1e-7 < y0 or y1 + 1e-7 < low or abs(i - j) in (1, n - 1):
                 continue
             if _segments_meet(pts[i], pts[i + 1], pts[j], pts[j + 1]):
                 raise ValidationError("PCB 板框自交或重叠。请在 EDA 中修复后保存。")
+        active.append((x1, y0, y1, i))
     return pts
 
 

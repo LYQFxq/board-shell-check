@@ -5,6 +5,7 @@ Only explicitly sourced local package envelopes participate. This module never
 recognises shapes from STL or assumes a component is a point.
 """
 import math
+from functools import lru_cache
 
 from .core import (ValidationError, _distance_segment, _inside_polygon, _number,
                    _xy, transform_point, validate_outline)
@@ -116,6 +117,48 @@ def _through_inside(a, b, low, high):
             if stop <= start:
                 return False
     return True
+
+
+@lru_cache(maxsize=4)
+def _edge_runs(outline):
+    """Index the unaltered edges of the few boards in the active motion study."""
+    edges = tuple(_edges(outline))
+    runs = []
+    for i in range(0, len(edges), 8):
+        batch = edges[i:i + 8]
+        xs, ys = zip(*(tuple(a for a, _ in batch) + (batch[-1][1],)))
+        runs.append((min(xs), min(ys), max(xs), max(ys), batch))
+    xs, ys = zip(*outline)
+    return (min(xs), min(ys), max(xs), max(ys)), runs
+
+
+def _rectangle_gap(rect, outline):
+    """Exact XY gap for a box against an immutable board, including concave notches."""
+    if len(outline) < 64:
+        return _rectangle_polygon(rect, outline)[1]
+    (x0, y0, x1, y1), runs = _edge_runs(outline)
+    low, high = rect[0], rect[2]
+    left, bottom = low
+    right, top = high
+    cx, cy = (left + right) / 2, (bottom + top) / 2
+    if (x0 - EPS <= cx <= x1 + EPS and y0 - EPS <= cy <= y1 + EPS
+            and _inside_polygon((cx, cy), outline)):
+        return 0.
+    # Separation of two enclosing rectangles bounds every distance in a batch
+    # from below. A skipped batch can neither touch the box nor improve best.
+    order = [(math.hypot(max(0., left-xmax, xmin-right), max(0., bottom-ymax, ymin-top)), i)
+             for i, (xmin, ymin, xmax, ymax, _) in enumerate(runs)]
+    sides = tuple(_edges(rect))
+    best = math.inf
+    for lower, i in sorted(order):
+        if lower > best + EPS:
+            break
+        for a, b in runs[i][-1]:
+            if lower == 0. and _through_inside(a, b, low, high):
+                return 0.
+            best = min(best, min(_distance_segment(p, a, b) for p in rect),
+                       min(_distance_segment(a, c, d) for c, d in sides))
+    return best
 
 
 def _rectangle_polygon(rect, points):

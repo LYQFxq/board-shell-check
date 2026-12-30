@@ -6,7 +6,7 @@ from functools import lru_cache
 import math
 
 from .core import ValidationError, validate_outline
-from .obstacles import _rectangle_polygon
+from .obstacles import _rectangle_gap
 
 EPS = 1e-8
 GROUPS = {"board": "随板件", "fixed": "壳内固定件", "lid": "随盖件"}
@@ -94,7 +94,7 @@ def _rim(points):
 
 @lru_cache(maxsize=128)
 def _planar(points, outline):
-    return _rectangle_polygon(points, outline)[1]
+    return _rectangle_gap(points, outline)
 
 
 def _sweep(scene):
