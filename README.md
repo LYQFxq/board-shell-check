@@ -14,7 +14,7 @@
 
 [0.15.0 验证记录](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
 
-[目标验收表](#目标验收表) · [两页 A4 实测卡](https://raw.githubusercontent.com/LYQFxq/board-shell-check/d89bf44962fed6c7d5bfdff2aa8f893fe296cae0/%E5%90%88%E6%A6%AB-0.15.0-%E5%AE%9E%E6%B5%8B%E5%8D%A1.pdf) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
+[装入与温升验收表](#装入与温升验收表) · [目标验收表](#目标验收表) · [两页 A4 实测卡](https://raw.githubusercontent.com/LYQFxq/board-shell-check/d89bf44962fed6c7d5bfdff2aa8f893fe296cae0/%E5%90%88%E6%A6%AB-0.15.0-%E5%AE%9E%E6%B5%8B%E5%8D%A1.pdf) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
 
 ## 安装与运行
 
@@ -22,7 +22,7 @@
 
 **从源码运行时**，先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
 
-- **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方八个自检案例只用标准库，无需模型、密钥或 EDA。
+- **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方十五个自检案例只用标准库，无需模型、密钥或 EDA。
 - **读自己的原生板图**　另装嘉立创 EDA 专业版及其 CLI，选择已保存的工程副本。支持范围与生产包输入见[装配预检说明](docs/v0.14.0-装配预检.md)。确认板图正视方向和安装基准，补齐缺少的尺寸。
 - **桌面端与 MCP**　桌面独立运行。需要接入模型时，按[只读工具说明](docs/合榫-MCP.md)选择独立样例目录。外部模型会接收调用参数与工具结果。
 
@@ -32,7 +32,7 @@ py -3.12 -B -X utf8 scripts/check_submission.py
 py -3.12 -B -X utf8 run.py
 ~~~
 
-第二条检查三种安装工况和五个换板样例，核对退出码和文件内容。支架另做三次复查，原件通过、改动副本拒绝、原件再次通过，退出码依次为 0、2、0。同时会用样例做 [16 次 MCP 连续提问](docs/合榫-MCP.md#独立核对安装方案的-16-次连续提问)，含 6 次应拒绝的输入，全程无需模型。脚本通过时自身返回 0。需要保留报告可逐条运行下方命令，每次换一个空的输出路径。
+第二条检查七个装入与温升案例、三种安装工况和五个换板样例，核对退出码和文件内容。支架另做三次复查，原件通过、改动副本拒绝、原件再次通过，退出码依次为 0、2、0。同时会用样例做 [16 次 MCP 连续提问](docs/合榫-MCP.md#独立核对安装方案的-16-次连续提问)，含 6 次应拒绝的输入，全程无需模型。脚本通过时自身返回 0。需要保留报告可逐条运行下方命令，每次换一个空的输出路径。
 
 ## 直接看监控盒的九种组合
 
@@ -51,6 +51,33 @@ py -3.12 -B -X utf8 run.py plan --check .\练习\试装样例\少改动\36W
 ~~~
 
 预期生成 9 份可重算报告、9 个 STL、3 份空表和 3 张纸样。后两条命令依次返回 0（可试装）和 3（风量不足），将工况目录改成 `密闭` 返回 4（需补量）。另存测量表再填写，保留原包可供复算。
+
+## 装入与温升验收表
+
+在源码根目录运行，或把 `py -3.12 -B -X utf8 run.py` 换成解压目录中的 `./BoardShellCLI.exe`。命令各用一个尚不存在的目录。全程使用自编数据，不接模型，不写原 PCB 或原壳。
+
+~~~powershell
+py -3.12 -B -X utf8 run.py field path --demo --output field-board
+py -3.12 -B -X utf8 run.py field path --demo --adopt 2 --output field-cut
+py -3.12 -B -X utf8 run.py field path --lid-demo --output field-lid
+py -3.12 -B -X utf8 run.py field path --lid-demo --adopt 2.7 --output field-lip
+py -3.12 -B -X utf8 run.py field heat --demo --output field-air
+py -3.12 -B -X utf8 run.py field heat --demo --sealed --output field-sealed
+py -3.12 -B -X utf8 run.py field heat --blank --output field-blank
+py -3.12 -B -X utf8 run.py field check field-lid
+~~~
+
+| 案例 | 预期结果 | 退出码 |
+| --- | --- | ---: |
+| field-board | 装板终点有间隙，下降 21.000 mm 时碰左筋，未出图 | 3 |
+| field-cut | 左筋缩短 2 mm，路径最小净距 0.800 mm，另存试改与局部 DXF | 0 |
+| field-lid | 合盖途中 25.698 至 26.023 mm 接触 J1，终点净距 3.977 mm | 3 |
+| field-lip | 折边 X 小端退让 2.7 mm，最小净距 0.700 mm，另存试改与局部 DXF | 0 |
+| field-air | 通风练习的表面温升平均降低 6 K，空气温升 B2 仍有 11 K，超过 10 K 目标 | 0 |
+| field-sealed | 密闭练习仅比较表面温升，三轮变化 −5、−6、−7 K | 0 |
+| field-blank | 生成六行空表，读数待补，无平均降温结论 | 4 |
+
+最后一行单独复算 `field-lid`，预期返回 0，报告仍显示途中受阻。复算的返回码只说明文件能否相互核对。路径或温升命令返回 0 也不能证明实物合格。试改图仅标出局部退让关系。输入错误或目录已存在返回 2。
 
 ## 比较三种安装方案
 

@@ -244,6 +244,49 @@ class Submission(unittest.TestCase):
             path.write_text(json.dumps(info), encoding="utf8")
             self.assertTrue(any("复核" in p for p in check()))
 
+    def test_loading_guide_must_show_end_clear_collisions_and_individual_overheating(self):
+        import json
+        from board_shell.field_check import demo_lid_case, demo_case, demo_readings
+        from board_shell.field_pack import export_path, export_temperatures
+        m = runpy.run_path(str(CHECK))
+        check = m["check_field"]
+        self.assertEqual(len(m["FIELD"]), 7)
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            for name, case, trim in (("field-board", demo_case()[0], None),
+                                     ("field-lid", demo_lid_case(), None),
+                                     ("field-cut", demo_case()[0], 2.0),
+                                     ("field-lip", demo_lid_case(), 2.7)):
+                out = folder/name
+                r = export_path(case, out, adopt=trim)
+                code = 3 if trim is None else 0
+                self.assertEqual(list(check(name, code, out, r)), [])
+                self.assertTrue(list(check(name, 4, out, r)))
+                step = "board" if name in ("field-board", "field-cut") else "lid"
+                r["before"]["stages"][step]["first_contact"]["contact_mm"] += .01
+                self.assertTrue(list(check(name, code, out, r)))
+            out = folder/"air"
+            p, rows = demo_readings(demo_case()[1])
+            data = export_temperatures(p, rows, out)
+            self.assertEqual(list(check("field-air", 0, out, data)), [])
+            data["air"]["above_limit"].remove("B2")
+            info = json.loads((out/"复算.json").read_bytes())
+            info["result"] = data
+            (out/"复算.json").write_text(json.dumps(info), encoding="utf8")
+            self.assertTrue(list(check("field-air", 0, out, data)))
+            self.assertTrue(list(check("field-air", 0, out, {})))
+
+    def test_loading_guide_checks_readme_commands_and_expected_outcomes(self):
+        m = runpy.run_path(str(CHECK))
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root/"README.md").write_text((ROOT/"README.md").read_text(encoding="utf8")
+                .replace("field path --lid-demo", "field path --demo")
+                .replace("25.698", "25.699"), encoding="utf8")
+            issues = list(m["materials"](root))
+            self.assertTrue(any("命令 field-lid" in x for x in issues))
+            self.assertTrue(any("field-lid 的预期结果" in x for x in issues))
+
     def test_mcp_replay_catches_silent_changes_even_with_identical_status(self):
         from copy import deepcopy
         from dataclasses import replace

@@ -26,6 +26,15 @@ PLANS = {
     "plan-hot": ("--demo --power 36", 3, "blocked", "4.725"),
     "plan-closed": ("--demo --sealed", 4, "measure", "密闭"),
 }
+FIELD = {
+    "field-board": ("path --demo", 3, "21.000"),
+    "field-cut": ("path --demo --adopt 2", 0, "0.800"),
+    "field-lid": ("path --lid-demo", 3, "25.698"),
+    "field-lip": ("path --lid-demo --adopt 2.7", 0, "0.700"),
+    "field-air": ("heat --demo", 0, "B2"),
+    "field-sealed": ("heat --demo --sealed", 0, "密闭"),
+    "field-blank": ("heat --blank", 4, "待补"),
+}
 VIDEO = "docs/演示视频.md"
 
 
@@ -77,8 +86,10 @@ def materials(root):
     if not any(line.startswith("|") and "复核试件" in line and "拒绝" in line and
                line.rstrip().endswith("| 0 |") for line in readme.splitlines()):
         yield "README.md 缺少 adapt replay 的预期结果与退出码"
-    for name, (args, rc, _, signal) in PLANS.items():
-        command = "run.py plan " + args + " --output " + name
+    scenarios = [("plan", name, args, rc, tag) for name, (args, rc, _, tag) in PLANS.items()]
+    scenarios.extend(("field", name, *values) for name, values in FIELD.items())
+    for mode, name, args, rc, signal in scenarios:
+        command = f"run.py {mode} {args} --output {name}"
         if not any(line.endswith(" " + command) for line in readme.splitlines()):
             yield f"README.md 缺少受测命令 {name}"
         if not any(line.startswith("|") and name in line and signal in line and
@@ -265,6 +276,83 @@ def exercise_plans(root, prefix, folder):
         yield from problems
 
 
+def check_field(name, code, out, result):
+    """Check external reference values even when the report and replay agree."""
+    def near(x, target):
+        return type(x) in (int, float) and math.isclose(x, target, abs_tol=1e-8, rel_tol=0)
+
+    try:
+        record = json.loads((out/"复算.json").read_bytes())
+        if (code != FIELD[name][1] or record["result"] != result
+                or result["production_ready"] is not False or result["sample"] is not (name != "field-blank")):
+            yield f"{name} 退出码、报告、练习或放行标志不符"
+            return
+        if name in ("field-board", "field-cut", "field-lid", "field-lip"):
+            lid = name in ("field-lid", "field-lip")
+            stage = "lid" if lid else "board"
+            trim = {"field-cut": 2., "field-lip": 2.7}.get(name)
+            before = result["before"]
+            hit = before["stages"][stage]["first_contact"]
+            # H + lower moving face - upper fixed face. Reverse the faces at exit.
+            entry, exit_at, end = (30+5-9.302, 30+5.2-9.177, 9.177-5.2) if lid else (
+                32+6-17, 32+7.6-15, 15-7.6)
+            if (before["status"] != "blocked" or before["missing"] or not before["final_clear"]
+                    or (hit["moving"], hit["fixed"]) != (("折边", "J1") if lid else ("PCB", "左筋"))
+                    or not near(hit["contact_mm"], entry) or not near(hit["exit_mm"], exit_at)
+                    or not near(hit["end_gap_mm"], end) or not near(result["suggested_mm"], 2.7 if lid else 1.9)):
+                yield f"{name} 初触、离开、终点净距或退让下限不符"
+            expected = {"装入输入.json", "复算.json", "装入复查.html"}
+            if trim is not None:
+                expected.update(("试改输入.json", "局部退让.dxf"))
+                after = result["after"]
+                if (after["status"] != "clear" or not near(result["selected_mm"], trim)
+                        or not near(after["stages"][stage]["closest"]["min_gap_mm"], .7 if lid else .8)):
+                    yield f"{name} 退让后的净距不符"
+            if record["adopt"] != trim or {p.name for p in out.iterdir()} != expected:
+                yield f"{name} 未区分原状报告和采用试改后的出图"
+        else:
+            if {p.name for p in out.iterdir()} != {"温升记录.csv", "复算.json", "温升对照.html"}:
+                yield f"{name} 温升对照文件缺失或多余"
+            air, surface = result["air"], result["surface"]
+            if name == "field-blank":
+                if result["status"] != "pending" or air or surface or record["confirmed"] is not False:
+                    yield "空表不应带确认或温升结论"
+                return
+            if (result["status"] != "compared" or surface["values_k"] != [18,20,19,13,14,12]
+                    or surface["differences_k"] != [-5,-6,-7] or surface["mean_delta_k"] != -6
+                    or surface["error_bound_k"] != 2):
+                yield f"{name} 三轮表面温升、平均差或误差界限不符"
+            if name == "field-air" and (air["values_k"] != [12,13,11,8,11,7]
+                    or not near(air["mean_b_k"], 26/3) or air["above_limit"] != ["A1","A2","A3","B2"]
+                    or air["limit_k"] != 10 or air["verdict"] != "uncertain"):
+                yield "空气温升平均值掩盖单轮超标或仪表误差"
+            if name == "field-sealed" and air is not None:
+                yield "密闭练习不能给出空气温升结论"
+    except (OSError, KeyError, IndexError, TypeError, ValueError) as exc:
+        yield f"{name} 复查记录不完整 {exc}"
+
+
+def exercise_field(root, prefix, folder):
+    for name, (args, _, _) in FIELD.items():
+        out = Path(folder)/name
+        try:
+            run = subprocess.run([*prefix, "field", *args.split(), "--output", str(out)],
+                                 cwd=root, capture_output=True, timeout=90)
+            result = json.loads(run.stdout)
+            problems = list(check_field(name, run.returncode, out, result))
+            if not problems:
+                repeat = subprocess.run([*prefix, "field", "check", str(out)], cwd=root,
+                                        capture_output=True, timeout=90)
+                if repeat.returncode or json.loads(repeat.stdout) != result:
+                    problems.append(f"{name} 独立回读与初算不符")
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            yield f"{name} 复查失败 {exc}"
+            continue
+        if not problems:
+            print(f"{name} 退出码 {run.returncode}，关键数值和报告回读一致", flush=True)
+        yield from problems
+
+
 # These are requests to the real offline stdio server. No external model is involved.
 TOOLS = {"list_boards", "check_board", "check_cooling", "fit_stack", "compare_boards",
          "review_retrofit", "compare_installations"}
@@ -419,6 +507,7 @@ def exercise(root, exe, mcp_exe=None):
     # Never execute command text read from Markdown. Use isolated output for every run.
     prefix = [str(exe.resolve())] if exe else [sys.executable, "-B", "-X", "utf8", "run.py"]
     with tempfile.TemporaryDirectory(prefix="hesun-review-") as folder:
+        yield from exercise_field(root, prefix, folder)
         problems = list(exercise_plans(root, prefix, folder))
         yield from problems
         if not problems:
