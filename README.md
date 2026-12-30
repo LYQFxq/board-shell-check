@@ -4,15 +4,17 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.15.0**　[演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
+**0.15.0**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/e39559c560be557b7f4ca39773fc7f34b794504a/%E5%90%88%E6%A6%AB-0.15.0.zip) · [演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
 
-视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
+[发布验证与更新说明](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
 
 [目标验收表](#目标验收表) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
 
 ## 安装与运行
 
-先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
+**直接体验**　Windows x64 用户下载上方的 **合榫-0.15.0.zip**，完整解压后进入 BoardShellCheck，双击 **启动合榫.cmd**。在首页点「方案对比 → 试跑三种方案」。自带样例不需要另装 Python、EDA 或配置模型。保留程序的子目录，自己的记录另存。
+
+**从源码运行时**，先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
 
 - **从源码复现**　Windows x64，安装包含 Tcl/Tk 的 [Python 3.12](https://www.python.org/downloads/release/python-31210/)。下载本页 Code 下的 ZIP 并完整解压，或用 Git 克隆本仓库。在含 run.py 的目录打开 PowerShell。下方六个自检案例只用标准库，无需模型、密钥或 EDA。
 - **读自己的原生板图**　另装嘉立创 EDA 专业版及其 CLI，选择已保存的工程副本。支持范围与生产包输入见[装配预检说明](docs/v0.14.0-装配预检.md)。确认板图正视方向和安装基准，补齐缺少的尺寸。
@@ -105,7 +107,7 @@ py -3.12 -B -X utf8 run.py plan --check plan-fit
 
 ### 历史版本与兼容入口
 
-**0.10.2 · 2026-12-21 · Windows x64**
+### 0.10.2 及早期操作说明（历史记录）
 
 [换板与更新说明](docs/v0.10.0-旧壳换板与更新.md)
 
@@ -161,7 +163,7 @@ py -3.12 -B -X utf8 run.py plan --check plan-fit
 | 插拔通道与局部试打 | `python -B -X utf8 run.py --service-ui` | 对比改窗和移动接口，找出需重打的区域 |
 | 元件排布与散热 | `python -B -X utf8 run.py --thermal-ui` | 对照风阻、开口和两版热负荷，结果为估算 |
 
-源码版使用 Windows x64 与含 Tk 的 Python 3.12。便携版已包含桌面运行环境，走线页使用现代浏览器。在仓库根目录运行 `python -B -X utf8 run.py` 打开首页。下文的 `.cmd`、`.exe` 指另行构建的便携版。走线试验可独立打开，将通过的圆线方案作为占位副本交回排布复核，尚未并入桌面版主菜单。
+源码版使用 Windows x64 与含 Tk 的 Python 3.12。便携版已包含桌面运行环境，走线页使用现代浏览器。在仓库根目录运行 `py -3.12 -B -X utf8 run.py` 打开首页。下文的 `.cmd`、`.exe` 指另行构建的便携版。走线试验可独立打开，将通过的圆线方案作为占位副本交回排布复核，尚未并入桌面版主菜单。
 
 ## 板框开了避让槽，内筋还会撞吗？
 
