@@ -1,0 +1,86 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>合榫 0.15.0 打印与实测卡</title><style>
+:root{--ink:#152f36;--text:#294750;--muted:#53686f;--line:#b6c7c6;--green:#006758}
+*{box-sizing:border-box}
+html{color-scheme:light;background:#edf1f0}
+body{margin:0;color:var(--text);font:15px/1.66 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+a,button{color:var(--green);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,.table:focus-visible{outline:3px solid #2474b5;outline-offset:3px}
+nav,section{margin:0 auto;max-width:925px;padding-inline:clamp(16px,4vw,42px)}
+nav,.line,footer{display:flex;align-items:center;justify-content:space-between;gap:8px 15px;flex-wrap:wrap}
+nav{padding-block:17px}
+button{cursor:pointer;border:1px solid var(--green);background:var(--green);color:white;padding:9px 16px;border-radius:6px;font:inherit;font-weight:600}
+section{background:white;margin-bottom:26px;padding-block:32px}
+.line{color:var(--green);font-size:14px;font-weight:700;border-bottom:2px solid var(--green);padding-bottom:11px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:clamp(23px,4vw,30px);letter-spacing:-.02em;line-height:1.38;color:var(--ink);margin:16px 0 7px}
+h3{font-size:18px;color:var(--ink);margin:20px 0 6px}
+.small,footer,small{color:var(--muted);font-size:13.5px}
+small{display:block;font:12px/1.45 Consolas,monospace;margin-top:3px}
+.table{overflow:auto;margin:11px 0 8px}
+table{width:100%;border-collapse:collapse;min-width:700px;font-size:14px}
+th,td{border:1px solid var(--line);padding:9px 7px;text-align:center;vertical-align:middle}
+thead th{background:#edf5f2;color:var(--ink);font-size:13px}
+th[scope=row]{text-align:left;font-weight:600}
+th:first-child{width:21%;text-align:left}
+.write{table-layout:fixed}
+.write td{height:44px}
+.meta{margin-top:8px}.thermo td{height:32px}.rule{display:inline-block;min-width:104px;border-bottom:1px solid #78908e;height:1.3em;vertical-align:bottom}
+.note{border-left:3px solid #a2481c;padding-left:13px;margin-top:15px;color:#79401b}
+footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)}
+code{color:var(--ink);font-size:.94em}
+@media(max-width:740px){section{padding-block:19px}.table:before{content:"横向滑动查看整张表";display:block;font-size:12px;color:var(--muted);margin-bottom:6px}td,th{padding:8px}}
+@page{size:A4 portrait;margin:13mm 13mm}
+@media print{
+html,body{background:white}body{font-size:10pt;line-height:1.53;color:#192a2d}
+section{padding:0;margin:0;max-width:none;break-after:page}section:last-child{break-after:auto}
+nav,.onlyscreen,.table:before{display:none}
+.table{overflow:visible;margin:2.5mm 0}
+.line{padding-bottom:2.5mm;font-size:10pt}h1,h2{font-size:18pt;margin:4mm 0 2mm}
+h3{font-size:12pt;margin:4mm 0 1mm}table{min-width:0;font-size:9.5pt}th,td{padding:1.65mm 1.6mm}thead th{font-size:9pt}
+a{text-decoration:none;color:inherit}
+.write td{height:11.8mm}.thermo td{height:8.2mm}.line,footer,table,p{break-inside:avoid}
+footer,.small{font-size:9pt}footer{margin-top:4mm;padding-top:2mm}small{font-size:8pt}
+.note{margin-top:3.5mm}.rule{min-width:22mm}}
+</style></head><body>
+<nav aria-label="复测卡"><strong>合榫 0.15.0</strong><a href="#real">直接看实物盲测</a><button type="button" onclick="window.print()">打印两张 A4</button></nav>
+<section>
+<div class="line"><span>合榫　0.15.0　／　样例练习</span><span>01　／　02</span></div>
+<h1>先量试件，再判断盒盖能不能合上</h1>
+<p>没有旧盒时，先练习切片、打印和量高。下表只适用于合榫 0.15.0 内置样例。第二张卡留给实际的板和外壳，拿到实物后按自己的尺寸重新出件。</p>
+<h3>选一档，保留同一方案编号</h3>
+<p>从首页进入「方案对比」，点击「试跑三种方案」。建议先选「留余量」，点「导出本档」，再点「打开结果」。记下编号末六位，实测值另存 CSV，保留原始空白表。长度单位为 mm。</p>
+<div class="table" tabindex="0" role="region" aria-label="三档样例"><table class="reference"><thead><tr><th>方案 / 编号末六位</th><th>试片厚</th><th>架高</th><th>组件高</th><th>预计上隙 / 底隙</th><th>最小余量</th></tr></thead><tbody><tr><th scope="row">留余量<small>____________</small></th><td>1.6</td><td>6.0</td><td>16.6</td><td>2.9 / 2.0</td><td>1.413</td></tr>
+<tr><th scope="row">少改动<small>____________</small></th><td>1.6</td><td>6.0</td><td>18.2</td><td>1.3 / 2.0</td><td>0.001</td></tr>
+<tr><th scope="row">散热片空间<small>____________</small></th><td>1.6</td><td>5.0</td><td>19.9</td><td>0.6 / 1.0</td><td>0.100</td></tr></tbody></table></div>
+<p class="small">上隙和底隙已计入输入偏差。最小余量还扣除了相应方向的预留。少改动档仅多约 0.001 mm，普通打印和卡尺不宜用来判定这么小的差别。</p>
+<h3>切片后，对照标称高度</h3>
+<p>在所选方案的导出目录中找到下表三件 STL。按毫米原大切片，先看方向、首层和末层高度。若使用纸样，先量 50&nbsp;mm 校准线。观察孔用于比对支点位置，不能按它直接钻孔。</p>
+<p style="margin-top:9px">档名 <span class="rule"></span>　材料 <span class="rule"></span>　首层 / 层高 <span class="rule"></span>　日期 <span class="rule"></span></p>
+<div class="table" tabindex="0" role="region" aria-label="打印实高"><table class="write"><thead><tr><th>STL 文件</th><th>标称</th><th>切片预览</th><th>实高 1</th><th>实高 2</th><th>实高 3</th><th>最大偏差</th></tr></thead><tbody><tr><th scope="row">定位试片<small>support-map</small></th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">架高量块<small>spacer-gauge</small></th><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">组件量块<small>stack-gauge</small></th><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+<p class="small">在三处量高。最大偏差取各实测值与标称值之差的绝对值中最大的一项。拍清卡尺读数和试件朝向，记录翘曲或边缘凸起。</p>
+<p class="note"><strong>最容易误判的一档</strong>　散热片空间档的组件量块标称 19.9 mm。此次 0.2 mm 等层高切片为 19.8 mm，刚好矮了 0.1&nbsp;mm。改用 0.1 mm 等层高预览为 19.9 mm，打印后仍要复量。</p>
+<footer><span>试片与量块仅用于断电比对。量块只模拟高度。</span><span>记录人　<span class="rule"></span></span></footer>
+</section>
+<section id="real">
+<div class="line"><span>合榫　0.15.0　／　真实旧盒</span><span>02　／　02</span></div>
+<h2>先写下预测，再用实物核对</h2>
+<p>测量输入和验证结果分开记录。拿到旧盒，先核对板图正反面、孔位、基准和上盖方向。用真实尺寸建立新方案，另存报告，写下预测后拍照留底，再做试装。</p>
+<p style="margin-top:9px">盒号 <span class="rule"></span>　板号 <span class="rule"></span>　方案编号 <span class="rule" style="min-width:160px"></span></p>
+<h3>断电试装，先看第一处接触</h3>
+<p>写清允许改哪根柱、沿哪个方向、最多多少。记录装入和合盖的全过程。遇到阻力先停止，标出接触位置。未覆盖的检查写「未知」，保留与预测不一致的结果。</p>
+<div class="table" tabindex="0" role="region" aria-label="装配核验"><table class="write"><thead><tr><th>项目</th><th>预测 / 要求</th><th>实测 / 现象</th><th>误差或原因</th><th>照片编号</th></tr></thead><tbody><tr><th scope="row">定位孔与固定柱</th><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">可移支点及方向</th><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">插头和开口</th><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">落板、合盖路径</th><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">架高、底隙</th><td></td><td></td><td></td><td></td></tr>
+<tr><th scope="row">最高点与上盖</th><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+<h3>同工况复测，仅用于可正常运行的实机</h3>
+<p>移除试件，换回实际承载件和散热组件。无可用原机就保留 A 组为空。先记工况编号、负载、运行时长、测点、安装方向和稳定判据，再分别记录 A 组原装与 B 组改后各三次稳定读数。用本次真实方案的报告保存 CSV。</p>
+<p class="meta">工况 <span class="rule"></span>　发热 W <span class="rule"></span>　运行时长 <span class="rule"></span>　测点 <span class="rule"></span></p>
+<div class="table" tabindex="0" role="region" aria-label="稳定读数"><table class="write thermo"><thead><tr><th>温度 (℃)</th><th>原装 A1</th><th>A2</th><th>A3</th><th>改后 B1</th><th>B2</th><th>B3</th></tr></thead><tbody><tr><th scope="row">机外环境</th><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><th scope="row">进风</th><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><th scope="row">出风</th><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><th scope="row">同一测点表面</th><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+<p class="small">通风盒记录进、出风温度，空气温升取出风减进风。表面温度与机外环境另记。密闭盒不填虚构的进出风值，另记同一测点相对环境的温升。缺测项留空。</p>
+<footer><span>拍摄顺序　原样与定位 → 卡尺读数 → 合盖过程 → 稳定读数 → 对照结果</span><span>日期　<span class="rule"></span></span></footer>
+</section></body></html>

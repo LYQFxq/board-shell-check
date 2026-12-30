@@ -8,7 +8,7 @@
 
 [发布验证与更新说明](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
 
-[目标验收表](#目标验收表) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
+[目标验收表](#目标验收表) · [两页 A4 实测卡](https://raw.githubusercontent.com/LYQFxq/board-shell-check/d89bf44962fed6c7d5bfdff2aa8f893fe296cae0/%E5%90%88%E6%A6%AB-0.15.0-%E5%AE%9E%E6%B5%8B%E5%8D%A1.pdf) · [演示视频与复现步骤](docs/演示视频.md) · [MCP 接入](docs/合榫-MCP.md) · [版本与提交约定](CONTRIBUTING.md)
 
 ## 安装与运行
 
