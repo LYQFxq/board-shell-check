@@ -50,6 +50,8 @@ Copy-Item -LiteralPath 'docs/v0.8.1-异形板与曲面壳.md' -Destination $runt
 Copy-Item -LiteralPath 'docs/v0.13.0-装配分析.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.14.0-装配预检.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.15.0-方案对比.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.15.0-发布验证.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.15.1-视图缩放.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/合榫-MCP.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/演示视频.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'CONTRIBUTING.md' -Destination $runtimeTarget -Force

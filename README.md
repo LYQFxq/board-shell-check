@@ -4,7 +4,9 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.15.0**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/e39559c560be557b7f4ca39773fc7f34b794504a/%E5%90%88%E6%A6%AB-0.15.0.zip) · [演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
+**0.15.1 · 密集板图**　[缩放与复位实测](docs/v0.15.1-视图缩放.md) · [获取发布版本](https://github.com/LYQFxq/board-shell-check)。方案对比页在密集概览时分组绘孔，回全图时从原坐标重画。用合成的 500 孔板可以独立复测。装配求解和散热条件沿用 0.15.0。
+
+**0.15.0 演示与配套下载**　[下载合榫 Windows 便携版](https://raw.githubusercontent.com/LYQFxq/board-shell-check/e39559c560be557b7f4ca39773fc7f34b794504a/%E5%90%88%E6%A6%AB-0.15.0.zip) · [演示视频（2 分 54 秒，MP4）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0.mp4) · [使用说明书（PDF）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2bbad60a6dfd43f0825cd3ba683b107c0001a8a/%E5%90%88%E6%A6%AB-0.15.0-%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E%E4%B9%A6.pdf) · [三种安装方案](docs/v0.15.0-方案对比.md)
 
 [发布验证与更新说明](docs/v0.15.0-发布验证.md)包括安装步骤、升级回退、连续操作耗时和数字切片结果。视频链接可能直接下载，保存后即可播放。先看接口移动 3 mm 如何影响支柱，再看同一套支架在 18 W 和 36 W 下能否试装。
 
@@ -12,7 +14,7 @@
 
 ## 安装与运行
 
-**直接体验**　Windows x64 用户下载上方的 **合榫-0.15.0.zip**，完整解压后进入 BoardShellCheck，双击 **启动合榫.cmd**。在首页点「方案对比 → 试跑三种方案」。自带样例不需要另装 Python、EDA 或配置模型。保留程序的子目录，自己的记录另存。
+**直接体验**　Windows x64 用户从本项目首页下载对应版本的合榫便携包，完整解压后进入 BoardShellCheck，双击 **启动合榫.cmd**。在首页点「方案对比 → 试跑三种方案」。自带样例不需要另装 Python、EDA 或配置模型。保留程序的子目录，自己的记录另存。
 
 **从源码运行时**，先确认 `py -3.12 --version` 输出 Python 3.12.x。电脑安装了多个版本时，直接运行 `python` 可能会启动旧版。没有 py 启动器时，下文的 `py -3.12` 可以整体换成 `& "X:\路径\python.exe"`，指定已核实的 Python 3.12 解释器。
 
@@ -80,6 +82,8 @@ py -3.12 -B -X utf8 run.py plan --check plan-fit
 解压本版便携包后双击「试用外壳与散热.cmd」。也可以在首页按 F2 后选风冷案例。热源投影、垫片条件、支架禁入区与裸板入口见[外壳与散热试装说明](docs/v0.11.0-外壳与散热.md)。
 
 ### 目标验收表
+
+复测密集板图时，可在源码根目录执行 `py -3.12 -B -X utf8 scripts/measure_plan_view.py`。程序在独立窗口运行，预期三个视图均为 `restored: true`。详见[界面测试与预期结果](docs/v0.15.1-视图缩放.md)。
 
 从源码复制以下命令时，把 `./BoardShellCLI.exe` 换成 `py -3.12 -B -X utf8 run.py`。便携版在 BoardShellCLI.exe 所在目录直接运行。试验均用包内上盖，无需 EDA。输出目录必须尚未创建。
 
