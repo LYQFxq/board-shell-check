@@ -11,6 +11,7 @@ from tkinter import ttk, filedialog, messagebox, simpledialog
 
 from .core import ValidationError
 from .prescreen import um
+from .precheck_session import NativeReads
 from .reuse_sheet import Job, load_job, save_job, practice
 from .ui_theme import (BLUE, AMBER, RED, GREEN, MUTED, INK, FACE, WHITE, GROUND, NAVY,
                        auto_scrollbar)
@@ -73,15 +74,12 @@ def open_precheck(app,tab=0,retro=None):
     return page
 
 
-def _read_plate(path,cli,work,ident):
+def _read_plate(path,cli,work,ident,session):
     if path.suffix.lower()==".zip":
         from .rear_gerber import read_archive
         return read_archive(path)
     if path.suffix.lower()==".eprj3":
-        from .eda import read_project
-        from .rear_map import from_native
-        data=read_project(cli,path,ident,work,read_single=True,rear_envelopes=True)
-        return from_native(data) if data.get("outline") else data.get("pcbs",[])
+        return session.read(path,cli,work,ident)
     if path.suffix.lower()==".json":
         from .retro_input import read_board
         from .rear_map import from_board
@@ -99,6 +97,7 @@ class Precheck:
         self.busy=self.stale=self.changing=self.exiting=False
         self.plate=self.original=self.last=self.retro=self.source=None
         self.demo_mode=False
+        self.native_reads=NativeReads()
         self.spots=()
         self.aligned=tk.BooleanVar(self.root,value=False)
         self.shell=tk.StringVar(self.root,value="外壳 1")
@@ -406,6 +405,12 @@ class Precheck:
                 else:
                     self.say("已取消，保留上次数据。")
                 return
+            reused=native and self.native_reads.reused
+            if reused and self.plate is value and self.source==path:
+                if self.stale:
+                    self.recover()
+                self.say("已核对工程和关联文件，复用本次板图。原支点与尺寸输入已保留。",GREEN)
+                return
             fixed=self.original if not self.demo_mode else None
             keep=not fixed and not self.demo_mode and self.plate is None
             new=Job(self.shell.get().strip() if not self.demo_mode else "外壳 1",
@@ -417,10 +422,11 @@ class Precheck:
             self.put(new,fixed)
             self.source=path
             self.select(0)
-            self.say("已按原版带入支点。请核对坐标原点、方向和卡尺尺寸。" if fixed else
-                     "已读入板图。请放置壳上支点。默认头径、偏差和预留为试算值，须按实物调整。",AMBER)
+            origin="工程文件未变，复用本次板图。" if reused else "已读入板图。"
+            self.say(origin+("已按原版带入支点。请核对坐标原点、方向和卡尺尺寸。" if fixed else
+                     "请放置壳上支点。默认头径、偏差和预留为试算值，须按实物调整。"),AMBER)
         def read():
-            board=_read_plate(path,exe,work,ident)
+            board=_read_plate(path,exe,work,ident,self.native_reads)
             if not isinstance(board,list):
                 # Build the spatial index off the UI thread before placing any fixing.
                 _=board.index

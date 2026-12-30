@@ -58,6 +58,8 @@ def _associated_files(project):
                 raise ValidationError("工程本地库文件含符号链接。请另存完整普通工程后重读。")
             if file.is_file():
                 files.append(file)
+    if len(files) > 2000 or sum(p.stat().st_size for p in files) > 128 * 1024 * 1024:
+        raise ValidationError("工程超出本版 2000 文件或 128 MB 快照限制。请将需校核的 PCB 另存为独立工程。")
     return sorted(files, key=lambda f: f.relative_to(source.parent).as_posix())
 
 
@@ -132,8 +134,6 @@ def _snapshot_project(project, run_dir):
                 check_references(value)
     check_references(metadata)
     files = _associated_files(source)
-    if len(files) > 2000 or sum(p.stat().st_size for p in files) > 128 * 1024 * 1024:
-        raise ValidationError("工程超出本版 2000 文件或 128 MB 快照限制。请将需校核的 PCB 另存为独立工程。")
     if not (source.parent / "pcb").is_dir() or not any((source.parent / "pcb").glob("*.epcb2")):
         raise ValidationError("缺少 pcb/*.epcb2 关联文件。请复制完整工程文件夹，不能只复制 .eprj3。")
     digest = hashlib.sha256()

@@ -418,3 +418,41 @@ class MechanicalUI(unittest.TestCase):
             pg.select(2)
             self.assertTrue(pg.export_btn.instate(["disabled"]))
             self.assertIn("卡尺",pg.status.cget("text"))
+
+    def test_repeat_read_keeps_my_post_and_makes_changed_pcb_go_back_to_eda(self):
+        from unittest.mock import patch
+        from test_precheck_session import fixture
+        pg=self.launch()
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            path=root/"board.eprj3"
+            path.write_text("test")
+            cli=root/"test.exe"
+            cli.write_bytes(b"model")
+            pg.app.exe_var.set(str(cli))
+            other=root/"pcb"/"A.epcb2"
+            other.parent.mkdir()
+            other.write_bytes(b"placeA")
+            def opened(*args,**kwargs):
+                return fixture(path)
+            with patch("board_shell.eda.read_project",side_effect=opened) as read:
+                pg.read_plate(path)
+                self.wait(lambda:not pg.busy)
+                for k,v in (("x","2"),("y","11"),("d","2")):
+                    pg.rear.inputs[k].set(v)
+                pg.rear.commit_btn.invoke()
+                self.wait(lambda:len(pg.spots)==1)
+                pg.shell.set("自己的外壳")
+                current=pg.job()
+                self.assertEqual(read.call_count,1)
+                pg.read_plate(path)
+                self.wait(lambda:not pg.busy)
+                self.assertEqual(read.call_count,1)
+                self.assertEqual(pg.job(),current)
+                self.assertIn("复用",pg.status.cget("text"))
+                other.write_bytes(b"placeB")
+                pg.read_plate(path)
+                self.wait(lambda:not pg.busy)
+                self.assertEqual(read.call_count,2)
+                self.assertNotEqual(pg.plate.digest,current.plate.digest)
+                self.assertFalse(pg.stale)
