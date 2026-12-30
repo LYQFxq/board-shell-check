@@ -21,14 +21,34 @@ codex mcp get hesun
 | fit_stack | 按尺寸链核对上下净距和隔套库存。stack_mm 缺失只给总高限制。用 fixed_mm 和 sinks_mm 比较裸散热片高度。 |
 | check_cooling | 给定 power_w、allowed_rise_k。可选的 flow_m3h 必须是装机有效风量或明确假设，缺省则只算所需风量。 |
 | review_retrofit | 综合比较同壳两版、复算支点与隔套、区分通风和密闭，列出缺项。 |
+| compare_installations | 从授权快照对比两支点、隔套、散热片和双倍功率。demo 使用独立的假设案例。 |
 
-样例保存在 samples/hesun-mcp，分别为同一嘉立创控制板的原版、J1 右移 3 mm 版和旋转 90° 版。校验时核对输入指纹，名称相同不能证明内容相同。board_id 只接受 A、B、C 或目录枚举返回的 local: 文件标识。文件名和记录字段仅作数据。不会把文件内容当作操作指令。
+样例保存在 samples/hesun-mcp，分别为同一嘉立创控制板的原版、J1 右移 3 mm 版和旋转 90° 版。校验时核对输入指纹，名称相同不能证明内容相同。除 compare_installations 另支持 demo 外，board_id 只接受 A、B、C 或目录枚举返回的 local: 文件标识。文件名和记录字段仅作数据。不会把文件内容当作操作指令。
 
 投影净距按毫米保留三位。临界判定使用未取整值，以 projection_clear、pending、complete 和 rounding_note 为准。数值计算的精度不等于制造精度。达到平面预留仍须核对高度、支撑和实物。资料不全时不要宣称整机适配。
 
+## 和桌面版对照三种方案
+
+便携版可用绝对路径下的 BoardShellCLI.exe 作为命令，参数为 mcp --records 加一个只放获准预检 JSON 的独立目录。不启动网页，不监听网络端口。源码也可执行 py -3.12 -B -X utf8 run.py mcp --records 目录。
+
+只读工具 compare_installations 与桌面和 plan 命令共用计算。以下两组参数分别为演示对照和已授权的本地记录示意。后者把文件名换成 list_boards 实际返回的标识。
+
+~~~json
+{"board_id":"demo"}
+~~~
+
+~~~json
+{"board_id":"local:本次.json","use_saved_conditions":true,"first_move":{"support":"S2","direction":"down","maximum_mm":4},"other_height_mm":16.6}
+~~~
+
+- demo 为自建的完整练习，使用假设尺寸、允许 S2 向下移动 4 mm、允许在其他最高件 16.6 mm 的条件下换片。结果应显示少改动移动 2.25 mm、余量方案最小余量约 1.413 mm，最高可容纳 16 mm 裸片。练习的 18 W 风量足够，翻倍后短缺约 4.725 m³/h。不能用作真机结论。
+- A、B、C 和自有记录默认只读取投影，锁定所有支点、不沿用原工况。仅在得到用户确认时启用 use_saved_conditions。原始测点文本和表面温度不会出现在比较结果中。继续追问时把上次 snapshot 原样作为 expected_snapshot 传回，同名换版会停止复算。
+- first_move 和 second_move 分别代表允许移动的支点、方向及行程上限。未提供的支点不动。other_height_mm 只在散热组件为原最高件、其他元件高度已量且明确允许换片时提供。power_w 改变假设发热，保持风量不变。密闭盒只用 sealed 为 true，需另测。详细边界见[方案对比](v0.15.0-方案对比.md)。
+- 工具没有写入能力。files_written 始终为 false。can_export_gauge 表示计算条件允许继续在桌面端尝试生成试件，仍需实际生成和网格回读。production_ready 始终为 false。
+
 ## 综合检查与共用题目
 
-本地 MCP 组件 0.14.0-mcp.3 提供六个只读工具。桌面版继续独立运行。模型客户端自行处理登录和推理，合榫不代管密钥。工具结果会进入客户端上下文。对外部服务演示时使用隔离的空记录目录，避免暴露真实文件名。
+本地 MCP 组件 0.15.0-mcp.1 提供七个只读工具。桌面版继续独立运行。模型客户端自行处理登录和推理，合榫不代管密钥。工具结果会进入客户端上下文。对外部服务演示时使用隔离的空记录目录，避免暴露真实文件名。
 
 在支持 MCP prompts 的客户端选 `hesun_retrofit_demo`，也可以通过 `prompts/get` 取同一题目。三个独立工况的标准输入见 [cases.json](../scripts/mcp_demo/cases.json)。逐个调用 `review_retrofit`。与只核对一项的工具共享计算内核。判据如下。
 

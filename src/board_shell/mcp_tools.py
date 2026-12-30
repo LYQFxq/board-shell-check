@@ -354,3 +354,68 @@ def review_retrofit(files, board_id, before=None, aligned=False, support=None,
             "next_steps":recommendations(plane, axial, thermal, missing),
             "blockers":blockers, "missing":missing, "production_ready":False,
             "scope":"分项预检。候选只供复量试装，须核焊点、锁紧、装配路径、实际温升。不能直接生产。"}
+
+
+TRAVEL = {"type": "object", "additionalProperties": False,
+          "description": "只填明确允许移动的自由支点。沿指定轴线每 0.05 mm 检查，包含原位和终点。",
+          "properties": {"support": {"type": "string", "description": "如 S2"},
+                         "direction": {"type": "string", "enum": ["right", "left", "up", "down", "all"],
+                                       "description": "正面俯视，最后一项代表四条轴向。"},
+                         "maximum_mm": quantity("最大行程 mm", .001, 5)},
+          "required": ["support", "direction", "maximum_mm"]}
+
+
+@tool("compare_installations", "比较少改动、留余量和散热片空间，另查功耗翻倍。自有记录默认锁定支点、只读板图。"
+      "若用户同意沿用所选记录的尺寸和通风条件，传 use_saved_conditions=true。"
+      "只有明确允许换片并确认其他元件高度，才传 other_height_mm。只读，不生成文件。",
+      {"board_id": {"type": "string", "description": "demo 为完整假设例（S2 向下 4 mm、其他最高件 16.6 mm），"
+                    "或 A、B、C、list_boards 返回的 local: 标识。"},
+       "use_saved_conditions": {"type": "boolean", "description": "已确认使用当前记录卡尺和通风输入。"},
+       "expected_snapshot": {"type": "string", "description": "继续同一问题时传上次的 snapshot，避免同名换版。"},
+       "first_move": TRAVEL, "second_move": TRAVEL,
+       "other_height_mm": quantity("当前散热组件最高，其他元件距板顶的最大高度 mm"),
+       "sealed": {"type": "boolean", "description": "密闭壳设为 true，停止风量估算。"},
+       "power_w": quantity("仅用于有通风记录的功率假设，维持原有效风量和允许温升", .01, 100000)},
+      ("board_id",))
+def compare_installations(files, board_id, use_saved_conditions=None, expected_snapshot=None,
+                          first_move=None, second_move=None, other_height_mm=None,
+                          sealed=False, power_w=None):
+    from hashlib import sha256
+    from .assembly_choices import demo_job, plan_job
+    from .joint_plan import Travel
+    from .plan_report import reasons
+    from .reuse_sheet import job_bytes
+    demo = board_id == "demo"
+    job, moves, other = demo_job() if demo else (_open(files, board_id), (), None)
+    pin = sha256(job_bytes(job)).hexdigest()
+    if expected_snapshot is not None and pin != expected_snapshot:
+        raise ValidationError("同名记录内容已经改变，请重新核对板图、工况和移动权限。")
+    if second_move and not first_move:
+        raise ValidationError("请先指定 first_move，再填写第二个支点。")
+    if first_move:
+        moves = tuple(Travel(m["support"], m["direction"], m["maximum_mm"])
+                      for m in (first_move, second_move) if m)
+    saved = demo if use_saved_conditions is None else use_saved_conditions
+    if not saved:
+        if power_w is not None or other_height_mm is not None:
+            raise ValidationError("请先确认本次可使用记录中的尺寸与工况。")
+        other = None
+        job = replace(job, dims={}, installed="", thermal={})
+    else:
+        # Measurements and free-text notes do not belong in hypothetical alternatives.
+        heat = {k: v for k, v in job.thermal.items() if k in ("watts", "rise", "flow")}
+        if power_w is not None:
+            if sealed or not heat.get("rise"):
+                raise ValidationError("功率对照需要已有的通风温升条件，密闭盒请单独验证。")
+            heat["watts"] = format(Decimal(str(power_w)), "f")
+        if other_height_mm is not None:
+            if not job.dims.get("stack"):
+                raise ValidationError("要换片请先在合榫记录原组件总高、固定高度和库存。")
+            other = format(Decimal(str(other_height_mm)), "f")
+        job = replace(job, thermal=heat)
+    result = plan_job(job, moves, other_height=other, sealed=sealed)
+    scope = ("演示数据，尺寸与工况均为假设。" if demo else "输入为预检快照。")
+    result.update(board_id=board_id, snapshot=pin, used_saved_conditions=saved, files_written=False,
+                  next_steps=reasons(result) or ["在桌面校对孔位、局部障碍与闭盖，断电试装后另测温升。"],
+                  scope=scope + "只读计算。高度仅表示空间，风量不代表结温。未验证实物，不可据此生产。")
+    return result

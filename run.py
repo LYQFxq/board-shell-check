@@ -26,6 +26,16 @@ def main():
             return rc
     if sys.argv[1:2] == ["update"]:
         return command(sys.argv[2:],base,DESKTOP_BUILD)
+    if sys.argv[1:2] == ["mcp"]:
+        from board_shell.mcp_server import serve
+        from board_shell.mcp_tools import Files
+        p = argparse.ArgumentParser(prog="mcp", description="只读预检，使用标准输入输出")
+        p.add_argument("--records", type=Path, help="独立的预检记录目录")
+        options = p.parse_args(sys.argv[2:])
+        if sys.stdin is None or sys.stdout is None:
+            p.error("请使用 BoardShellCLI.exe mcp 启动。")
+        files = Files(base / "samples" / "hesun-mcp", options.records or base / "我的预检")
+        return serve(files, sys.stdin.buffer, sys.stdout.buffer)
     if sys.argv[1:2] == ["plan"]:
         from board_shell.plan_cli import main as plan
         for stream in (sys.stdout, sys.stderr):

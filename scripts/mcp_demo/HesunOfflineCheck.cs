@@ -42,6 +42,8 @@ internal static class HesunCheck {
                 req.AppendLine(Json.Serialize(new { jsonrpc="2.0", id=++n, method="tools/call",
                     @params=new {name="review_retrofit",arguments=item} }));
         }
+        req.AppendLine(Json.Serialize(new { jsonrpc="2.0", id=6, method="tools/call",
+            @params=new {name="compare_installations",arguments=new {board_id="demo"}} }));
         var config=new ProcessStartInfo(exe, "--records \"" + Path.Combine(root,"demo","empty") + "\"") {
             UseShellExecute=false, CreateNoWindow=true, RedirectStandardInput=true, RedirectStandardOutput=true,
             StandardOutputEncoding=Utf, WorkingDirectory=Path.GetDirectoryName(exe)
@@ -65,10 +67,10 @@ internal static class HesunCheck {
             Require(v["id"]==replies.Count+1 && v.ContainsKey("result"),"回复次序或格式不正确。");
             replies.Add(v["result"]);
         }
-        Require(replies.Count==5, "服务回复数量不符。");
+        Require(replies.Count==6, "服务回复数量不符。");
         string version=replies[0]["serverInfo"]["version"];
         object[] tools=replies[1]["tools"];
-        Require(tools.Length==6 && version=="0.14.0-mcp.3", "工具数量或版本不符。");
+        Require(tools.Length==7 && version=="0.15.0-mcp.1", "工具数量或版本不符。");
         foreach (dynamic t in tools) Require(t["annotations"]["readOnlyHint"]==true,"发现不能确认只读的工具。");
         var cases=new List<dynamic>();
         for (int i=2;i<5;i++) {
@@ -100,8 +102,13 @@ internal static class HesunCheck {
         Console.WriteLine("C  S2 下移 " + step["shift_mm"] + " mm，最近 " + step["nearest"] + "，净距 " + step["gap_mm"] + " mm。");
         Console.WriteLine("   预计空气温升 " + c["cooling"]["estimated_rise_k"] + " K，风量还差 " + (-Number(c["cooling"]["margin_m3h"])) + " m³/h。\n");
         Console.WriteLine("A  密闭盒仅给出 18 W，无法推算芯片结温。\n");
-        Console.WriteLine("三项复算与参考一致。仍须核实生产包、实物装配与温升，不能直接开模。");
-        Console.WriteLine("本次未调用模型。请打开同目录的《三端实测.html》查看模型实测记录。");
+        dynamic d=replies[5]["structuredContent"];
+        Require(replies[5]["isError"]==false && d["files_written"]==false && d["production_ready"]==false &&
+                Number(d["choices"][0]["travel_mm"])==2.25 && Number(d["choices"][2]["sink_mm"])==16 &&
+                d["heat"]["doubled"]["status"]=="short","合榫三方案或双倍功耗对照不符。");
+        Console.WriteLine("假设样例  S2 下移 2.25 mm 可避让。另一方案可容 16 mm 裸片，功耗翻倍时欠风。");
+        Console.WriteLine("四项复算与参考一致。仍须核实生产包、实物装配与温升，不能直接开模。");
+        Console.WriteLine("本次为程序自检，未调用外部模型。");
     }
     public static int Main(string[] args) {
         Console.OutputEncoding=Utf;

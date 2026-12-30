@@ -49,6 +49,10 @@ Copy-Item -LiteralPath 'docs/v0.8.0-联动验证.md' -Destination $runtimeDocs -
 Copy-Item -LiteralPath 'docs/v0.8.1-异形板与曲面壳.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.13.0-装配分析.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.14.0-装配预检.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.15.0-方案对比.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/合榫-MCP.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/演示视频.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'CONTRIBUTING.md' -Destination $runtimeTarget -Force
 $secondaryLaunchers = Join-Path $runtimeTarget '更多工具'
 New-Item -ItemType Directory -Force -Path $secondaryLaunchers | Out-Null
 
