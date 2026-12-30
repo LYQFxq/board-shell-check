@@ -12,8 +12,9 @@ def near(value, ideal, tolerance=1e-8):
     return type(value) in (float, int) and isclose(value, ideal, rel_tol=0, abs_tol=tolerance)
 
 
-def validate_flow(data, source, runner_sha, sample_ids):
-    _check(data.get("version") == "0.4.0" and data.get("schema") == "board-shell-native-controls/1"
+def validate_flow(data, source, runner_sha, sample_ids, *, writer_version="0.4.0"):
+    """Historical delivery keeps 0.4.0. Current cross-check pins its own writer."""
+    _check(data.get("version") == writer_version and data.get("schema") == "board-shell-native-controls/1"
            and data.get("mode") == "withdrawn-native-controls" and data.get("passed") is True
            and data.get("completed") is True and data.get("visible_window_acceptance") is False
            and data.get("callback_errors") == 0 and data.get("samples_unchanged") is True,

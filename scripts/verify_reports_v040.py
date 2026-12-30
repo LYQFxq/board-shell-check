@@ -19,6 +19,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from board_shell import DESKTOP_BUILD, __version__
 from board_shell.core import check_geometry
 from board_shell.review import issues, scope_summary
 from board_shell.ui_outline import outline_items
@@ -249,7 +250,10 @@ def verify_one(file, analytical=False):
     raw = file.read_text("utf-8-sig")
     require(not ABSOLUTE.search(raw), "JSON包含本机绝对路径")
     report = json.loads(raw)
-    require(str(report.get("software", "")).endswith("0.4.0"), "只验证本轮0.4.0真实导出；拒绝旧版报告")
+    # v040 is the test suite name. The desktop build and the report writer
+    # have separate version histories. Match the complete persisted identifier.
+    require(report.get("software") == "钣金协同工作台 · 板壳校核 " + __version__,
+            "导出程序标识或报告版本不符，应使用本轮报告写入版本 " + __version__)
     require(report.get("schema") == "board-shell-check/report-2", "不支持的报告schema")
     content = html_file.read_text("utf-8-sig")
     if report["panel"].get("format") != "stl-section/1":
@@ -362,7 +366,8 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test: return self_test()
-    summary = {"schema": "board-shell-check/report-verification-v040-1", "passed": False, "version": "0.4.0",
+    summary = {"schema": "board-shell-check/report-verification-v040-1", "passed": False,
+               "version": __version__, "desktop_build": DESKTOP_BUILD,
                "verified_local": datetime.now().astimezone().isoformat(timespec="seconds"), "reports": [],
                "scope": "Saved reports only. Full computation, STL uncertainty, tables, SVG, navigation, summary, marked segments and local Z layers. No EDA, browser, STL reader or physical acceptance."}
     try:

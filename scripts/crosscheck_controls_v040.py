@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from verify_reports_v040 import verify_one
+from board_shell import DESKTOP_BUILD, __version__
 from validate_flow_v040 import preset_ids, validate_flow
 from write_build_info_v040 import source_fingerprints
 
@@ -58,9 +59,11 @@ def crosscheck(controls, cli):
     flow = read(controls/"summary.json")
     ids = preset_ids(read(ROOT/"samples/cases.json"))
     validate_flow(flow, source_fingerprints()["application_source_files"],
-                  file_hash(ROOT/"scripts/check_native_flow_v040.py"), ids)
+                  file_hash(ROOT/"scripts/check_native_flow_v040.py"), ids,
+                  writer_version=__version__)
     saved = controls/"private-runtime/reports"
     base = read(cli/"regression-summary.json")
+    need(base.get("version") == __version__, "CLI 记录的报告写入版本不同")
     need(base["passed"] and base["input_files_unchanged"] and len(base["cases"]) == len(MATCH)
          and base["mode"] in ("source", "frozen"), "缺少 19 项完整独立 CLI 记录")
     rows = {r["case"]:r for r in flow["cases"]+flow["variants"]}
@@ -89,7 +92,7 @@ def crosscheck(controls, cli):
         need(file_hash(path) == row["report_files"]["json"]["sha256"], "CLI 报告变动 "+identity)
         need(checked_engine_data(results[key]) == checked_engine_data(read(path)), "控件与 CLI 结果不同 "+key)
         paired[identity] = key
-    return {"schema":"board-shell-crosscheck/1", "version":"0.4.0", "passed":True,
+    return {"schema":"board-shell-crosscheck/1", "version":__version__, "desktop_build":DESKTOP_BUILD, "passed":True,
             "time_local":datetime.now().astimezone().isoformat(timespec="seconds"),
             "cli_mode":base["mode"], "visible_window_acceptance":False,
             "native_controls_summary_sha256":file_hash(controls/"summary.json"),

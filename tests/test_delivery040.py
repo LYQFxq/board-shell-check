@@ -97,6 +97,47 @@ class DeliveryTests(unittest.TestCase):
         from validate_flow_v040 import validate_flow
         validate_flow(data, self.src, "b"*64, self.ids)
 
+    def test_current_control_proof_is_tied_to_the_writer_and_cannot_relabel_history(self):
+        from board_shell import __version__, DESKTOP_BUILD
+        from validate_flow_v040 import validate_flow
+        current = dict(self.proof, version=__version__)
+        validate_flow(current, self.src, "b"*64, self.ids, writer_version=__version__)
+        for wrong in ("0.4.0", DESKTOP_BUILD, "unrelated "+__version__, None):
+            with self.subTest(version=wrong), self.assertRaises(ValueError):
+                validate_flow(dict(current, version=wrong), self.src, "b"*64, self.ids,
+                              writer_version=__version__)
+        with self.assertRaises(ValueError):
+            self.check(current)
+
+    def test_current_report_writer_round_trip_keeps_checks_for_wrong_version_and_geometry(self):
+        from tempfile import TemporaryDirectory
+        from board_shell import __version__, DESKTOP_BUILD
+        from board_shell.core import check_geometry
+        from board_shell.report import export_report
+        from verify_reports_v040 import fixture, verify_one, Error
+        pcb, panel, config = fixture()
+        with TemporaryDirectory() as td:
+            report = Path(td)/"case"
+            export_report(report, pcb, panel, config, check_geometry(pcb, panel, config),
+                          {"mechanical": "section-only.stl"})
+            file = report/"检查结果.json"
+            before = file.read_bytes()
+            sample = json.loads(before.decode("utf-8-sig"))
+            self.assertTrue(verify_one(file, analytical=True)["full_result_recomputation_equal"])
+            self.assertEqual(before, file.read_bytes())
+            with self.assertRaises(Error):
+                verify_one(file)
+            for version in ("0.4.0", DESKTOP_BUILD, "1"+__version__, "unknown "+__version__):
+                wrong = dict(sample, software=sample["software"].replace(__version__, version))
+                file.write_text(json.dumps(wrong, ensure_ascii=False), encoding="utf8")
+                with self.subTest(version=version), self.assertRaises(Error):
+                    verify_one(file, analytical=True)
+            broken = deepcopy(sample)
+            broken["result"]["status"] = "fail" if sample["result"]["status"] == "pass" else "pass"
+            file.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf8")
+            with self.assertRaises(Error):
+                verify_one(file, analytical=True)
+
     def test_full_control_record_can_pass_without_claiming_final_window(self):
         self.check(self.proof)
 
