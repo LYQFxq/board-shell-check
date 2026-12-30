@@ -13,6 +13,73 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrialExamples(unittest.TestCase):
+    def test_same_centres_do_not_imply_same_clearance(self):
+        """An order-only edit stays clear. A wider opening consumes the reserve."""
+        from dataclasses import replace
+        from math import hypot
+        from board_shell.assembly_choices import demo_job
+        from board_shell.mcp_tools import Files, invoke
+        from board_shell.reuse_sheet import save_job
+
+        job, _, _ = demo_job()
+        s1, s2 = job.spots
+        job = replace(job, spots=(s1, replace(s2, y=31.75)))
+        plate = job.plate
+        self.assertEqual(len(plate.holes), 4)
+        reordered = replace(plate, outline=plate.outline[2:] + plate.outline[:2],
+                            holes=plate.holes[::-1], marks=plate.marks[::-1])
+        # u is a half-size. Extend both edges of J2.1 by 0.05 mm.
+        wider = replace(plate, marks=tuple(replace(m, u=m.u + .05) if m.ref == "J2.1" else m
+                                           for m in plate.marks))
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            files = Files(base/"examples", base)
+            for label, p in (("原记录", plate), ("重排", reordered), ("加宽", wider)):
+                save_job(replace(job, plate=p), base/(label + ".json"))
+
+            def snapshot():
+                return {p.name: p.read_bytes() for p in base.iterdir()}
+
+            original = snapshot()
+            a, b, c = ("local:" + label + ".json" for label in ("原记录", "重排", "加宽"))
+            unknown = invoke("compare_boards", files, dict(before=a, after=c))
+            self.assertIsNone(unknown["changed_centres"])
+            self.assertEqual(unknown["support_changes"], [])
+            for key, clear in ((b, True), (c, False)):
+                comparison = invoke("compare_boards", files, dict(before=a, after=key, aligned=True))
+                self.assertEqual((comparison["outline"], comparison["mounting_holes"]), ("沿用", "沿用"))
+                self.assertTrue(comparison["same_support_settings"])
+                self.assertEqual((comparison["matched_centres"], comparison["changed_centres"]), (20, 0))
+                by_ref = {row["support"]: row for row in comparison["support_changes"]}
+                self.assertIs(by_ref["S2"]["after_projection_clear"], clear)
+                self.assertEqual(by_ref["S1"]["before_mm"], by_ref["S1"]["after_mm"])
+
+            # Derive each gap from the point-to-rounded-corner distance, independently of the solver.
+            for board, dy, x, y in ((a, 0, 2.34, 2.40), (c, 0, 2.29, 2.40), (c, -.05, 2.29, 2.45)):
+                view = invoke("check_board", files, dict(board_id=board, support="S2", dy_mm=dy))
+                mark = view["supports"][1]
+                self.assertEqual(mark["nearest"], "J2.1")
+                self.assertAlmostEqual(mark["calculated_gap_mm"], hypot(x, y) - 3.1508, places=8)
+                if board == c and not dy:
+                    self.assertEqual(mark["relation"], "separated_below_reserve")
+
+            def options(board, **permission):
+                return invoke("compare_installations", files,
+                              dict(board_id=board, use_saved_conditions=True, **permission))
+
+            baseline = options(a)
+            self.assertEqual(baseline["status"], "trial_only")
+            self.assertEqual(options(b)["choices"], baseline["choices"])
+            locked = options(c)
+            self.assertEqual(locked["status"], "blocked")
+            self.assertFalse(locked["choices"])
+            trial = options(c, first_move=dict(support="S2", direction="down", maximum_mm=.05))
+            self.assertEqual(trial["status"], "trial_only")
+            self.assertEqual(trial["positions"]["least"]["travel_mm"], .05)
+            self.assertFalse(trial["production_ready"] or trial["thermal_verified"] or trial["files_written"])
+            self.assertEqual(options(c), locked)
+            self.assertEqual(snapshot(), original)
+
     def test_repeatable_safe_package_with_nine_independent_reports(self):
         from board_shell.plan_pack import replay_plan
         with tempfile.TemporaryDirectory() as tmp:
