@@ -1,0 +1,53 @@
+[
+  {
+    "board_id": "B",
+    "before": "A",
+    "aligned": true,
+    "support": "S1",
+    "direction": "right",
+    "shifts_mm": [
+      1.78,
+      1.8
+    ],
+    "stack": {
+      "inner_mm": 25.3,
+      "board_mm": 1.6,
+      "rear_mm": 2.6,
+      "head_mm": 1.2,
+      "reserve_mm": 0.5,
+      "error_mm": 0.2,
+      "spacers_mm": [
+        4,
+        4.6,
+        5,
+        6
+      ],
+      "stack_mm": 18.2
+    },
+    "cooling": {
+      "kind": "vented",
+      "power_w": 18,
+      "allowed_rise_k": 10,
+      "rated_flow_m3h": 4.2
+    }
+  },
+  {
+    "board_id": "C",
+    "support": "S2",
+    "direction": "down",
+    "max_shift_mm": 2.5,
+    "cooling": {
+      "kind": "vented",
+      "power_w": 18,
+      "allowed_rise_k": 10,
+      "flow_m3h": 4.2
+    }
+  },
+  {
+    "board_id": "A",
+    "cooling": {
+      "kind": "sealed",
+      "power_w": 18
+    }
+  }
+]
