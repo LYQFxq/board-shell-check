@@ -94,6 +94,7 @@ class Precheck:
         from .ui_rear import BoardPanel
         from .ui_caliper import CaliperPanel
         from .ui_reuse import ReusePanel, KitPanel
+        from .ui_plan import PlanPanel
         self.app,self.root,self.p=app,app.root,app._px
         self.busy=self.stale=self.changing=self.exiting=False
         self.plate=self.original=self.last=self.retro=self.source=None
@@ -127,7 +128,7 @@ class Precheck:
         bar=self.bar=ttk.Frame(self.page,padding=(p(16),p(8)))
         bar.grid(row=1,column=0,sticky="ew")
         self.tabs=[]
-        for i,text in enumerate(("板背避让","卡尺选件","换板复用","试件复用")):
+        for i,text in enumerate(("板背避让","卡尺选件","换板复用","试件复用","方案对比")):
             w=button(bar,text,lambda n=i:self.select(n),"Choice")
             w.pack(side="left",padx=(0,p(8)))
             self.tabs.append(w)
@@ -148,7 +149,8 @@ class Precheck:
         self.cal=CaliperPanel(self)
         self.reuse=ReusePanel(self)
         self.kits=KitPanel(self)
-        self.panels=(self.rear,self.cal,self.reuse,self.kits)
+        self.plan=PlanPanel(self)
+        self.panels=(self.rear,self.cal,self.reuse,self.kits,self.plan)
         self.shell.trace_add("write",self.changed)
         self.initialized=set()
 
@@ -177,6 +179,7 @@ class Precheck:
             self.say("正在完成本次读写，请稍候。"+("完成后退出。" if self.exiting else ""),AMBER)
             return False
         self.rear.graph.suspend()
+        self.plan.suspend()
         self.page.pack_forget()
         self.app.quick_page=None
         for w,kw in self.layout:
@@ -208,9 +211,12 @@ class Precheck:
         if i!=0 and self.rear.dirty and not self.retro:
             self.say("支点坐标尚未提交。请先点「应用支点」或按 Esc 放弃本次输入。",AMBER)
             return
-        if (self.tab==3)!=(i==3):
+        if self.tab==4 and i!=4:
+            self.plan.suspend()
+        if self.tab!=i and (self.tab in (3,4) or i in (3,4)):
             self.last=None
         self.tab=i
+        self.export_btn.configure(text="导出本档" if i==4 else "导出报告")
         self.title.configure(text="试件复用" if i==3 else "装配预检")
         for n,(b,panel) in enumerate(zip(self.tabs,self.panels)):
             b.state(["selected" if n==i else "!selected"])
@@ -229,8 +235,9 @@ class Precheck:
         self.say(("正面俯视，X 向右，Y 向上。滚轮跟随鼠标，中键平移，双击中键看全图。",
                   "从壳内底面向上量。总架高含底座、支柱与垫圈，所有尺寸单位为 mm。",
                   "锁定原版后更换板图或修改尺寸。沿用只代表列出的尺寸，实物与温升仍需验证。",
-                  "可读取合榫 0.13 和 0.14 导出的试件。仅比较同一原壳、相同单位和分件。")[i])
-        if i in (2,3) or i not in self.initialized:
+                  "可读取合榫 0.13 和 0.14 导出的试件。仅比较同一原壳、相同单位和分件。",
+                  "选择可以移动的支点。换片前请确认原散热组件最高，并输入其他元件最高值。")[i])
+        if i in (2,3,4) or i not in self.initialized:
             self.panels[i].render()
             self.initialized.add(i)
         elif i==0:
@@ -251,6 +258,7 @@ class Precheck:
             return
         self.last=None
         self.reuse.clear_quotes()
+        self.plan.invalidate()
         if self.tab==1 and self.cal.showing_heat:
             self.cal.heat.render()
         if self.tab==2:
@@ -277,6 +285,9 @@ class Precheck:
             access(w,ready)
         export=(bool(self.kits.result) and not self.busy if self.tab==3 else
                 ready and (not self.original or self.shell.get().strip()==self.original.shell))
+        if self.tab==4:
+            export=ready and self.plan.result is not None
+            self.export_btn.configure(text="导出本档" if not self.plan.result or self.plan.result["can_export_gauge"] else "导出报告")
         access(self.export_btn,export)
         access(self.open_btn,bool(self.last) and not self.busy and (not self.stale or self.tab==3))
         if self.stale and self.tab!=3:
@@ -289,6 +300,8 @@ class Precheck:
         self.rear.render()
         if self.tab==2:
             self.reuse.render()
+        if self.tab==4:
+            self.plan.invalidate()
         self.say("已恢复上次读到的资料。失败的文件未参与计算。")
         self.sync()
 
@@ -317,6 +330,7 @@ class Precheck:
             self.cal.heat.set_data(doc.thermal)
             self.cal.set_data(doc.dims,doc.installed)
             self.cal.show_heat(bool(doc.thermal and not doc.dims))
+            self.plan.configure_board()
         finally:
             self.changing=False
         self.changed()
@@ -328,6 +342,13 @@ class Precheck:
         if not self.demo_mode and (self.plate or self.cal.values() or self.cal.heat.values() or self.original or self.rear.dirty):
             if not messagebox.askokcancel("载入示例","会替换预检页中未保存的输入，原始设计不受影响。",parent=self.root):
                 return
+        if self.tab==4:
+            from .assembly_choices import demo_job
+            job,_,_=demo_job()
+            self.put(job,demo=True)
+            self.plan.configure_board(demo=True)
+            self.plan.compare()
+            return
         a,b=practice()
         self.put(b,a,aligned=True,demo=True)
         self.say("自建样例已载入。原版 A 与换板 B 共用支架，试一下移动 S2 或核对 4.6 mm 架高。",BLUE)
@@ -455,6 +476,17 @@ class Precheck:
             return
         from .precheck_report import export_folder
         try:
+            if self.tab==4:
+                if not parent:
+                    parent=filedialog.askdirectory(parent=self.root,title="在所选位置创建独立的方案目录")
+                if not parent:
+                    return
+                if self.source:
+                    from .input_guard import check_destination
+                    check_destination(Path(parent)/"合榫试装",[self.source])
+                fn=self.plan.exporter(parent)
+                self.work("复算所选方案并核对输出…",fn,self.plan.exported)
+                return
             if self.tab==3:
                 from .trial_reuse import export_diff
                 a,b=self.kits.old,self.kits.now
@@ -504,8 +536,15 @@ class Precheck:
         if native:
             ttk.Label(shade,style="Muted.TLabel",
                       text="板图没改时，保存后可用「打开记录」快速重算。").pack(pady=(self.p(6),0))
-        shade.grab_set()
-        shade.focus_set()
+        try:
+            shade.grab_set()
+            shade.focus_set()
+        except tk.TclError:
+            shade.destroy()
+            self.busy=False
+            self.sync()
+            self.say("窗口正忙，本次操作未启动。请关闭弹窗后重试。",RED)
+            return
         q=SimpleQueue()
 
         def task():
@@ -541,6 +580,8 @@ class Precheck:
                     if self.stale:
                         self.rear.access()
                         self.rear.show_focus()
+                        if self.tab==4:
+                            self.plan.invalidate()
                         if self.tab==2:
                             self.reuse.render()
                 self.say(("读取失败，仍显示上次数据。 " if self.stale else "")+str(err),RED)
@@ -548,5 +589,10 @@ class Precheck:
             if self.exiting:
                 self.root.after_idle(self.app.close)
 
-        Thread(target=task,name="hesun-precheck",daemon=True).start()
+        try:
+            Thread(target=task,name="hesun-precheck",daemon=True).start()
+        except RuntimeError:
+            q.put((False,"后台任务未启动。请稍后重试。"))
+            poll()
+            return
         self.poll_id=self.root.after(24,poll)

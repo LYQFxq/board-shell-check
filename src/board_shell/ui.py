@@ -2823,6 +2823,7 @@ class App:
         self._closing = True
         if getattr(self,"precheck_session",None):
             self.precheck_session.rear.shutdown()
+            self.precheck_session.plan.shutdown()
         if getattr(self,"updates",None):
             self.updates.shutdown()
         if self.ui_trace:

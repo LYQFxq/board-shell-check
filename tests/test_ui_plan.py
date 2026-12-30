@@ -1,0 +1,289 @@
+"""Drive the real desktop controls and check that comparisons follow their snapshot."""
+from pathlib import Path
+import tkinter as tk
+from tempfile import TemporaryDirectory
+import time
+import unittest
+
+from board_shell.ui import App
+from board_shell.ui_landing import show_home
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class JointUI(unittest.TestCase):
+    def setUp(self):
+        self.errors = []
+        self.root = tk.Tk()
+        self.root.withdraw()
+        self.root.attributes("-alpha", 0.)
+        self.root.report_callback_exception = lambda k, e, tb: self.errors.append(e)
+        self.app = App(self.root, ROOT)
+        self.addCleanup(self.finish)
+        show_home(self.app)
+        self.root.geometry("1180x710+1+1")
+        self.root.deiconify()
+        self.root.update()
+
+    def finish(self):
+        self.app.close()
+        self.assertFalse(self.errors)
+
+    def wait(self, cond):
+        end = time.monotonic() + 16
+        while time.monotonic() < end:
+            self.root.update()
+            self.assertFalse(self.errors)
+            if cond():
+                return
+            time.sleep(.006)
+        self.fail("未按时更新")
+
+    def load(self):
+        self.assertEqual(self.app.quick_tools[4].cget("text"), "方案对比")
+        self.app.quick_tools[4].invoke()
+        self.root.update()
+        pg = self.app.quick_page
+        self.assertEqual(pg.tab, 4)
+        self.assertIn("disabled", pg.export_btn.state())
+        pg.demo_btn.invoke()
+        self.wait(lambda: pg.plan.result is not None)
+        return pg, pg.plan
+
+    def test_verifiable_export_after_preview_does_not_replace_open_inputs(self):
+        from board_shell.plan_pack import replay_plan
+        pg, pane = self.load()
+        original = pg.job()
+        self.assertEqual(len(pane.grid.get_children()), 3)
+        self.assertEqual(pane.goal, "margin")
+        self.assertEqual(pane.result["status"], "trial_only")
+        pane.grid.selection_set("cooling")
+        self.wait(lambda: pane.goal == "cooling")
+        self.assertIn("16", pane.detail.cget("text"))
+        with TemporaryDirectory() as d:
+            pg.export(Path(d))
+            self.wait(lambda: not pg.busy)
+            self.assertEqual(pg.last.name, "方案对比.html")
+            self.assertEqual(replay_plan(pg.last.parent)["selected"], "cooling")
+            self.assertNotIn("disabled", pg.open_btn.state())
+            pane.grid.selection_set("minimal")
+            self.wait(lambda: pane.goal == "minimal")
+            self.assertIsNone(pg.last)
+            self.assertEqual(original, pg.job())
+            self.assertIn("disabled", pg.open_btn.state())
+
+    def test_camera_conventions_and_stale_data_under_rapid_edits(self):
+        pg, pane = self.load()
+        view = pane.view
+        c = view.canvas
+        self.wait(lambda: bool(c.find_withtag("travel")))
+        original = pg.job()
+        for key in ("plane", "orbit", "section"):
+            view.tabs[key].invoke()
+            self.wait(lambda: view.timer is None)
+            view.full.invoke()
+            self.wait(lambda: view.timer is None)
+            self.assertEqual(view.zoom, 1.)
+            self.assertTrue(c.find_withtag("top" if key == "section" else "support"))
+            for _ in range(15):
+                c.event_generate("<MouseWheel>", x=184, y=115, delta=-120 if key=="orbit" else 120)
+                self.assertGreater(view.zoom, 1.)
+                c.event_generate("<MouseWheel>", x=184, y=115, delta=120 if key=="orbit" else -120)
+            self.assertAlmostEqual(view.zoom, 1.)
+            self.assertAlmostEqual(view.navigation.offset[0], 0.)
+            self.assertAlmostEqual(view.navigation.offset[1], 0.)
+            c.event_generate("<ButtonPress-2>", x=166, y=105)
+            c.event_generate("<B2-Motion>", x=197, y=127)
+            c.event_generate("<ButtonRelease-2>", x=197, y=127)
+            if key == "orbit":
+                self.assertNotEqual(view.yaw, 20.)
+                self.assertAlmostEqual(view.navigation.offset[0], 0.)
+                self.assertAlmostEqual(view.navigation.offset[1], 0.)
+            else:
+                self.assertAlmostEqual(view.navigation.offset[0], 31.)
+                self.assertAlmostEqual(view.navigation.offset[1], 22.)
+            view.full.invoke()
+            self.assertEqual(view.navigation.offset, (0., 0.))
+        self.assertEqual(original, pg.job())
+        for _ in range(4):
+            pane.lengths[0].set("1")
+            self.assertIsNone(pane.result)
+            self.assertIn("disabled", pg.export_btn.state())
+            pane.lengths[0].set("4")
+        self.wait(lambda: pane.result is not None)
+        self.assertEqual(pane.result["positions"]["tested"], 81)
+        pane.sealed.set(True)
+        self.wait(lambda: pane.result is not None)
+        self.assertEqual(pane.result["status"], "measure")
+        self.assertEqual(pg.export_btn.cget("text"), "导出报告")
+        pane.sealed.set(False)
+        pg.cal.heat.vars["watts"].set("36")
+        self.wait(lambda: pane.result is not None)
+        self.assertEqual(pane.result["status"], "blocked")
+        self.assertIn("4.725", pane.air.cget("text"))
+        pane.lengths[0].set("-1")
+        self.wait(lambda: pane.timer is None and not pane.running)
+        self.assertIsNone(pane.result)
+        self.assertIn("disabled", pg.export_btn.state())
+        pg.tabs[1].invoke()
+        pg.tabs[0].invoke()
+        pg.tabs[4].invoke()
+        self.wait(lambda: pane.timer is None and not pane.running)
+        self.assertIsNone(pane.result)
+        self.assertIn("disabled", pg.export_btn.state())
+
+    def test_wrong_distance_keeps_the_board_but_cannot_export_old_choices(self):
+        from board_shell.ui_theme import RED
+        pg, pane = self.load()
+        v = pane.view
+        self.wait(lambda: v.timer is None)
+        c = v.canvas
+        def red_marks():
+            return [t for t in c.find_withtag("mark") if c.itemcget(t, "fill") == RED]
+        self.assertFalse(red_marks())
+        v.toggle.invoke()
+        self.wait(lambda: v.timer is None)
+        self.assertTrue(red_marks())
+        self.assertIn("JP2.2", v.hint.cget("text"))
+        self.assertIn("-2.033", v.hint.cget("text"))
+        pane.grid.selection_set("minimal")
+        self.wait(lambda: pane.goal == "minimal" and v.timer is None)
+        self.assertFalse(v.before)
+        self.assertTrue(c.find_withtag("travel"))
+        self.assertIn("2.25", v.hint.cget("text"))
+        pane.lengths[0].set("oops")
+        self.wait(lambda: not pane.timer and not pane.running and not v.timer)
+        self.assertTrue(c.find_withtag("profile"))
+        self.assertFalse(c.find_withtag("travel"))
+        self.assertFalse(pane.grid.get_children())
+        self.assertIsNone(pane.result)
+        self.assertIn("disabled", pg.export_btn.state())
+        self.assertIn("行程", pane.advice.cget("text"))
+        pane.lengths[0].set("4")
+        self.wait(lambda: pane.result and not v.timer)
+        self.assertTrue(c.find_withtag("travel"))
+
+    def test_failing_read_and_startup_release_input_and_allow_recovery(self):
+        from unittest.mock import patch
+        pg, pane = self.load()
+        orig = pg.job()
+        with TemporaryDirectory() as d:
+            with patch("board_shell.ui_precheck.Thread.start", side_effect=RuntimeError):
+                pg.export(Path(d))
+                self.wait(lambda: not pg.busy)
+                self.assertIsNone(self.root.grab_current())
+                self.assertIsNone(pg.last)
+                self.assertIn("未启动", pg.status.cget("text"))
+            pg.open_record(Path(d)/"gone.json")
+            self.wait(lambda: not pg.busy)
+            self.assertTrue(pg.stale)
+            self.assertIsNone(pane.result)
+            self.assertIn("disabled", pg.export_btn.state())
+            pg.recover_btn.invoke()
+            self.wait(lambda: pane.result is not None)
+            self.assertEqual(orig, pg.job())
+            pg.export(Path(d))
+            self.wait(lambda: not pg.busy)
+            self.assertTrue(pg.last.is_file())
+
+    def test_outdated_worker_never_wins_over_reopen_or_an_edit(self):
+        from threading import Event
+        from unittest.mock import patch
+        from board_shell.assembly_choices import demo_job, plan_job
+        from board_shell.reuse_sheet import job_bytes
+        pg, pane = self.load()
+        entered, release = Event(), Event()
+        calls = []
+        def gated(*a, **kw):
+            calls.append(a[0].thermal["watts"])
+            if len(calls) == 1:
+                entered.set()
+                release.wait(5)
+            return plan_job(*a, **kw)
+        with patch("board_shell.ui_plan.plan_job", side_effect=gated):
+            pg.cal.heat.vars["watts"].set("13")
+            self.wait(entered.is_set)
+            try:
+                for watts in ("20", "12", "36"):
+                    pg.cal.heat.vars["watts"].set(watts)
+                self.wait(lambda: pane.pending)
+                self.assertIsNone(pane.result)
+                self.assertIn("disabled", pg.export_btn.state())
+            finally:
+                release.set()
+            self.wait(lambda: pane.result and not pane.running)
+            self.assertEqual(pane.result["status"], "blocked")
+            self.assertEqual(calls, ["13", "36"])
+        with TemporaryDirectory() as d:
+            doc = Path(d)/"input.json"
+            doc.write_bytes(job_bytes(demo_job()[0]))
+            pg.open_record(doc)
+            self.wait(lambda: not pg.busy and pane.result is not None)
+            self.assertFalse(pg.demo_mode)
+            self.assertFalse(pane.can_swap.get())
+            self.assertEqual([r.get() for r in pane.refs], ["固定", "固定"])
+            self.assertEqual(pane.result["positions"]["tested"], 1)
+            self.assertEqual(pane.result["status"], "blocked")
+            pane.refs[0].set("S2")
+            pane.lengths[0].set("4")
+            self.wait(lambda: pane.result is not None)
+            self.assertEqual(pane.result["status"], "trial_only")
+            self.assertFalse(any(c["sink_changed"] for c in pane.result["choices"]))
+            self.assertEqual(doc.read_bytes(), job_bytes(demo_job()[0]))
+
+    def test_one_click_focus_frames_the_problem_instead_of_losing_it_in_the_board(self):
+        pg, pane = self.load()
+        view = pane.view
+        c = view.canvas
+        view.tabs["orbit"].invoke()
+        self.wait(lambda: not view.timer)
+        view.locate.invoke()
+        self.wait(lambda: not view.timer)
+        self.assertEqual(view.mode, "plane")
+        self.assertGreater(view.zoom, 1.1)
+        box = c.bbox("travel")
+        self.assertAlmostEqual((box[0]+box[2])/2, c.winfo_width()/2, delta=5)
+        self.assertAlmostEqual((box[1]+box[3])/2, c.winfo_height()/2, delta=5)
+        self.assertTrue(any("JP2.2" in c.itemcget(i,"text") for i in c.find_withtag("detail")))
+        view.toggle.invoke()
+        self.wait(lambda: not view.timer)
+        self.assertFalse(c.find_withtag("travel"))
+        self.assertTrue(c.find_withtag("detail"))
+        for key in ("section", "orbit", "plane"):
+            view.tabs[key].invoke()
+            self.wait(lambda: not view.timer)
+        self.assertGreater(view.zoom, 1.1)
+        view.full.invoke()
+        self.wait(lambda: not view.timer)
+        self.assertEqual(view.zoom, 1.)
+        self.assertEqual(view.navigation.offset, (0., 0.))
+
+    def test_hole_projection_stays_on_the_board_through_orbit_pan_and_zoom(self):
+        import math
+        pg, pane = self.load()
+        v = pane.view
+        c = v.canvas
+        for mode in ("plane","orbit"):
+            v.tabs[mode].invoke()
+            self.wait(lambda: v.timer is None)
+            original = c.coords("bore")
+            self.assertEqual(c.type("bore"), "oval")
+            holes = c.find_withtag("bore")
+            self.assertEqual(len(c.find_withtag("bore")), len(pg.plate.holes))
+            for direction in (1,-1):
+                for _ in range(4):
+                    v.navigation.zoom_at(135, 185, 1.1 ** direction)
+                    self.wait(lambda: v.timer is None)
+                    self.assertEqual(holes, c.find_withtag("bore"))
+                    x0,y0,x1,y1 = c.coords("bore")
+                    self.assertAlmostEqual((y1-y0)/(x1-x0),
+                                           1 if mode=="plane" else abs(math.sin(math.radians(v.pitch))))
+                    for p, actual in zip(original, (x0,y0,x1,y1)):
+                        self.assertTrue(math.isfinite(actual))
+            for a, b in zip(original, c.coords("bore")):
+                self.assertAlmostEqual(a,b,places=6)
+            v.navigation.restore(1., (24., -18.))
+            v.request_draw()
+            self.wait(lambda: v.timer is None)
+            for j, (a,b) in enumerate(zip(original,c.coords("bore"))):
+                self.assertAlmostEqual(b-a,24. if j%2==0 else -18.)

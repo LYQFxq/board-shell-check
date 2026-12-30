@@ -79,9 +79,10 @@ def _make(app):
     steps.grid(row=1,column=0,columnspan=2,sticky="ew",pady=(p(16),p(10)))
     from .ui_precheck import open_precheck
     app.quick_tools=[]
-    ttk.Separator(steps).grid(row=0,column=0,columnspan=4,sticky="ew",pady=(0,p(10)))
-    for idx,(action,desc) in enumerate((("板背避让","用板图检查螺钉与焊盘"),("卡尺选件","筛隔套与散热片，核对温升"),
-                                      ("换板复用","对照原版支点与零件"),("试件复用","看哪些 STL 需要重打"))):
+    ttk.Separator(steps).grid(row=0,column=0,columnspan=5,sticky="ew",pady=(0,p(10)))
+    for idx,(action,desc) in enumerate((("板背避让","用板图检查螺钉与焊盘"),("卡尺选件","选隔套与散热片"),
+                                      ("换板复用","对照原版支点与零件"),("试件复用","看哪些 STL 需要重打"),
+                                      ("方案对比","比支点、间隙和风量"))):
         steps.columnconfigure(idx,weight=1,uniform="flow")
         entry=ttk.Button(steps,text=action,command=lambda i=idx:open_precheck(app,i),
                          style="Tint.TButton",cursor="hand2")
