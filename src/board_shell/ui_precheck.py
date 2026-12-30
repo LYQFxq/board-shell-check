@@ -177,7 +177,7 @@ class Precheck:
             self.exiting|=exit_app
             self.say("正在完成本次读写，请稍候。"+("完成后退出。" if self.exiting else ""),AMBER)
             return False
-        self.rear.graph.suspend()
+        self.rear.suspend()
         self.plan.suspend()
         self.page.pack_forget()
         self.app.quick_page=None
@@ -210,6 +210,8 @@ class Precheck:
         if i!=0 and self.rear.dirty and not self.retro:
             self.say("支点坐标尚未提交。请先点「应用支点」或按 Esc 放弃本次输入。",AMBER)
             return
+        if self.tab==0 and i!=0:
+            self.rear.suspend()
         if self.tab==4 and i!=4:
             self.plan.suspend()
         if self.tab!=i and (self.tab in (3,4) or i in (3,4)):
@@ -240,7 +242,7 @@ class Precheck:
             self.panels[i].render()
             self.initialized.add(i)
         elif i==0:
-            self.rear.graph.show()
+            self.rear.resume()
         if i==1 and self.cal.showing_heat:
             self.cal.heat.render()
             self.say("有效风量和表面温度可单独记录。清空尺寸不会删除散热数据。")

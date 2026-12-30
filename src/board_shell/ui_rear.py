@@ -26,6 +26,7 @@ class BoardPanel:
         self.backup=self.shift=self.timer=self.in_flight=self.queued=None
         self.generation=0
         self.throttle=None
+        self.deferred=False
         self.reply=SimpleQueue()
         p=pg.p
         self.frame=ttk.Frame(pg.page,padding=p(14))
@@ -341,16 +342,35 @@ class BoardPanel:
         self.reflect()
         self.access()
         self.show_focus()
+        if self._visible():
+            self.graph.show()
+
+    def _visible(self):
+        return self.pg.tab==0 and self.pg.app.quick_page is self.pg
+
+    def suspend(self):
+        self.graph.suspend()
+        if self.throttle:
+            self.frame.after_cancel(self.throttle)
+            self.throttle=None
+        if self.queued:
+            self.queued=None
+            self.deferred=True
+
+    def resume(self):
+        if self.deferred:
+            self.show_focus()
         self.graph.show()
 
     def show_focus(self):
+        self.deferred=False
         self.generation+=1
         if self.throttle:
             self.frame.after_cancel(self.throttle)
             self.throttle=None
         self.queued=None
         self.shift=None
-        self.apply_info.configure(text="")
+        self.apply_info.configure(text="",foreground=MUTED)
         self.try_btn.configure(text="试移支点")
         self.smaller_btn.configure(text="试用小头径")
         access(self.try_btn,False)
@@ -404,6 +424,9 @@ class BoardPanel:
             self.detail.configure(text=text)
 
     def queue_move(self):
+        if not self._visible():
+            self.deferred=True
+            return
         self.apply_info.configure(text="搜索中")
         self.queued=(self.generation,(self.pg.plate,self.pg.spots,self.index,*self.tolerances()))
         self.throttle=self.frame.after(65,self.schedule)
@@ -421,7 +444,14 @@ class BoardPanel:
                 self.reply.put((gen,move_choices(*args)))
             except Exception:
                 self.reply.put((gen,None))
-        Thread(target=run,name="hesun-check-xy",daemon=True).start()
+        try:
+            Thread(target=run,name="hesun-check-xy",daemon=True).start()
+        except RuntimeError:
+            self.in_flight=None
+            self.apply_info.configure(text="未启动",foreground=RED)
+            self.pg.say("试移计算未启动。请重新选择支点或切回板背避让再试。",RED)
+            self.deferred=True
+            return
         self.timer=self.frame.after(38,self.take_result)
 
     def take_result(self):

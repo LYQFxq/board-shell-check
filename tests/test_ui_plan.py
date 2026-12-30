@@ -287,3 +287,40 @@ class JointUI(unittest.TestCase):
             self.wait(lambda: v.timer is None)
             for j, (a,b) in enumerate(zip(original,c.coords("bore"))):
                 self.assertAlmostEqual(b-a,24. if j%2==0 else -18.)
+
+    def test_hidden_rear_does_not_submit_a_second_search_during_plan_export(self):
+        from unittest.mock import patch
+        with patch("board_shell.ui_rear.Thread") as worker:
+            pg, pane = self.load()
+            self.assertIsNone(pg.rear.queued)
+            self.assertIsNone(pg.rear.in_flight)
+            self.assertIsNone(pg.rear.throttle)
+            worker.assert_not_called()
+            pg.select(0)
+            pg.select(4)
+            self.wait(lambda: pane.result is not None)
+            self.assertIsNone(pg.rear.queued)
+            self.assertIsNone(pg.rear.throttle)
+            worker.assert_not_called()
+        pg.select(0)
+        self.wait(lambda: pg.rear.shift is not None)
+        self.assertEqual(pg.rear.shift, ("下", 2.25))
+
+    def test_rear_worker_refused_can_be_retried_without_losing_the_post(self):
+        from unittest.mock import patch
+        self.app.quick_tools[0].invoke()
+        pg = self.app.quick_page
+        side = pg.rear
+        with patch("board_shell.ui_rear.Thread") as worker:
+            worker.return_value.start.side_effect = RuntimeError("thread unavailable")
+            pg.demo_btn.invoke()
+            self.wait(lambda: worker.called)
+            self.assertIsNone(side.in_flight)
+            self.assertIsNone(side.timer)
+            self.assertIsNone(side.queued)
+            self.assertIn("未启动", side.apply_info.cget("text"))
+            self.assertIn("disabled", side.try_btn.state())
+        side.pick(1)
+        self.wait(lambda: side.shift is not None)
+        self.assertEqual(side.shift, ("下", 2.25))
+        self.assertEqual(pg.spots[1].y, 34.)
