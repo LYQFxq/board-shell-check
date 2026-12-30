@@ -42,7 +42,7 @@ class PlanView:
         c.grid(row=1, column=0, sticky="nsew")
         self.hint = note(parent)
         self.hint.grid(row=2, column=0, sticky="ew", pady=(p(4), 0))
-        self.try_btn = button(c, "试跑三种方案", pane.pg.demo, "Action")
+        self.try_btn = button(c, "试跑三种方案", self.try_demo, "Action")
         self.navigation = Navigation(c, self, "zoom", self.request_draw, spatial=lambda: self.mode == "orbit",
                                      rotate=(self.begin, self.rotate), reset=self.default,
                                      enabled=lambda: bool(self.job))
@@ -51,6 +51,14 @@ class PlanView:
         c.bind("<Button-1>", lambda event: c.focus_set())
         self.reset()
         self.clear()
+
+    def try_demo(self):
+        self.pane.pg.demo()
+        # Tk retains keyboard focus when the embedded demo button disappears.
+        # Leave an edit or a different page alone if the user has already moved on.
+        if (not self.try_btn.winfo_manager() and self.canvas.winfo_ismapped()
+                and self.try_btn.focus_lastfor() is self.try_btn):
+            self.tabs[self.mode].focus_set()
 
     def default(self):
         self.yaw, self.pitch = 20., 36.

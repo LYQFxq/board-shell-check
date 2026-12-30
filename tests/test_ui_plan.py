@@ -324,3 +324,20 @@ class JointUI(unittest.TestCase):
         self.wait(lambda: side.shift is not None)
         self.assertEqual(side.shift, ("下", 2.25))
         self.assertEqual(pg.spots[1].y, 34.)
+
+    def test_keyboard_demo_leaves_focus_on_the_visible_view_and_retains_edit_focus(self):
+        self.app.quick_tools[4].invoke()
+        self.root.update()
+        pane = self.app.quick_page.plan
+        view = pane.view
+        view.try_btn.focus_set()
+        self.assertIs(self.root.focus_lastfor(), view.try_btn)
+        view.try_btn.invoke()
+        self.wait(lambda: pane.result is not None)
+        self.assertFalse(view.try_btn.winfo_ismapped())
+        self.assertIs(self.root.focus_lastfor(), view.tabs["plane"])
+        self.assertIs(view.tabs["plane"].tk_focusNext(), view.tabs["section"])
+        pane.other_entry.focus_set()
+        pane.other.set("16.7")
+        self.wait(lambda: pane.result is not None)
+        self.assertIs(self.root.focus_lastfor(), pane.other_entry)
