@@ -83,6 +83,7 @@ class Station:
         self.save_btn = button(nav, "另存记录", self.save, "Nav")
         self.load_btn = button(nav, "打开记录", self.load, "Nav")
         self.demo_btn = button(nav, "载入练习", lambda: self.panel.demo(), "Nav")
+        self.lid_btn = button(nav, "合盖练习", lambda: self.panel.demo(lid=True), "Nav")
         for btn in (self.export_btn, self.open_btn, self.save_btn, self.load_btn, self.demo_btn):
             btn.pack(side="right", padx=(p(3), 0))
         bar = ttk.Frame(self.page, padding=(p(14), p(7)))
@@ -122,6 +123,11 @@ class Station:
         self.panel.activate(True)
         for k, b in self.tabs.items():
             b.state(["selected" if k == key else "!selected"])
+        if key == "path":
+            self.lid_btn.pack(side="right", padx=(self.p(3), 0), before=self.demo_btn)
+        else:
+            self.lid_btn.pack_forget()
+        self.demo_btn.configure(text="装板练习" if key == "path" else "载入练习")
         self.new_btn.configure(text="新建尺寸" if key == "path" else "新建空表")
         self.load_btn.configure(text="打开装入记录" if key == "path" else "导入 CSV")
         self.save_btn.configure(text="另存输入" if key == "path" else "另存 CSV")
@@ -149,6 +155,8 @@ class Station:
         self.origin.configure(text=("练习数据，非实测　" if sample else "") + label +
                               ("　未保存" if panel.dirty else ""), foreground=AMBER if sample else MUTED)
         access(self.open_btn, bool(panel.last))
+        preview = self.active == "path" and panel.ready() and panel.view.after
+        self.export_btn.configure(text="导出原状" if preview else "导出报告")
         access(self.export_btn, panel.ready())
         access(self.save_btn, panel.ready())
 

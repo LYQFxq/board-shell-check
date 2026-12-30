@@ -180,8 +180,7 @@ def compare_rises(protocol, readings):
     rows, values = _validate(protocol, readings)
     error = _num(protocol.accuracy, "单次测温误差 ±℃", 0, 100, positive=True)
     band = _num(protocol.ambient_band, "允许的环境跨度 ℃", 0, 100)
-    limit = _num(protocol.air_limit, "允许的进出风温升 K", 0, 1000, positive=True)
-    design = _num(protocol.design_w, "方案功率 W", 0, 100000, positive=True)
+    _, limit, design = _design_key(protocol)
     pending, flags, spread = _matched(rows, values, band, protocol.confirmed)
     shared_ok = not pending and not flags
     warnings = []
@@ -238,6 +237,14 @@ def sheet_bytes(protocol, readings):
     return out.getvalue().encode("utf-8-sig")
 
 
+def _design_key(protocol):
+    # Spreadsheets may rewrite "18.00" as "18". Compare exact decimals, not
+    # rounded floats, and never equate an absent target with an entered one.
+    return (protocol.sealed,
+            _num(protocol.air_limit, "允许的进出风温升 K", 0, 1000, positive=True),
+            _num(protocol.design_w, "方案功率 W", 0, 100000, positive=True))
+
+
 def read_sheet(raw, expected=None):
     """Load either generation. Cross-check all identities before changing the form."""
     from .trial_pack import COLUMNS
@@ -270,8 +277,7 @@ def read_sheet(raw, expected=None):
                 or any(row[-len(META):] != meta for row in data[1:])):
             raise ValidationError("六行的壳体、仪表、工况目标或模拟标记不一致。")
         protocol = Protocol(identity, shell == "密闭", span, error, False, label == "模拟", target, watts)
-        if expected and (expected.sealed, expected.air_limit, expected.design_w) != (
-                protocol.sealed, target, watts):
+        if expected and _design_key(expected) != _design_key(protocol):
             raise ValidationError("壳体或原方案的功率、温升目标不符。请重新导出空白表。")
         cells = [Reading(*r[1:-len(META)]) for r in data[1:]]
     compare_rises(protocol, cells)

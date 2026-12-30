@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 from .core import ValidationError
-from .field_check import demo_case, evaluate
+from .field_check import demo_case, demo_lid_case, evaluate
 from .field_report import missing_text, mm, PATH_STATUS
 from .insertion import FACES, GROUPS, trial_trim
 from .prescreen import um
@@ -324,6 +324,7 @@ class InsertionPanel(Panel):
     def switch(self):
         if self.result and self.alternative:
             self.render(not self.view.after)
+            self.station.sync()
 
     def can_adopt(self):
         if not self.result or not self.view.after or not self.result["after"]:
@@ -348,9 +349,9 @@ class InsertionPanel(Panel):
             if job is not None:
                 self.root.after_cancel(job)
 
-    def demo(self):
-        if self.station.permit("载入装入练习"):
-            self.restore(demo_case()[0])
+    def demo(self, *, lid=False):
+        if self.station.permit("载入合盖练习" if lid else "载入装板练习"):
+            self.restore(demo_lid_case() if lid else demo_case()[0])
 
     def new(self):
         from .ui_obstacle_form import new_case

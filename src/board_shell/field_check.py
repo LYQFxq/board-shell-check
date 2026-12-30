@@ -64,6 +64,20 @@ def demo_case(goal="margin", *, sealed=False):
     return replace(case, scene=scene, sample=True, limit=Limit("左筋", "x+", 2.5, 3.)), protocol
 
 
+def demo_lid_case():
+    """Separate practice part: the lip touches the connector for just 0.325 mm."""
+    title = "合盖练习 · 折边碰接口"
+    boxes = (Box("折边", "lid", 68., 12., 5., 6., 6., .2, "演示假设"),
+             Box("J1", "board", 65., 12., 9.177, 5., 6., .125, "演示假设"),
+             Box("接口座", "board", 61., 12., 7.6, 5., 6., 1.577, "演示假设"),
+             Box("盖侧壁", "lid", 73., 12., 5.2, 1., 6., 22.1, "演示假设"))
+    scene = Setup(((0., 0.), (66., 0.), (66., 56.), (0., 56.)), 6., 1.6, 27.3, 30., .7,
+                  boxes, ("board", "fixed", "lid"))
+    code = plan_id(title.encode("utf-8"), dict(example=asdict(scene)))
+    return Case(code, title, scene, Limit("折边", "x-", 3., 3.), sample=True,
+                notes=("点「就位」看终点，再点「定位首触」检查合盖中途。此例只演示几何干涉。",))
+
+
 def demo_readings(protocol):
     """Only called on explicit request. These six temperatures are arithmetic examples."""
     p = replace(protocol, sample=True, confirmed=True, accuracy="0.5", ambient_band="2")

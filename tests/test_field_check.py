@@ -13,6 +13,22 @@ from board_shell.plan_pack import export_plan
 
 
 class FieldCheck(unittest.TestCase):
+    def test_lid_demo_preserves_a_submillimetre_contact_between_clear_endpoints(self):
+        from board_shell.field_check import demo_lid_case, evaluate, case_bytes, read_case
+        case = demo_lid_case()
+        self.assertTrue(case.sample)
+        self.assertEqual(read_case(case_bytes(case)), case)
+        r = evaluate(case)
+        self.assertTrue(r["before"]["final_clear"])
+        self.assertEqual(r["before"]["stages"]["board"]["issues"], [])
+        pair = r["before"]["stages"]["lid"]["first_contact"]
+        self.assertEqual((pair["moving"], pair["fixed"]), ("折边", "J1"))
+        self.assertAlmostEqual(pair["contact_mm"], 25.698)
+        self.assertAlmostEqual(pair["exit_mm"], 26.023)
+        self.assertEqual(r["suggested_mm"], 2.7)
+        self.assertEqual(r["after"]["status"], "clear")
+        self.assertEqual(evaluate(case, 2.699)["after"]["status"], "blocked")
+
     def test_public_offline_commands_differentiate_trial_preview_and_unchecked_measurements(self):
         import io
         from contextlib import redirect_stdout, redirect_stderr
@@ -22,6 +38,12 @@ class FieldCheck(unittest.TestCase):
             def args(mode, *inputs):
                 return main([mode, *(str(v) for v in inputs)])
             self.assertEqual(args("path", "--demo", "--output", root/"hit"), 3)
+            self.assertEqual(args("path", "--lid-demo", "--output", root/"lip"), 3)
+            self.assertEqual(args("path", "--input", root/"lip"/"装入输入.json", "--adopt", "2.7",
+                                  "--output", root/"lip-trim"), 0)
+            self.assertEqual(args("check", root/"lip-trim"), 0)
+            with self.assertRaises(SystemExit):
+                args("path", "--lid-demo", "--goal", "cooling", "--output", root/"no")
             self.assertEqual(args("path", "--input", root/"hit"/"装入输入.json", "--adopt", "2",
                                   "--output", root/"trim"), 0)
             self.assertEqual(args("check", root/"trim"), 0)

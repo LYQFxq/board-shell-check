@@ -76,6 +76,7 @@ class FieldUI(unittest.TestCase):
         self.wait(lambda: pane.result)
         pane.preview.invoke()
         self.assertTrue(pane.view.after)
+        self.assertEqual(station.export_btn.cget("text"), "导出原状")
         self.assertNotIn("disabled", pane.adopt_btn.state())
         self.assertEqual(pane.view.scene.boxes[0].dx, 3.2)
         with TemporaryDirectory() as td:
@@ -102,6 +103,36 @@ class FieldUI(unittest.TestCase):
         self.assertEqual(self.pg.tab, 4)
         self.assertEqual(self.pg.job(), original)
         self.assertTrue(self.pg.page.winfo_ismapped())
+
+    def test_lid_example_opens_at_contact_and_keeps_the_two_exports_distinct(self):
+        station, pane = self.enter()
+        self.wait(lambda: pane.result)
+        station.lid_btn.invoke()
+        self.wait(lambda: pane.result)
+        self.assertTrue(pane.case.sample)
+        self.assertEqual(pane.view.stage, "lid")
+        self.assertAlmostEqual(pane.view.travel, 25.698)
+        self.assertTrue(pane.result["before"]["final_clear"])
+        self.assertEqual(pane.result["suggested_mm"], 2.7)
+        pane.preview.invoke()
+        self.assertTrue(pane.can_adopt())
+        self.assertEqual(station.export_btn.cget("text"), "导出原状")
+        station.tabs["heat"].invoke()
+        self.assertFalse(station.lid_btn.winfo_manager())
+        self.assertEqual(station.export_btn.cget("text"), "导出报告")
+        station.tabs["path"].invoke()
+        self.assertEqual(station.export_btn.cget("text"), "导出原状")
+        with TemporaryDirectory() as td:
+            station.export(Path(td))
+            self.wait(lambda: pane.last)
+            self.assertFalse((pane.last.parent/"局部退让.dxf").exists())
+            self.assertFalse((pane.last.parent/"试改输入.json").exists())
+        pane.preview.invoke()
+        self.assertEqual(station.export_btn.cget("text"), "导出报告")
+        station.demo_btn.invoke()
+        self.wait(lambda: pane.result)
+        self.assertEqual(pane.view.stage, "board")
+        self.assertAlmostEqual(pane.view.travel, 21.)
 
     def fill_form(self, action, values, invalid=None):
         from board_shell.ui_obstacle_form import Form

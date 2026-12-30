@@ -46,6 +46,17 @@ class PairedTemperatures(unittest.TestCase):
             with self.subTest(prefix=prefix), self.assertRaises(ValidationError):
                 sheet_bytes(plan, (replace(rows[0], condition=prefix+"unsafe"),) + rows[1:])
 
+    def test_csv_numeric_formatting_can_change_without_detaching_from_plan(self):
+        from board_shell.temperature_compare import sheet_bytes, read_sheet
+        plan = conditions(sealed=False, air_limit="10.0", design_w="18.00")
+        sheet = sheet_bytes(replace(plan, design_w="18", air_limit="10"), readings())
+        actual, _ = read_sheet(sheet, plan)
+        self.assertFalse(actual.confirmed)
+        self.assertTrue(actual.sample)
+        for changed in (dict(design_w="18.000001"), dict(air_limit=""), dict(sealed=True)):
+            with self.subTest(changed=changed), self.assertRaises(ValidationError):
+                read_sheet(sheet, replace(plan, **changed))
+
     def test_air_uses_inlet_not_room_and_never_masks_a_failed_surface_comparison(self):
         fan = conditions(sealed=False, air_limit="10", design_w="18.00")
         rows = tuple(replace(row, inlet="27", outlet=value)

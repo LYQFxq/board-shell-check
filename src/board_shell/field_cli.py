@@ -7,7 +7,7 @@ from secrets import token_hex
 
 from .assembly_choices import GOALS
 from .core import ValidationError
-from .field_check import demo_case, demo_readings, read_case
+from .field_check import demo_case, demo_lid_case, demo_readings, read_case
 from .field_pack import export_path, export_temperatures, replay
 from .input_guard import check_destination
 from .prescreen import um
@@ -29,9 +29,11 @@ def _run(args):
     if args.mode == "path":
         if args.demo:
             case = demo_case(args.goal or "margin")[0]
+        elif args.goal:
+            raise ValidationError("仅 --demo 装板练习可使用 --goal。")
+        elif args.lid_demo:
+            case = demo_lid_case()
         else:
-            if args.goal:
-                raise ValidationError("只有演示案例可用 --goal，输入记录已有选定的架高。")
             check_destination(args.output, (args.input,))
             case = read_case(load_bounded(args.input, 256000))
         amount = um(args.adopt, "缩短量", positive=True)/1000 if args.adopt is not None else None
@@ -60,6 +62,7 @@ def main(argv):
     path = modes.add_parser("path", allow_abbrev=False, help="沿 −Z 检查装入和合盖")
     inputs = path.add_mutually_exclusive_group(required=True)
     inputs.add_argument("--demo", action="store_true")
+    inputs.add_argument("--lid-demo", action="store_true", help="合盖时折边擦过接口的独立练习")
     inputs.add_argument("--input", type=Path, help="装入输入 JSON")
     path.add_argument("--goal", choices=GOALS, help="演示档位，默认留余量")
     path.add_argument("--adopt", help="按允许端面另存试改和参考图，值为缩短毫米数")
