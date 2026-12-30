@@ -13,6 +13,75 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TrialExamples(unittest.TestCase):
+    def test_same_shell_downloads_reproduce_the_six_displayed_examples(self):
+        from dataclasses import asdict, replace
+        from math import sqrt
+        from board_shell.field_check import evaluate, read_case
+        from board_shell.temperature_compare import compare_rises, read_sheet
+
+        html = (ROOT/"docs"/"同壳换板.html").read_text(encoding="utf8")
+        data, _ = json.JSONDecoder().raw_decode(html.split("const example=", 1)[1])
+        files = {key: b64decode(v, validate=True) for key, v in data["downloads"].items()}
+        self.assertEqual(len(files), 6)
+        self.assertEqual(len(data["boards"]), 4)
+        self.assertEqual(len(data["heat"]), 2)
+        self.assertEqual(set(files), {r["file"] for r in data["boards"] + data["heat"]})
+        common = None
+        ids = []
+        # Left rib ends at (1.2, 16). The bevel is x + y = 18.
+        expected = [(0, 1.9), (.8, None), (.8/sqrt(2), .19), (0, 1.9)]
+        for row, (gap, cut) in zip(data["boards"], expected):
+            case = read_case(files[row["file"]])
+            self.assertTrue(case.sample)
+            self.assertEqual(case.identity, row["code"])
+            ids.append(case.identity)
+            self.assertEqual(row["points"], [list(pair) for pair in case.scene.outline])
+            shape = replace(case.scene, outline=())
+            if common is None:
+                common = shape
+            self.assertEqual(common, shape)
+            result = evaluate(case)
+            self.assertTrue(result["before"]["final_clear"])
+            original = result["before"]["stages"]["board"]["closest"]
+            self.assertEqual(original, row["initial"])
+            self.assertAlmostEqual(original["min_gap_mm"], gap)
+            interval = (21, 24.6) if gap == 0 else (None, None)
+            self.assertEqual((original["contact_mm"], original["exit_mm"]), interval)
+            self.assertEqual(original["kind"], "contact" if not gap else "clearance" if cut else "clear")
+            self.assertEqual((result["suggested_mm"], row["trim"]), (cut, cut))
+            if cut is None:
+                self.assertIsNone(row["after"])
+                self.assertEqual(result["before"]["status"], "clear")
+            else:
+                self.assertEqual(result["after"]["status"], "clear")
+                self.assertEqual(result["after"]["stages"]["board"]["closest"], row["after"])
+                smaller = evaluate(case, round(cut - .001, 3))
+                self.assertEqual(smaller["after"]["status"], "blocked")
+        self.assertEqual(len(set(ids)), 4)
+        for demo, status in zip(data["heat"], ("compared", "recheck")):
+            setup, values = read_sheet(files[demo["file"]])
+            self.assertTrue(setup.sample)
+            self.assertFalse(setup.confirmed)
+            self.assertEqual(setup.identity, ids[1])
+            self.assertEqual([asdict(r) for r in values], demo["rows"])
+            self.assertIsNone(compare_rises(setup, values)["air"])
+            result = compare_rises(replace(setup, confirmed=True), values)
+            self.assertEqual((demo["status"], result["status"]), (status, status))
+            self.assertEqual((demo["air"], demo["skin"]), (result["air"], result["surface"]))
+        valid, mismatch = data["heat"]
+        self.assertIn("B2", valid["air"]["above_limit"])
+        self.assertEqual(valid["air"]["mean_a_k"], 12)
+        self.assertAlmostEqual(valid["air"]["mean_b_k"], 26/3)
+        # The counterexample must differ only in B2 power, preserving all readings.
+        base, same = read_sheet(files[valid["file"]])
+        changed, different = read_sheet(files[mismatch["file"]])
+        self.assertEqual(base, changed)
+        self.assertEqual([r.power for r in same], ["18"] * 6)
+        self.assertEqual(different, tuple(replace(r, power="17.9") if r.label == "B2" else r for r in same))
+        self.assertEqual(valid["skin"]["mean_delta_k"], -6)
+        self.assertIsNone(mismatch["air"])
+        self.assertIsNone(mismatch["skin"])
+
     def test_same_centres_do_not_imply_same_clearance(self):
         """An order-only edit stays clear. A wider opening consumes the reserve."""
         from dataclasses import replace

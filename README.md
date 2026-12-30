@@ -4,7 +4,11 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.16.1**　[操作说明](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [公开仓库与最新便携包](https://github.com/LYQFxq/board-shell-check) · [免安装试装样例（223 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/69e272ef5bb14858e08fc68bd9af6cf596850ad1/%E5%90%88%E6%A6%AB-0.16.0-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip)
+**0.16.1**　[下载合榫 Windows 便携版（23.8 MiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1.zip) · [免安装试装样例（223 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip) · [同壳换板练习（15 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E5%90%8C%E5%A3%B3%E6%8D%A2%E6%9D%BF.zip)
+
+[操作说明](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [本版验证记录](docs/v0.16.1-发布验证.md)
+
+**同一个盒子，四块板的长宽都一样，哪块能直接装？** 解压「同壳换板练习」，双击 **先看对照.html**。选 A 到 D，观察左筋与板边在下降途中相距多少。再看 E、F，只有一轮功率差了 0.1 W，温升还能直接比较吗？六份自编记录都能在桌面版重新计算。
 
 本次修正了反复另存、导入和导出后，已关闭的试装页面仍可能被后台任务引用的问题。保留 0.16.0 的计算方法和记录格式。
 
