@@ -5,6 +5,7 @@ import json
 import math
 import re
 import subprocess
+import shutil
 import tempfile
 from pathlib import Path
 import sys
@@ -16,6 +17,8 @@ TOPIC = "#嘉立创EDA AI生态热身赛"
 CASES = {
     "test-hot": ("cool --no-change --drop 3 --hot U2 --sink-size 18 12 22 --power 8 --rise 12 --flow 1", 3, "15.9"),
     "test-fit": ("cool --no-change --drop 3 --hot U2 --sink-size 18 12 14 --power 8 --rise 12 --flow 2.4", 0, "9.93"),
+    "test-pad": ("contact --hot T1 --pad 2 10 30 0.1", 0, "contact-gauge.stl"),
+    "test-frame": ("bump --drop 3 --frame --avoid 38 22 11 10", 0, "DXF"),
     "test-stop": ("bump --drop 3 --frame --avoid 21 21 8 8", 3, "frame.stl"),
 }
 PLANS = {
@@ -68,6 +71,12 @@ def materials(root):
         if not any(line.startswith("|") and name in line and signal in line and
                    line.rstrip().endswith(f"| {rc} |") for line in readme.splitlines()):
             yield f"README.md 缺少 {name} 的预期结果 {signal} 或退出码 {rc}"
+    if not any(line.endswith(" adapt replay --stl samples/curved/dome.stl --record test-frame")
+               for line in readme.splitlines()):
+        yield "README.md 缺少 adapt replay 复查支架的命令"
+    if not any(line.startswith("|") and "复核试件" in line and "拒绝" in line and
+               line.rstrip().endswith("| 0 |") for line in readme.splitlines()):
+        yield "README.md 缺少 adapt replay 的预期结果与退出码"
     for name, (args, rc, _, signal) in PLANS.items():
         command = "run.py plan " + args + " --output " + name
         if not any(line.endswith(" " + command) for line in readme.splitlines()):
@@ -108,6 +117,33 @@ def check_case(name, code, out):
                     or round(report["air"]["estimated_rise_k"], 2) != 9.93
                     or (out / "sink-gauge.stl").stat().st_size <= 84):
                 yield f"{name} 应转 90°、估算 9.93 K 并输出试件"
+        elif name in ("test-pad", "test-frame"):
+            if name == "test-pad":
+                item = report["contact"]
+                if (report["decision"] != "retain" or item["status"] != "profile"
+                        or item["flat_possible"] is not False or item["ref"] != "T1"
+                        or item["physical"] != "pending" or item["thermal_test"] != "pending"
+                        or item["pad"] != [2, 10, 30, .1] or item["area_mm2"] != 100):
+                    yield "test-pad 应显示平顶不可用、随形待验证"
+                parts = ("contact-gauge.stl",)
+            else:
+                item = report["frame"]
+                if (report["decision"] != "frame" or item["physical"] != "pending"
+                        or item["size_mm"] != [78, 66, 9.5] or len(item["supports"]) != 8
+                        or [38, 22, 49, 32] not in [b["bounds"] for b in item["avoided"]]):
+                    yield "test-frame 未保留预期支架尺寸、支座或禁入区"
+                parts = ("frame.stl", "frame.dxf", "frame-profile.dxf")
+            for file in parts:
+                data = (out / file).read_bytes()
+                digest = hashlib.sha256(data).hexdigest()
+                if digest != report["files"][file]:
+                    yield f"{name} 文件内容与清单不符 {file}"
+                if file.endswith(".stl"):
+                    triangles = int.from_bytes(data[80:84], "little")
+                    if not triangles or len(data) != 84 + 50 * triangles or digest != item["sha256"]:
+                        yield f"{name} 无法核对试件 {file}"
+                elif not data.rstrip().endswith(b"EOF"):
+                    yield f"{name} DXF 缺少结束标记 {file}"
         elif name == "test-stop":
             if (report["decision"] != "noframe" or "支座 1" not in report["frame"]["reason"]
                     or (out / "frame.stl").exists()):
@@ -345,6 +381,40 @@ def exercise_mcp(root, base, exe, mcp_exe):
             yield f"{label} MCP 复查失败 {exc}"
 
 
+def exercise_replay(root, prefix, out):
+    """Use the published replay command. Never alter the original or a visitor's files."""
+    def run(record):
+        return subprocess.run([*prefix, "adapt", "replay", "--stl", "samples/curved/dome.stl",
+                               "--record", str(record)], cwd=root, capture_output=True, timeout=180)
+
+    try:
+        clean = run(out)
+        if clean.returncode != 0 or json.loads(clean.stdout)["decision"] != "frame":
+            yield "adapt replay 未能从样例上盖复算支架"
+            return
+        # out is a new sample inside exercise's TemporaryDirectory. Preserve the known good result.
+        altered = out.with_name("altered-frame")
+        shutil.copytree(out, altered, symlinks=True)
+        part = altered / "frame.stl"
+        if part.is_symlink() or not part.is_file():
+            yield "复查样例需要普通的 frame.stl 文件"
+            return
+        body = bytearray(part.read_bytes())
+        body[100] ^= 1
+        part.write_bytes(body)
+        bad = run(altered)
+        if bad.returncode != 2 or b"frame.stl" not in bad.stderr:
+            yield "adapt replay 未准确拒绝被改动的 frame.stl"
+            return
+        again = run(out)
+        if again.returncode != 0 or json.loads(again.stdout) != json.loads(clean.stdout):
+            yield "adapt replay 拒绝改动件后，原件复算结果不一致"
+            return
+        print("adapt replay 原支架复算 → 改动副本拒绝 → 原支架再复算，退出码 0 / 2 / 0", flush=True)
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError, IndexError) as exc:
+        yield f"adapt replay 无法复核 {exc}"
+
+
 def exercise(root, exe, mcp_exe=None):
     # Never execute command text read from Markdown. Use isolated output for every run.
     prefix = [str(exe.resolve())] if exe else [sys.executable, "-B", "-X", "utf8", "run.py"]
@@ -365,6 +435,8 @@ def exercise(root, exe, mcp_exe=None):
             if not problems:
                 print(f"{name} 退出码 {code}，结果文件符合目标验收表", flush=True)
             yield from problems
+            if name == "test-frame" and not problems:
+                yield from exercise_replay(root, prefix, out)
 
 
 def main():

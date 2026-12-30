@@ -102,7 +102,8 @@ class Submission(unittest.TestCase):
             (root / "README.md").write_text(TOPIC + "\n", encoding="utf8")
             p = self.check(root)
             self.assertEqual(p.returncode, 1)
-            for field in ("目标验收表", "安装", "演示视频", "test-hot", "test-fit", "test-stop"):
+            for field in ("目标验收表", "安装", "演示视频", "test-hot", "test-fit",
+                          "test-pad", "test-frame", "test-stop", "adapt replay"):
                 self.assertIn(field, p.stderr)
 
     def test_offline_check_verifies_saved_results_not_just_return_codes(self):
@@ -113,6 +114,38 @@ class Submission(unittest.TestCase):
                                                  encoding="utf8")
             (out / "换板报告.html").write_text("不完整", encoding="utf8")
             self.assertTrue(list(check_case("test-fit", 0, out)))
+
+    def test_contact_and_frame_must_match_their_measurements_and_files(self):
+        import json
+        checks = runpy.run_path(str(CHECK))
+        for name, key, field, wrong, filenames in (
+            ("test-pad", "contact", "flat_possible", True, ("contact-gauge.stl",)),
+            ("test-frame", "frame", "size_mm", [78, 66, 10], ("frame.stl", "frame.dxf", "frame-profile.dxf")),
+        ):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
+                self.assertIn(name, checks["CASES"])
+                args, rc, _ = checks["CASES"][name]
+                result = Path(tmp) / name
+                run = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", ROOT/"run.py",
+                                      "adapt", "run", "--sample", *args.split(), "--output", result],
+                                     cwd=tmp, capture_output=True, timeout=180)
+                self.assertEqual(run.returncode, rc, run.stderr)
+                verify = lambda: list(checks["check_case"](name, rc, result))
+                self.assertEqual(verify(), [])
+                record = result/"retrofit.json"
+                saved = record.read_bytes()
+                report = json.loads(saved)
+                report[key][field] = wrong
+                record.write_text(json.dumps(report), encoding="utf8")
+                self.assertTrue(verify(), field)
+                record.write_bytes(saved)
+                for filename in filenames:
+                    path = result / filename
+                    content = path.read_bytes()
+                    path.write_bytes(content[:-1] + bytes([content[-1] ^ 1]))
+                    self.assertTrue(verify(), filename)
+                    path.write_bytes(content)
+                self.assertEqual(verify(), [])
 
     def test_publish_rejects_foreign_destinations_even_without_credentials(self):
         validate_destination = runpy.run_path(str(CHECK.with_name("publish_checked.py")))["validate_destination"]
