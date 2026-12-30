@@ -38,13 +38,13 @@ def main():
         return serve(files, sys.stdin.buffer, sys.stdout.buffer)
     if sys.argv[1:2] in (["plan"], ["field"]):
         if sys.argv[1] == "field":
-            from board_shell.field_cli import main as execute
+            from board_shell.field_cli import main as subcommand
         else:
-            from board_shell.plan_cli import main as execute
+            from board_shell.plan_cli import main as subcommand
         for stream in (sys.stdout, sys.stderr):
             if stream is not None and hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="strict")
-        return execute(sys.argv[2:])
+        return subcommand(sys.argv[2:])
     if sys.argv[1:2] == ["adapt"]:
         from board_shell.retro_cli import main as adapt
         return adapt(sys.argv[2:],Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT)

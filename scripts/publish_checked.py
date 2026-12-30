@@ -59,6 +59,9 @@ def verify(commit, full):
         if not full:
             checks[-1].extend(["-p", "test_submission.py"])
             checks.append(["-m", "unittest", "discover", "-s", "tests", "-p", "test_trial_examples.py"])
+            for pattern in ("test_desktop_dispatch.py", "test_insertion.py",
+                            "test_temperature_compare.py", "test_field_check.py"):
+                checks.append(["-m", "unittest", "discover", "-s", "tests", "-p", pattern])
         for check in checks:
             subprocess.run([sys.executable, "-B", "-X", "utf8", *check],
                            check=True, cwd=stage, env=env)
