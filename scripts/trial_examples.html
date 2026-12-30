@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>合榫</title>
+<style>
+:root{--paper:#f4f5f4;--ink:#152f36;--text:#2a4851;--mute:#526976;--edge:#d4dedf;--tint:#e2f0ee;--green:#006b5c;--bad:#ac3d17;--warn:#924809;--red:#b63b21;--br:12px;--gutter:clamp(16px,3.6vw,50px)}
+*{box-sizing:border-box}
+html{color-scheme:light;scroll-padding-top:18px;background:var(--paper)}
+body{font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;color:var(--ink);margin:0;font-size:15px;line-height:1.7}
+body,button{font-variant-numeric:tabular-nums}
+main,.top,footer{max-width:1160px;margin:0 auto;padding:0 var(--gutter)}
+.top{display:flex;flex-wrap:wrap;align-items:center;min-height:67px;gap:10px 32px;padding-block:12px}
+header{border-bottom:1px solid var(--edge)}
+.brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand strong{font-size:21px;letter-spacing:.05em}.brand span,small{font-size:13px;color:var(--mute)}
+.top nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-left:auto;align-items:center}
+h1,h2,h3,p,figure,dl{margin:0} h1{font-size:clamp(25px,3.1vw,40px);line-height:1.35;letter-spacing:-.025em;font-weight:700;margin-bottom:9px}
+h2{font-size:22px;line-height:1.5;margin:28px 0 10px} h3{font-size:17px;margin:20px 0 8px}
+p{color:var(--text)}a{color:var(--green);text-decoration:underline;text-underline-offset:.21em;text-decoration-thickness:1px}
+a:hover{color:#064b43;text-decoration-thickness:2px}
+.top nav a{font-size:14px;font-weight:600;color:var(--text);text-decoration:none}
+.top nav a:hover{color:var(--green);text-decoration:underline}
+:focus-visible{outline:3px solid #007399;outline-offset:3px}
+.intro{padding:clamp(22px,3.1vw,40px) 0 24px}.intro p{font-size:15px}.intro h1 span{display:inline-block}
+#identity{font-family:Consolas,monospace;overflow-wrap:anywhere}
+code{font-family:Consolas,monospace;font-size:.97em;background:#e6edec;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}
+footer{font-size:13px;line-height:1.75;color:var(--mute);padding-block:25px 36px}
+.rail{border-top:1px solid var(--edge);display:flex;justify-content:space-between;flex-wrap:wrap;gap:9px 26px;padding-top:18px}
+button{font:inherit;cursor:pointer;border:1px solid transparent;border-radius:6px;color:var(--text);background:transparent;font-size:14px;padding:7px 15px;min-height:40px;font-weight:600}
+button:hover{color:var(--green);background:#dcece8}
+[aria-pressed=true],[aria-pressed=true]:hover{background:#134449;color:white}
+.switch{display:inline-flex;padding:4px;gap:2px;align-items:stretch;border-radius:9px;background:#e6ebea}
+.steps{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:13px;margin-bottom:16px}
+.toggle{border:1px solid var(--edge);background:#fff;color:var(--text)}
+.panel{background:#fff;border:1px solid var(--edge);border-radius:var(--br);display:grid;grid-template-columns:minmax(0,1.62fr) minmax(300px,1fr)}
+.figure{overflow:hidden;padding:19px 24px;display:flex;flex-direction:column;border-right:1px solid var(--edge);justify-content:space-between}
+.figure figcaption,.row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.figure figcaption{font-size:15px;font-weight:600}
+.figure figcaption small{font-weight:400}.figure svg{width:100%;height:auto;display:block;margin:6px auto}
+.figure .key{font-size:13px;color:var(--mute);text-align:center;margin-top:2px}
+.metrics{padding:24px 28px;display:flex;flex-direction:column;justify-content:flex-start}
+.num{font-size:34px;line-height:1.2;font-family:Consolas,monospace;letter-spacing:-.025em}.num small{font-family:system-ui;font-size:15px;font-weight:500;letter-spacing:normal}
+.metric{color:var(--green);margin:6px 0 12px}.metric.tight, .tight{color:var(--bad)}
+.desc{font-size:14px;line-height:1.65;min-height:50px}
+dl{padding:10px 0 0;flex-grow:1}
+dl div{border-top:1px solid #e3ebeb;font-size:14px;padding:7px 0;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+dt{color:var(--mute)}dd{margin:0;text-align:right;color:var(--ink);font-weight:600}
+.note{color:var(--mute);font-size:13px;line-height:1.65;margin-top:12px}
+.heatcheck{margin-top:16px;background:#fff;border:1px solid var(--edge);border-radius:var(--br);padding:20px 24px;display:grid;grid-template-columns:auto 1fr;gap:8px 28px;align-items:center}
+.heatcheck h2{margin:0 0 10px;font-size:16px}.heatcheck .switch button{padding-inline:14px}
+.decision{padding-left:24px;border-left:1px solid var(--edge);min-height:108px;display:grid;gap:4px;grid-template-columns:1fr;align-content:center}
+.decision h3{margin:0;color:var(--green);font-size:18px}.decision.tight h3{color:var(--bad)}
+.decision p{font-size:14px}.actions{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;margin-top:5px}
+[hidden]{display:none!important}
+.sources{background:transparent;padding:0 0 10px;margin:22px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:20px 36px}
+.sources h2{font-size:17px;margin:0 0 5px}
+.sources p{font-size:14px;line-height:1.8}
+@media(max-width:860px){
+  .panel{grid-template-columns:1fr}.figure{border-right:none;border-bottom:1px solid var(--edge)}
+  .figure svg{max-width:570px}.desc{min-height:0}.metrics{padding:20px 24px}
+  .heatcheck{grid-template-columns:1fr;gap:14px}.decision{border-left:0;padding:12px 0 0;border-top:1px solid var(--edge)}
+  .top nav{gap:6px 16px}
+}
+@media(max-width:620px){
+  body{font-size:14px}.top{align-items:center;gap:6px 14px}.top nav{margin:0;gap:5px 16px;width:100%}
+  .top nav a{font-size:13px}.intro p{font-size:14px}.intro{padding-bottom:16px}.steps{gap:9px}
+  .figure{padding:14px 9px 12px}.figure figcaption{padding:0 5px}.figure svg{margin:1px auto}
+  .key{font-size:12px!important;text-align:left!important;padding-inline:4px}
+  .num{font-size:30px}.metrics,.heatcheck{padding:16px}.metrics .note{margin-top:9px}
+  .switch{width:100%;display:grid;grid-template-columns:1fr 1fr 1.38fr}
+  .switch button{min-width:0;padding-inline:3px!important;white-space:nowrap;font-size:14px}
+  .toggle{width:100%;font-size:13px;min-height:36px}.sources{grid-template-columns:1fr}
+
+}
+@media print{body{font-size:10pt;background:white}.top nav,.steps .toggle{display:none}.top,main,footer{max-width:none;padding-inline:0}.panel{break-inside:avoid}h1,h2,h3{break-after:avoid}}
+</style>
+</head>
+<body>
+<header><div class="top"><a class="brand" href="./先看这里.html"><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#124749"/><path stroke="#fff" fill="none" stroke-width="2.5" d="M7 24V8H15V15H25V24H17V18H7"/><circle cx="23" cy="8.8" r="2.6" fill="#9bddb5"/></svg><strong>合榫</strong><span>@@VERSION@@</span></a><nav aria-label="资料"><a href="#test">试装步骤</a><a href="https://github.com/LYQFxq/board-shell-check/blob/main/docs/演示视频.md" rel="noopener" target="_blank">演示视频 ↗</a><a href="https://github.com/LYQFxq/board-shell-check" target="_blank" rel="noopener">合榫下载 ↗</a></nav></div></header>
+<main>
+<div class="intro"><h1><span>同一个监控盒，</span><span>哪种装法更合适？</span></h1>
+<p>四个安装孔都对，支柱还会压到板背开窗吗？点「查看改动前的位置」，再换一种装法。固定 S1，S2 最多向下移 4 mm。</p></div>
+<div class="steps">
+<div class="switch" role="group" aria-label="安装目标"><button type="button" data-goal="minimal" aria-pressed="false">少改动</button><button type="button" data-goal="margin" aria-pressed="true">留余量</button><button type="button" data-goal="cooling" aria-pressed="false">散热片空间</button></div>
+<button type="button" class="toggle" id="origin" aria-pressed="false">查看改动前的位置</button>
+</div>
+<section class="panel" aria-label="支点位置与试装余量"><figure class="figure">
+<figcaption><span id="projection">板背支点 · 正面坐标</span><small>局部放大　单位 mm</small></figcaption>
+<svg id="view" role="img" viewBox="0 0 508 326" aria-label="板背支点 S2 与开窗的投影关系"></svg>
+<div class="key">深色圆为支点头部，外圈包含径向偏差 0.25 与平面预留 0.20。</div>
+</figure>
+<div class="metrics" aria-live="polite">
+<div class="row"><b id="measure">最小剩余余量</b><small id="weak"></small></div>
+<div class="metric num" id="gap"></div><p id="explain" class="desc"></p>
+<dl id="spec"></dl><p class="note" id="print"></p>
+</div>
+</section>
+<section class="heatcheck" aria-label="散热工况">
+<div><h2>这套方案在什么工况下能试？</h2><div class="switch" role="group" aria-label="散热条件">
+<button type="button" data-heat="fit" aria-pressed="true">18 W</button><button type="button" data-heat="hot" aria-pressed="false">36 W</button><button type="button" data-heat="sealed" aria-pressed="false">密闭盒</button>
+</div></div><div class="decision" aria-live="polite">
+<h3 id="state"></h3><p id="reason"></p><small id="identity" hidden></small>
+<div class="actions"><a id="report" href="试装样例/留余量/18W/方案对比.html">打开本档报告</a>
+<a id="paper" href="试装样例/留余量/18W/支点纸样.html">支点纸样</a>
+<a id="sheet" href="试装样例/留余量/18W/待测记录.csv" download>空白测量表</a></div>
+<div class="actions" id="parts" hidden><a id="locator" download>定位试片 STL</a><a id="spacer" download>架高量块 STL</a><a id="stack" download>组件量块 STL</a></div>
+</div></section>
+<section class="sources" id="test">
+<div><h2>从 18 W 换到 36 W，看看哪里变了</h2>
+<p>这是离线练习，尺寸和风量均为假设值。切换发热量和密闭状态，观察试件入口何时消失。每份报告各自保存了原始条件，供你核对支点、隔套和散热空间。纸样和量块只用于尺寸预检。</p>
+<p>要换成自己的板，打开桌面版，进入「方案对比」，核实壳内高度、支点限制和装机条件后重新求解。</p>
+</div>
+<div><h2>先打印一套留余量试件</h2>
+<p>选「留余量」和「18 W」，按毫米原尺寸切片。先核对 STL 和空表的方案编号，再用卡尺复量试件，断电试装。打开对应报告，另存测量表，A、B 各记三次。没有实测值就留空。</p>
+<p>打印量块不能代替真实发热件。密闭盒需另测，空气温升不能当作芯片温度。</p>
+</div></section>
+<noscript>切换装法需要浏览器启用脚本。也可以从「试装样例」目录分别打开九份方案对比.html。</noscript>
+</main>
+<footer><div class="rail"><span>自制监控盒样例 · 加工、装配和温升均待实测。带 ↗ 的链接需联网。</span>
+<a href="https://github.com/LYQFxq/board-shell-check/blob/main/docs/v0.15.0-方案对比.md" target="_blank" rel="noopener">查看计算依据 ↗</a></div></footer>
+<script>
+"use strict";
+const data=@@DATA@@;
+const id=n=>document.getElementById(n);
+let goal='margin', heat='fit', before=false;
+const note={
+ minimal:'只移一根支点，隔套和散热片保持原样。余量仅约 1 微米，实物偏差就可能让它重新碰上。',
+ margin:'下移 S2，换用 12 mm 散热片。其他元件此时更高，组件量块要按 16.6 mm 试装。',
+ cooling:'改用 5 mm 隔套容纳 16 mm 散热片。最紧的位置换到了上盖，顶隙只有 0.6 mm。'
+};
+const make=(tag,attrs,txt)=>{
+ const n=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+ if(txt!==undefined)n.textContent=txt;
+ id('view').appendChild(n);return n;
+};
+function line(x1,y1,x2,y2,c='#8ea8a8',extra={}){make('line',{x1,x2,y1,y2,stroke:c,'stroke-width':1.2,...extra})}
+function label(x,y,text,fill='#26464a',size=17,align='start'){
+ return make('text',{x,y,fill,'text-anchor':align,'font-family':'Microsoft YaHei,system-ui,sans-serif','font-size':size,'font-weight':580},text);
+}
+function draw(m){
+ const canvas=id('view');canvas.replaceChildren();
+ const s=21, X=x=>225+(x-49)*s,Y=y=>143-(y-34)*s;
+ const x=X(m.from_mm[0]),y=before?Y(m.from_mm[1]):Y(m.to_mm[1]),a=Y(m.from_mm[1]);
+ const near=before?m.before_nearest:m.after_nearest;
+ const c=before?'#ae3d18':'#05675a',z=before?'#fff1e2':'#def2ee';
+ const rad=data.head/2*s;
+ canvas.setAttribute('aria-label',before?'S2 原位与 JP2.2 重叠':'S2 下移 '+m.shift_mm+' 毫米后，最近开窗是 '+near);
+ make('rect',{x:2,y:4,width:504,height:317,rx:8,fill:'#f2f7f6'});
+ for(let k=-10;k<=13;k++){const t=x+k*s;line(t,5,t,320,'#e0eae9',{'stroke-width':.85})}
+ for(let k=-6;k<=8;k++)line(3,a+k*s,505,a+k*s,'#e0eae9',{'stroke-width':.85});
+ if(!before)make('circle',{cx:x,cy:a,r:rad,fill:'none',stroke:'#859e9c','stroke-width':2,'stroke-dasharray':'5 5'});
+ for(const p of data.marks){
+   const active=p.ref===near;
+   make('rect',{x:X(p.x)-(p.u+p.r)*s,y:Y(p.y)-(p.v+p.r)*s,width:2*(p.u+p.r)*s,height:2*(p.v+p.r)*s,rx:p.r*s,fill:active?'#efad58':'#f1d6a6',stroke:active?'#874609':'#b79759','stroke-width':1.35});
+ }
+ const outer=rad+(data.offset+data.extra)*s;
+ make('circle',{cx:x,cy:y,r:outer,fill:'none',stroke:c,'stroke-width':1.65,'stroke-dasharray':'5 4'});
+ make('circle',{cx:x,cy:y,r:rad,fill:c,'fill-opacity':before ? .65 : .86,stroke:c,'stroke-width':2});
+ label(x,y+8,'S2','#fff',22,'middle');
+ if(before){
+    label(30,155,'原位',c,18);line(81,149,x-outer-3,149,c);
+ }else{
+    const end=x-outer-4;
+    line(110,a,end,a);line(110,y,end,y);
+    line(119,a,119,y-4,c,{'stroke-width':2.25});
+    make('path',{d:'M113 '+(y-9)+' L119 '+y+' L125 '+(y-9)+'Z',fill:c});
+    label(102,(a+y)/2+6,'↓ '+m.shift_mm,c,17,'end');
+ }
+ line(X(49.27),77,X(49.27),56,'#886338');
+ label(X(49.27),46,'JP2.2','#6a4820',16,'middle');
+ line(X(52.19),99,X(52.19)+20,78,'#886338');
+ label(X(52.19)+26,78,'J2.1','#6a4820',16);
+ label(331,204,before?'改前净距':'改后净距',c,16);
+ label(331,236,(before?'−':'+')+Math.abs(before?m.before_gap_mm:m.after_gap_mm).toFixed(3),c,25);
+ label(331,264,'最近 '+near,'#445f64',15);
+ line(29,292,92,292,'#4c6467',{'stroke-width':2});
+ for(const u of [29,92])line(u,288,u,296,'#4c6467',{'stroke-width':2});
+ label(60,279,'3 mm','#445f64',14,'middle');
+}
+function render(){
+ const o=data.cases[goal], a=o.item, m=o.move;
+ for(const b of document.querySelectorAll('[data-goal]')) b.setAttribute('aria-pressed',String(b.dataset.goal===goal));
+ for(const b of document.querySelectorAll('[data-heat]')) b.setAttribute('aria-pressed',String(b.dataset.heat===heat));
+ id('origin').setAttribute('aria-pressed',String(before));
+ id('origin').textContent=before?'返回改动后的位置':'查看改动前的位置';
+ id('projection').textContent=before?'S2 原位 · 正面坐标':'S2 改动后 · 正面坐标';
+ draw(m);
+ id('measure').textContent=before?'原位投影净距':'最小剩余余量';
+ id('weak').textContent=before?'S2 与 JP2.2 重叠':'受限于 '+a.limited_by;
+ const value=before?m.before_gap_mm:a.weakest_mm;
+ id('gap').classList.toggle('tight',value<.101);
+ const unit=document.createElement('small');unit.textContent=' mm';
+ id('gap').replaceChildren(value.toFixed(3).replace('-','−'),unit);
+ id('explain').textContent=before?'S2 的投影压到了开窗。固定 S1，只允许 S2 向下移动。返回改动后，核对最近开窗和预留。':note[goal];
+ const rows=before?[['S2 原坐标','(49, 34) mm'],['隔套总高','6 mm'],['原组件高度','18.2 mm'],['允许移动','向下最多 4 mm']]:
+ [['S2 下移',m.shift_mm+' mm'],['隔套 / 散热片',a.height_mm+' / '+a.sink_mm+' mm'],['扣预留后平面余量',a.margin_mm.toFixed(3)+' mm'],['顶隙 / 底隙',a.top_mm+' / '+a.bottom_mm+' mm']];
+ id('spec').replaceChildren(...rows.map(([k,v])=>{const r=document.createElement('div'),t=document.createElement('dt'),d=document.createElement('dd');t.textContent=k;d.textContent=v;r.append(t,d);return r}));
+ id('print').textContent=before?'负值表示投影重叠。该数值已计入径向偏差，另须留出 0.20 mm。':
+ '组件量块 '+a.stack_mm+' mm。切片后请核对实际层高，用卡尺复量打印件。';
+ const allowed=!before&&heat==='fit';
+ const mode=({fit:'18W',hot:'36W',sealed:'密闭'})[heat];
+ const to=o.name+'/'+mode, identity=o.ids[mode];
+ id('identity').textContent=before?'':'方案编号 '+identity;
+ id('identity').hidden=before;
+ let state,reason;
+ if(before){state='原位存在干涉';reason='请先检查 S2 和 JP2.2 的位置，原位不提供试件。'}
+ else if(heat==='hot'){state='风量不足，停止出件';reason='36 W、允许空气温升 10 K，需要 '+data.hot.required_m3h.toFixed(3)+' m³/h。假设有效风量仍为 6 m³/h，尚缺 '+Math.abs(data.hot.margin_m3h).toFixed(3)+' m³/h。'}
+ else if(heat==='sealed'){state='密闭盒需实测，暂不出件';reason='恢复 18 W。密闭盒不能套用换气公式，也不能仅凭发热量确定芯片温度。'}
+ else {state='可做断电试装，不能直接投产';reason='18 W、允许空气温升 10 K，需要 '+data.heat.required_m3h.toFixed(3)+' m³/h。按假设的有效风量 6 m³/h 试算，仍需实际测温。'}
+ id('state').textContent=state;id('reason').textContent=reason;
+ document.querySelector('.decision').classList.toggle('tight',!allowed);
+ id('report').textContent='打开'+o.name+'报告';
+ id('parts').hidden=!allowed;
+ for(const [x,f] of [['report','方案对比.html'],['paper','支点纸样.html'],['sheet','待测记录.csv'],
+                     ['locator','support-map.stl'],['spacer','spacer-gauge.stl'],['stack','stack-gauge.stl']]){
+    const show=x==='report'?!before:allowed;
+    id(x).hidden=!show;
+    id(x).removeAttribute('download');
+    id(x).removeAttribute('href');
+    if(!show)continue;
+    if(x==='report' || x==='paper'){
+      id(x).href='试装样例/'+to+'/'+f;
+    }else{
+      id(x).download=identity+'-'+f;
+      id(x).href='data:application/octet-stream;base64,'+o.downloads[f];
+    }
+ }
+}
+for(const b of document.querySelectorAll('[data-goal]'))b.addEventListener('click',()=>{goal=b.dataset.goal;before=false;render()});
+for(const b of document.querySelectorAll('[data-heat]'))b.addEventListener('click',()=>{heat=b.dataset.heat;before=false;render()});
+id('origin').addEventListener('click',()=>{before=!before;render()});
+render();
+</script>
+</body>
+</html>
