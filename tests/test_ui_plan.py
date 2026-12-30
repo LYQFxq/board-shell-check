@@ -341,3 +341,95 @@ class JointUI(unittest.TestCase):
         pane.other.set("16.7")
         self.wait(lambda: pane.result is not None)
         self.assertIs(self.root.focus_lastfor(), pane.other_entry)
+
+    def test_first_open_skips_unused_panels_and_keeps_each_once(self):
+        from unittest.mock import patch
+        from board_shell import ui_plan, ui_reuse
+        with patch.object(ui_reuse, "ReusePanel", wraps=ui_reuse.ReusePanel) as reuse, \
+             patch.object(ui_reuse, "KitPanel", wraps=ui_reuse.KitPanel) as kit, \
+             patch.object(ui_plan, "PlanPanel", wraps=ui_plan.PlanPanel) as plan:
+            self.app.quick_tools[0].invoke()
+            page = self.app.quick_page
+            page.demo_btn.invoke()
+            self.root.update()
+            first = page.job()
+            page.back.invoke()
+            self.root.update()
+            self.assertEqual([f.call_count for f in (reuse, kit, plan)], [0, 0, 0])
+            self.app.quick_tools[4].invoke()
+            self.wait(lambda: page.plan.result is not None)
+            self.assertEqual([f.call_count for f in (reuse, kit, plan)], [0, 0, 1])
+            self.assertEqual([ref.get() for ref in page.plan.refs], ["固定", "固定"])
+            for i in (1, 2, 3, 4, 0, 2, 3, 4):
+                page.tabs[i].invoke()
+                self.root.update()
+                self.assertEqual(page.tab, i)
+                self.assertEqual(page.job(), first)
+            self.assertEqual([f.call_count for f in (reuse, kit, plan)], [1, 1, 1])
+
+    def test_direct_plan_does_not_build_reuse_for_unrelated_edits(self):
+        from unittest.mock import patch
+        from board_shell import ui_reuse
+        with patch.object(ui_reuse, "ReusePanel", wraps=ui_reuse.ReusePanel) as reuse, \
+             patch.object(ui_reuse, "KitPanel", wraps=ui_reuse.KitPanel) as kit:
+            page, plan = self.load()
+            page.cal.heat.vars["watts"].set("36")
+            self.assertIsNone(plan.result)
+            self.wait(lambda: plan.result is not None)
+            self.assertEqual(plan.result["status"], "blocked")
+            page.back.invoke()
+            self.root.update()
+            self.assertFalse(reuse.called or kit.called)
+
+    def test_opening_empty_plan_waits_for_input_before_building_editors(self):
+        from unittest.mock import patch
+        from board_shell import ui_rear, ui_caliper
+        with patch.object(ui_rear, "BoardPanel", wraps=ui_rear.BoardPanel) as rear, \
+             patch.object(ui_caliper, "CaliperPanel", wraps=ui_caliper.CaliperPanel) as cal:
+            self.app.quick_tools[4].invoke()
+            page = self.app.quick_page
+            self.root.update()
+            self.assertEqual([rear.call_count, cal.call_count], [0, 0])
+            self.assertIn("disabled", page.export_btn.state())
+            page.shell.set("另一个空壳")
+            self.root.update()
+            self.assertIn("disabled", page.save_btn.state())
+            page.back.invoke()
+            self.root.update()
+            self.assertEqual([rear.call_count, cal.call_count], [0, 0])
+            self.app.quick_tools[1].invoke()
+            self.root.update()
+            self.assertEqual([rear.call_count, cal.call_count], [0, 1])
+            page.tabs[4].invoke()
+            page.plan.view.try_btn.invoke()
+            self.wait(lambda: page.plan.result is not None)
+            self.assertEqual([rear.call_count, cal.call_count], [1, 1])
+            self.assertEqual(page.plan.result["status"], "trial_only")
+            self.assertEqual(page.job().thermal["watts"], "18")
+
+    def test_hidden_caliper_validates_without_constructing_its_inputs(self):
+        from board_shell.core import ValidationError
+        pg, plan = self.load()
+        job = pg.job()
+        self.assertEqual(pg.cal.pair.chosen.height, float(job.installed))
+        self.assertFalse(pg.cal.frame.winfo_ismapped())
+        self.assertFalse(pg.cal.frame.winfo_children())
+        pg.cal.heat.vars["rise"].set("bad")
+        self.assertIsNone(plan.result)
+        self.assertIn("disabled", pg.export_btn.state())
+        with self.assertRaises(ValidationError):
+            pg.job()
+        pg.cal.heat.vars["rise"].set(job.thermal["rise"])
+        pg.cal.vars["head"].set("bad")
+        self.assertFalse(pg.cal.valid)
+        self.assertFalse(pg.cal.frame.winfo_children())
+        pg.put(job)
+        self.assertEqual(pg.job(), job)
+        pg.tabs[1].invoke()
+        self.root.update()
+        self.assertEqual(pg.cal.inputs["head"].get(), job.dims["head"])
+        pg.cal.cool_btn.invoke()
+        self.root.update()
+        self.assertTrue(pg.cal.heat.frame.winfo_ismapped())
+        self.assertEqual(pg.cal.heat.vars["rise"].get(), job.thermal["rise"])
+        self.assertEqual(pg.job(), job)

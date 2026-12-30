@@ -21,10 +21,21 @@ class CaliperPanel:
         self.pair=None
         self.installed=""
         self.valid=True
-        self.vars={}
         self.alternate=None
-        p=pg.p
-        self.frame=ttk.Frame(pg.page,padding=p(16))
+        self.frame=ttk.Frame(pg.page,padding=pg.p(16))
+        self.vars={k:tk.StringVar(self.frame) for k,_ in LABELS}
+        for var in self.vars.values():
+            var.trace_add("write",self.change)
+        self.heat=HeatPanel(pg,self.frame)
+        self.showing_heat=False
+        self.built=False
+
+    def build(self):
+        # Loaded records are validatable and editable without creating all the
+        # hidden entries, labels and trees. Reuse the same variables on screen.
+        if self.built:
+            return
+        p=self.pg.p
         self.frame.rowconfigure(0,weight=1)
         self.frame.columnconfigure(2,weight=1)
         entries=ttk.Frame(self.frame)
@@ -39,10 +50,8 @@ class CaliperPanel:
         self.inputs={}
         for i,(k,text) in enumerate(LABELS,1):
             ttk.Label(entries,text=text).grid(row=i,column=0,sticky="w",pady=p(3),padx=(0,p(10)))
-            v=self.vars[k]=tk.StringVar(entries)
-            box=self.inputs[k]=ttk.Entry(entries,textvariable=v,width=15)
+            box=self.inputs[k]=ttk.Entry(entries,textvariable=self.vars[k],width=15)
             box.grid(row=i,column=1,sticky="ew",pady=p(3))
-            v.trace_add("write",self.change)
         self.hint=note(entries,"组件总高从板顶量起，留空可反算限高。\n库存用空格隔开，每处可另加一片平垫。")
         self.hint.grid(row=12,column=0,columnspan=2,sticky="ew",pady=(p(10),0))
         self.trybar=ttk.Frame(entries)
@@ -83,14 +92,17 @@ class CaliperPanel:
         self.why=note(right)
         self.why.grid(row=5,column=0,sticky="ew",pady=(p(6),0))
 
-        self.heat=HeatPanel(pg,self.frame)
-        self.showing_heat=False
+        self.heat.build(self.frame)
+        self.built=True
+        self.show_heat(self.showing_heat)
 
     def toggle(self):
         self.show_heat(not self.showing_heat)
 
     def show_heat(self,visible):
         self.showing_heat=visible
+        if not self.built:
+            return
         if visible:
             self.stock.grid_remove()
             self.heat.frame.grid(row=0,column=2,sticky="nsew")
@@ -183,8 +195,17 @@ class CaliperPanel:
         self.pg.say("已按该档可容纳的最高库存裸片与固定高度重算。请继续核对导热与温升。",BLUE)
 
     def render(self):
+        data=self.values()
         self.pair=None
         self.valid=True
+        try:
+            if data:
+                self.pair=pair_options(data,self.installed)
+        except ValueError as exc:
+            self.valid=False
+            problem=str(exc)
+        if not self.built:
+            return
         self.grid.delete(*self.grid.get_children())
         if self.pg.demo_mode:
             self.trybar.grid()
@@ -193,18 +214,13 @@ class CaliperPanel:
         self.title.configure(text="先量壳内高度，再试手头零件",foreground=INK)
         self.desc.configure(text="从内底面向上架高，S 增大时，板背更宽裕，上方空间变小。",foreground=MUTED)
         self.why.configure(text="上方净距 = H − T − S − A − E　　板背净距 = S − P − B − E。两侧都要达到 M。")
-        data=self.values()
-        if not data:
-            self.selection()
-            return
-        try:
-            pair=self.pair=pair_options(data,self.installed)
-        except ValueError as e:
-            self.valid=False
+        if not self.valid:
             self.title.configure(text="尺寸尚不完整",foreground=AMBER)
-            self.desc.configure(text=str(e),foreground=RED)
+            self.desc.configure(text=problem,foreground=RED)
+        if self.pair is None:
             self.selection()
             return
+        pair=self.pair
         opts=pair.options
         c=pair.chosen
         text=[]
@@ -322,9 +338,14 @@ class HeatPanel:
         self.pg=pg
         self.valid=True
         self.mute=False
-        self.vars={}
+        self.vars={k:tk.StringVar(parent) for k in HEAT_FIELDS}
+        for var in self.vars.values():
+            var.trace_add("write",self.change)
         self.value=None
-        p=pg.p
+        self.frame=None
+
+    def build(self,parent):
+        p=self.pg.p
         self.frame=frame=ttk.Frame(parent)
         for k in range(3):
             frame.columnconfigure(k,weight=1,uniform="heat")
@@ -337,9 +358,7 @@ class HeatPanel:
             space=(0,p(8) if n%3!=2 else 0)
             ttk.Label(frame,text=text,style="Muted.TLabel").grid(
                 row=row,column=n%3,sticky="w",padx=space,pady=p(3))
-            v=self.vars[k]=tk.StringVar(frame)
-            ttk.Entry(frame,width=8,textvariable=v).grid(row=row+1,column=n%3,sticky="ew",padx=space)
-            v.trace_add("write",self.change)
+            ttk.Entry(frame,width=8,textvariable=self.vars[k]).grid(row=row+1,column=n%3,sticky="ew",padx=space)
         self.result=note(frame,"","Strong.TLabel")
         self.result.grid(row=3,column=0,columnspan=3,sticky="ew",pady=(p(12),p(4)))
         note(frame,"仅用于有明确进排风的机壳。可先不填风量，测量时用装机后的有效风量。"
@@ -374,11 +393,17 @@ class HeatPanel:
         self.pg.changed()
 
     def render(self):
-        self.result.configure(text="填发热量和允许空气温升，即可反算风量。",foreground=MUTED)
-        self.measured.configure(text="表面温升等于表面温度减环境温度。",foreground=MUTED)
         self.value=None
         self.valid=True
         data=self.values()
+        try:
+            self.value=cooling(data)
+        except ValidationError:
+            self.valid=False
+        if self.frame is None:
+            return
+        self.result.configure(text="填发热量和允许空气温升，即可反算风量。",foreground=MUTED)
+        self.measured.configure(text="表面温升等于表面温度减环境温度。",foreground=MUTED)
 
         def section(label,keys):
             try:
@@ -390,8 +415,6 @@ class HeatPanel:
 
         air=section(self.result,("watts","rise","flow"))
         surface=section(self.measured,("point","ambient","surface"))
-        if self.valid:
-            self.value=cooling(data)
         if air:
             self.result.configure(text=air.ventilation(),foreground=RED if air.air["status"]=="short" else BLUE)
         if surface:

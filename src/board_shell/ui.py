@@ -2822,8 +2822,7 @@ class App:
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
         if getattr(self,"precheck_session",None):
-            self.precheck_session.rear.shutdown()
-            self.precheck_session.plan.shutdown()
+            self.precheck_session.shutdown()
         if getattr(self,"updates",None):
             self.updates.shutdown()
         if self.ui_trace:

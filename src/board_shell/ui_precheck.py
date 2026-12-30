@@ -89,10 +89,6 @@ def _read_plate(path,cli,work,ident,session):
 
 class Precheck:
     def __init__(self,app):
-        from .ui_rear import BoardPanel
-        from .ui_caliper import CaliperPanel
-        from .ui_reuse import ReusePanel, KitPanel
-        from .ui_plan import PlanPanel
         self.app,self.root,self.p=app,app.root,app._px
         self.busy=self.stale=self.changing=self.exiting=False
         self.plate=self.original=self.last=self.retro=self.source=None
@@ -144,14 +140,53 @@ class Precheck:
         self.status=ttk.Label(bottom,text="",style="Status.TLabel",anchor="w",width=1)
         self.status.pack(side="left",fill="x",expand=True)
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=e.width-4) if e.width>20 else None)
-        self.rear=BoardPanel(self)
-        self.cal=CaliperPanel(self)
-        self.reuse=ReusePanel(self)
-        self.kits=KitPanel(self)
-        self.plan=PlanPanel(self)
-        self.panels=(self.rear,self.cal,self.reuse,self.kits,self.plan)
+        # A page is built once, when selected or when loading its input.
+        # An editor which has never opened has no pending or invalid entries.
+        self._rear=self._cal=None
+        self.reuse=self.kits=self.plan=None
         self.shell.trace_add("write",self.changed)
         self.initialized=set()
+
+    @property
+    def rear(self):
+        if self._rear is None:
+            from .ui_rear import BoardPanel
+            self._rear=BoardPanel(self)
+        return self._rear
+
+    @property
+    def cal(self):
+        if self._cal is None:
+            from .ui_caliper import CaliperPanel
+            self._cal=CaliperPanel(self)
+        return self._cal
+
+    @property
+    def _draft(self):
+        return self._rear is not None and self._rear.dirty
+
+    def _panel(self,i):
+        if i==0:
+            return self.rear
+        if i==1:
+            self.cal.build()
+            return self.cal
+        if i==2 and self.reuse is None:
+            from .ui_reuse import ReusePanel
+            self.reuse=ReusePanel(self)
+        elif i==3 and self.kits is None:
+            from .ui_reuse import KitPanel
+            self.kits=KitPanel(self)
+        elif i==4 and self.plan is None:
+            from .ui_plan import PlanPanel
+            self.plan=PlanPanel(self)
+        return (self.reuse,self.kits,self.plan)[i-2]
+
+    def shutdown(self):
+        if self._rear is not None:
+            self._rear.shutdown()
+        if self.plan is not None:
+            self.plan.shutdown()
 
     def enter(self,tab,retro):
         self.retro=retro
@@ -165,8 +200,8 @@ class Precheck:
         else:
             self.bar.grid()
         self.page.pack(fill="both",expand=True)
-        self.select(0 if self.rear.dirty and not retro else tab)
-        if self.rear.dirty and not retro:
+        self.select(0 if self._draft and not retro else tab)
+        if self._draft and not retro:
             self.say("保留了上次未提交的支点。请点「应用支点」或「取消修改」。",AMBER)
         if retro:
             self.kits.from_scene(retro)
@@ -177,8 +212,10 @@ class Precheck:
             self.exiting|=exit_app
             self.say("正在完成本次读写，请稍候。"+("完成后退出。" if self.exiting else ""),AMBER)
             return False
-        self.rear.suspend()
-        self.plan.suspend()
+        if self._rear is not None:
+            self._rear.suspend()
+        if self.plan is not None:
+            self.plan.suspend()
         self.page.pack_forget()
         self.app.quick_page=None
         for w,kw in self.layout:
@@ -207,11 +244,13 @@ class Precheck:
     def select(self,i):
         if self.busy or (self.retro and i!=3):
             return
-        if i!=0 and self.rear.dirty and not self.retro:
+        if i!=0 and self._draft and not self.retro:
             self.say("支点坐标尚未提交。请先点「应用支点」或按 Esc 放弃本次输入。",AMBER)
             return
-        if self.tab==0 and i!=0:
-            self.rear.suspend()
+        active=self._panel(i)
+        panels=(self._rear,self._cal,self.reuse,self.kits,self.plan)
+        if self.tab==0 and i!=0 and self._rear is not None:
+            self._rear.suspend()
         if self.tab==4 and i!=4:
             self.plan.suspend()
         if self.tab!=i and (self.tab in (3,4) or i in (3,4)):
@@ -219,9 +258,9 @@ class Precheck:
         self.tab=i
         self.export_btn.configure(text="导出本档" if i==4 else "导出报告")
         self.title.configure(text="试件复用" if i==3 else "装配预检")
-        for n,(b,panel) in enumerate(zip(self.tabs,self.panels)):
+        for n,(b,panel) in enumerate(zip(self.tabs,panels)):
             b.state(["selected" if n==i else "!selected"])
-            if n!=i:
+            if n!=i and panel is not None:
                 panel.frame.grid_remove()
         if i==3:
             self.idbar.pack_forget()
@@ -232,14 +271,14 @@ class Precheck:
             for w in (self.save_btn,self.saved_btn,self.demo_btn):
                 if not w.winfo_manager():
                     w.pack(side="right")
-        self.panels[i].frame.grid(row=2,column=0,sticky="nsew",padx=self.p(12),pady=(self.p(10),0))
+        active.frame.grid(row=2,column=0,sticky="nsew",padx=self.p(12),pady=(self.p(10),0))
         self.say(("正面俯视，X 向右，Y 向上。滚轮跟随鼠标，中键平移，双击中键看全图。",
                   "从壳内底面向上量。总架高含底座、支柱与垫圈，所有尺寸单位为 mm。",
                   "锁定原版后更换板图或修改尺寸。沿用只代表列出的尺寸，实物与温升仍需验证。",
                   "可读取合榫 0.13 和 0.14 导出的试件。仅比较同一原壳、相同单位和分件。",
                   "选择可以移动的支点。换片前请确认原散热组件最高，并输入其他元件最高值。")[i])
         if i in (2,3,4) or i not in self.initialized:
-            self.panels[i].render()
+            active.render()
             self.initialized.add(i)
         elif i==0:
             self.rear.resume()
@@ -258,8 +297,10 @@ class Precheck:
         if self.changing:
             return
         self.last=None
-        self.reuse.clear_quotes()
-        self.plan.invalidate()
+        if self.reuse is not None:
+            self.reuse.clear_quotes()
+        if self.plan is not None:
+            self.plan.invalidate()
         if self.tab==1 and self.cal.showing_heat:
             self.cal.heat.render()
         if self.tab==2:
@@ -267,16 +308,18 @@ class Precheck:
         self.sync()
 
     def sync(self):
-        ready=not self.busy and not self.stale and not self.rear.dirty and self.rear.valid and self.cal.valid and self.cal.heat.valid
+        rear,cal=self._rear,self._cal
+        ready=(not self.busy and not self.stale and not self._draft and
+               (rear is None or rear.valid) and (cal is None or cal.valid and cal.heat.valid))
         shell=self.shell.get().strip()
         ready=bool(ready and shell and shell.isprintable() and len(shell)<=64 and
-                   (self.plate or self.cal.pair or self.cal.heat.value))
+                   (self.plate or cal and (cal.pair or cal.heat.value)))
         if not self.busy and not self.stale and self.tab!=3:
-            if not self.cal.heat.valid:
+            if cal is not None and not cal.heat.valid:
                 self.say("散热数据尚未填齐。请到「卡尺选件 · 散热核对」补齐或清空散热。",RED)
-            elif not self.cal.valid:
+            elif cal is not None and not cal.valid:
                 self.say("卡尺尺寸尚未填齐。请到「卡尺选件」补齐或清空尺寸。",RED)
-            elif not self.rear.valid:
+            elif rear is not None and not rear.valid:
                 self.say("请到「板背避让」核对径向偏差和平面预留。",RED)
             elif not shell or len(shell)>64 or not shell.isprintable():
                 self.say("外壳编号需填 1 至 64 个可显示字符。",RED)
@@ -331,7 +374,8 @@ class Precheck:
             self.cal.heat.set_data(doc.thermal)
             self.cal.set_data(doc.dims,doc.installed)
             self.cal.show_heat(bool(doc.thermal and not doc.dims))
-            self.plan.configure_board()
+            if self.plan is not None:
+                self.plan.configure_board()
         finally:
             self.changing=False
         self.changed()
@@ -505,7 +549,7 @@ class Precheck:
                 doc=self.job()
                 a=self.original
                 flag=self.aligned.get()
-                quotes=dict(self.reuse.quotes)
+                quotes=dict(self.reuse.quotes) if self.reuse is not None else {}
                 fn=lambda:export_folder(doc,parent,original=a,aligned=flag,quotes=quotes)/"装配预检.html"
             if not parent:
                 parent=filedialog.askdirectory(parent=self.root,title="在所选位置创建独立的报告目录")
