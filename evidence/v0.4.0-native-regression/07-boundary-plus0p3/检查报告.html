@@ -1,0 +1,410 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>板壳校核检查报告</title><style>:root{--ink:#142d45;--muted:#50687e;--blue:#1365bd;--rule:#d8e2ed;--red:#b32436;--green:#086952;--amber:#855305;--status:#9a6619}
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:var(--ink);font:15px/1.62 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+html{scroll-padding-top:20px}h1,h2,h3,p,pre{margin:0}p{color:var(--muted);margin:9px 0;overflow-wrap:anywhere}h1{font-size:24px;line-height:1.4}h2{font-size:20px;line-height:1.45;margin:32px 0 12px;border-top:1px solid var(--rule);padding-top:22px}h3{font-size:17px;margin-top:15px}li{overflow-wrap:anywhere}
+header,main,footer{max-width:1220px;margin:0 auto}header{margin-top:22px}main,.panel{background:white;padding:22px 32px}main{padding-top:12px;padding-bottom:30px}main>h2:first-child{margin-top:0;border:0;padding-top:4px}.panel{border-bottom:2px solid #e6edf4}footer{padding:18px 4px 36px;font-size:14px;color:var(--muted)}
+.brand,.line,.counts,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}.brand{background:#112c46;color:white;padding:14px 32px;font-size:17px}.brand small{font-size:14px;color:#cfdfef}
+.line small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.line+.line{margin-top:15px}.status{color:var(--status);font-weight:700;font-size:25px;margin:0}.counts{font-size:15px;color:var(--muted)}.summary{font-weight:bold;color:var(--ink)}.scope{font-size:14px;margin:4px 0}
+.bad{color:var(--red)}.pending{color:var(--amber)}.good{color:var(--green)}
+.findings:empty{display:none}.findings{margin:16px 0;max-height:310px;overflow:auto}.reading{display:grid;grid-template-columns:minmax(150px,24%) 1fr auto;gap:4px 22px;border-left:4px solid;align-items:center;padding:11px 16px;text-decoration:none;overflow-wrap:anywhere}.reading+.reading{margin-top:5px}.reading b{font-size:16px}.reading em{font-style:normal;font-weight:bold;white-space:nowrap}.reading span{color:var(--ink)}.reading.bad{background:#fff0f0}.reading.pending{background:#fff5dc}.reading.good{background:#e8f7f1}
+a{color:var(--blue);text-underline-offset:3px}a:hover{text-decoration:underline}a:focus-visible,.scroll-table:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}nav{justify-content:flex-start;gap:8px 18px;margin-top:18px}nav a{text-decoration:none;font-weight:bold}h2:target,section:target>h2{background:#e7f1ff;color:#0d56a2}
+svg{background:#f9fbfe;max-height:405px;width:100%;border:1px solid var(--rule);display:block;margin-top:15px}
+.scroll-table{margin:14px 0;overflow-x:auto;border:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px 12px;text-align:right;border-bottom:1px solid #e6edf4;font-size:14px;vertical-align:top;max-width:38em;overflow-wrap:break-word}th{background:#eaf1f8;color:#2f4d67;white-space:nowrap}td{min-width:5em}tr:nth-child(even) td{background:#f7fafe}td:first-child,th:first-child{text-align:left;min-width:5.5em}
+tr:hover td{background:#eef6ff}tr:last-child td{border-bottom:0}tr.problem td:last-child{color:var(--red);font-weight:bold}tr.missing td:last-child{color:var(--amber);font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fb;padding:16px;font:13px/1.55 Consolas,monospace;color:#294962}footer a{display:block;margin-top:10px;font-weight:bold}
+.intervals{background:#f3f7fb;border:1px solid var(--rule);margin:14px 0;padding:16px 22px;break-inside:avoid}.intervals figcaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin-bottom:16px;gap:10px}.slab{--start:18%;--end:24%;position:relative}.barline{display:grid;grid-template-columns:var(--start) 1fr var(--end);align-items:center;min-height:36px}.barline span{text-align:right}.barline b{overflow-wrap:anywhere}.track{background:#dce5ec;height:11px;position:relative}.track i,.common i{display:block;position:absolute;height:100%;background:#1365bd;print-color-adjust:exact}.barline[data-layer=obstacle] i{background:#556b82}.common{position:absolute;inset:5px var(--end) 5px var(--start);pointer-events:none}.common i{background:repeating-linear-gradient(-45deg,#b4223877 0 3px,#ffb1b477 3px 6px);border-inline:1px solid #b42238}
+@media(max-width:870px){.barline{font-size:13px}.slab{--start:16%;--end:33%}.intervals{padding:12px}}
+@media(max-width:566px){.barline{grid-template-columns:1fr 2fr;gap:5px 0;padding-block:8px}.barline span{grid-column:2;grid-row:1}.barline .track{grid-column:1/-1;grid-row:2}.common{display:none}}
+@media(max-width:800px){header{margin-top:0}.brand,main,.panel,footer{padding:16px}h1{font-size:21px}.status{font-size:22px}.line+.line{margin-top:8px}.brand{font-size:15px}.counts{font-size:14px}.reading{grid-template-columns:1fr auto;gap:4px 12px;padding:10px 12px}.reading span{grid-column:1/-1;grid-row:2;font-size:14px}.reading b{font-size:15px}h2{font-size:18px}nav{gap:8px 13px;font-size:14px}th:first-child,td:first-child{position:sticky;left:0;background:#eff5fb;max-width:9em;overflow-wrap:anywhere}}
+@media print{body{background:white;color:#142d45;font-size:10pt}.panel,main,.brand,footer{padding:0;max-width:none}header{margin-top:0}.brand,.brand small{background:white;color:var(--ink)}.brand{border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:8px}nav,footer a,.reading em{display:none}.reading{grid-template-columns:1fr 3fr}.reading span{grid-column:auto;grid-row:auto}.findings,.scroll-table{max-height:none;overflow:visible}h2,h3{break-after:avoid}svg{max-height:255px;break-inside:avoid}tr,.reading{break-inside:avoid}thead{display:table-header-group}th,td,td:first-child,th:first-child{position:static;font-size:8pt;padding:4px 3px;white-space:normal;overflow-wrap:anywhere;min-width:0}pre{font-size:8pt;background:white;padding:0}table{table-layout:fixed}footer{margin-top:15px}}
+</style></head><body>
+<header id="top">
+<div class="brand"><strong>钣金协同工作台　·　板壳校核</strong><small>v0.9.3　/　本地预览</small></div>
+<div class="panel">
+<div class="line"><h1>PCB 与机壳装配校核报告</h1><small>2026-12-30 13:10:43+08:00　·　PCB 8e37378d72ac93fc</small></div>
+<div class="line"><p class="status">信息不完整，无法判定通过</p>
+<div class="counts"><b class="">已知问题 0</b>
+<b class="pending">待补充 1</b></div></div>
+<p class="summary">孔位 3/4 通过    ·    板框 通过    ·    高度 通过    ·    接口 通过    ·    局部 未判断</p><p class="scope">本次检查范围　·　孔位、板框及装配输入，未判断局部障碍</p>
+<div class="findings"><a class="reading pending" data-finding="hole-2" href="#holes"><b>H3 · 孔位</b><span>ΔX -0.2989  ΔY +0.0012 mm　区间 0.29695 – 0.30081 mm　容差 0.3000 mm</span><em>待核对 ↓</em></a></div>
+<nav aria-label="跳到报告章节"><a href="#overlay">叠图</a><a href="#holes">孔位</a><a href="#outline">板框</a><a href="#stl-hole-precision">截面精度</a><a href="#heights">装配高度</a><a href="#ports">侧板接口</a><a href="#settings">复算参数</a><a href="#source-files">输入指纹</a></nav></div></header>
+<main><h2 id="overlay">叠图 · 毫米坐标</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="13.0 -87.0 94.0 74.0"><polygon points="18.00000,-18.00000 102.00000,-18.00000 102.00000,-82.00000 18.00000,-82.00000" fill="#f4f5f6" stroke="#848d94" stroke-width=".18"/><polygon points="20.00000,-20.00000 20.00000,-80.00000 100.00000,-80.00000 100.00000,-20.00000 20.00000,-20.00000" fill="#e7f0f8" fill-opacity=".6" stroke="#276b99" stroke-width=".24"/><circle cx="25.0" cy="-25.0" r="1.5999996751692491" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="95.0" cy="-25.0" r="1.6000002726130342" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="25.0" cy="-75.0" r="1.5999998339275419" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="95.29999994029" cy="-75.0000001603695" r="1.5999998313937052" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="25.001260000000002" cy="-25.001260000000002" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="25.0" y1="-25.0" x2="25.001260000000002" y2="-25.001260000000002" stroke="#276b99" stroke-width=".3"/><text x="27.20126" y="-26.20126" fill="#276b99" font-family="sans-serif" font-size="1.7">H1</text><circle cx="95.00112" cy="-25.001260000000002" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="95.0" y1="-25.0" x2="95.00112" y2="-25.001260000000002" stroke="#276b99" stroke-width=".3"/><text x="97.20112" y="-26.20126" fill="#276b99" font-family="sans-serif" font-size="1.7">H2</text><circle cx="95.00112" cy="-75.00116" r="1.60000061" fill="none" stroke="#9a6619" stroke-width=".22"/><line x1="95.29999994029" y1="-75.0000001603695" x2="95.00112" y2="-75.00116" stroke="#9a6619" stroke-width=".3"/><text x="97.20112" y="-76.20116" fill="#9a6619" font-family="sans-serif" font-size="1.7">H3</text><circle cx="25.001260000000002" cy="-75.00116" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="25.0" y1="-75.0" x2="25.001260000000002" y2="-75.00116" stroke="#276b99" stroke-width=".3"/><text x="27.20126" y="-76.20116" fill="#276b99" font-family="sans-serif" font-size="1.7">H4</text></svg><p>蓝色：变换后的PCB；灰色：所选STL截面与拟合圆孔；红色：确定超差；琥珀色：孔位/网格精度信息不足。</p>
+<p>所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配</p><p>已读取元件全部 Pad 与本地封装整圆定位孔。普通电子 PTH 仅列为候选；请选择需校核的安装对象，不将未选孔报告为通过。；仅读取三角网格；未检查完整三维自交、实体有效性或制造可行性。；仅针对所选 STL 网格截面；未验证贯穿孔、原 CAD 尺寸、实物精度或整体三维干涉。；圆孔是截面闭环候选，安装孔身份、配对和装配原点仍须明确确认。</p>
+<section id="stl-provenance"><h2>STL 来源与选定截面</h2>
+<p>源文件：h3-plus0p3x-binary.stl；SHA256：7cb779084a3c74b96109b11d83c022e7106b081d1581788cc0c5efc6c2c0fad3。</p>
+<p>声明源单位：mm；换算到毫米的倍率：1.0。
+截面轴：z；选定平面位置：-1.5000 mm；法向=Z，U=X，V=Y。</p>
+<p>网格毫米包围范围 min=[18.0, 18.0, -3.0]，max=[102.0, 82.0, 0.0]。
+原 CAD / 实物几何误差：未知，不能按零处理。</p>
+<p>用户设置的截面近似量上限：0.020000 mm；本截面圆候选实得最大弦差：0.001927 mm。
+孔近似量由该孔径向拟合残差、实得弦差及数值裕量组成；fine仅表示针对网格的近似量满足设置上限。</p>
+<p>只检查所选网格截面与声明的二维安装关系。拟合圆、弦差和误差预算针对输入网格，不还原 CAD 圆，不保证制造精度；未验证孔贯穿、未选截面或完整三维干涉。</p>
+<pre data-role="stl-mesh-metadata">{
+  &quot;source_format&quot;: &quot;binary-stl&quot;,
+  &quot;declared_units&quot;: &quot;mm&quot;,
+  &quot;scale_to_mm&quot;: 1.0,
+  &quot;bounds_mm&quot;: {
+    &quot;min&quot;: [
+      18.0,
+      18.0,
+      -3.0
+    ],
+    &quot;max&quot;: [
+      102.0,
+      82.0,
+      0.0
+    ]
+  },
+  &quot;counts&quot;: {
+    &quot;triangles&quot;: 1792,
+    &quot;vertices&quot;: 890,
+    &quot;nonzero_attribute_records&quot;: 0
+  },
+  &quot;quality&quot;: {
+    &quot;status&quot;: &quot;topology-clean&quot;,
+    &quot;boundary_edges&quot;: 0,
+    &quot;nonmanifold_edges&quot;: 0,
+    &quot;nonmanifold_vertices&quot;: 0,
+    &quot;inconsistent_winding_edges&quot;: 0,
+    &quot;degenerate_triangles&quot;: 0,
+    &quot;duplicate_triangles&quot;: 0,
+    &quot;stored_normal_mismatches&quot;: 0,
+    &quot;connected_surface_shells&quot;: 1,
+    &quot;vertex_count&quot;: 890,
+    &quot;edge_count&quot;: 2688,
+    &quot;welding&quot;: &quot;none&quot;,
+    &quot;self_intersection_check&quot;: &quot;not-performed&quot;,
+    &quot;solid_validity&quot;: &quot;not-claimed&quot;,
+    &quot;area_epsilon_mm2&quot;: 7.056e-11
+  },
+  &quot;axis&quot;: &quot;z&quot;,
+  &quot;level_mm&quot;: -1.5,
+  &quot;basis&quot;: {
+    &quot;normal&quot;: &quot;Z&quot;,
+    &quot;u&quot;: &quot;X&quot;,
+    &quot;v&quot;: &quot;Y&quot;
+  },
+  &quot;max_chord_error_mm&quot;: 0.02,
+  &quot;observed_max_chord_error_mm&quot;: 0.0019274376068544865,
+  &quot;numerical_tolerance_mm&quot;: 1e-07,
+  &quot;section_loop_count&quot;: 5,
+  &quot;section_segment_count&quot;: 768,
+  &quot;scope&quot;: &quot;selected-section-only&quot;,
+  &quot;source_geometry_error_mm&quot;: null,
+  &quot;through_holes_verified&quot;: false
+}</pre></section><h2 id="holes">安装孔中心偏差</h2><p>孔位要求为欧氏中心距离 ≤ 0.3 mm。STL判定需结合下列中心距区间和网格质量；仅针对该输入网格及所选截面。原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
+<div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>孔</th><th>PCB X</th><th>PCB Y</th><th>底板 X</th><th>底板 Y</th><th>ΔX</th><th>ΔY</th><th>距离</th><th>PCB Ø</th><th>底板 Ø</th><th>判定</th></tr></thead><tbody><tr><td>H1</td><td>25.0013</td><td>25.0013</td><td>25.0000</td><td>25.0000</td><td>+0.0013</td><td>+0.0013</td><td>0.0018</td><td>3.200</td><td>3.200</td><td>通过</td></tr><tr><td>H2</td><td>95.0011</td><td>25.0013</td><td>95.0000</td><td>25.0000</td><td>+0.0011</td><td>+0.0013</td><td>0.0017</td><td>3.200</td><td>3.200</td><td>通过</td></tr><tr class="missing"><td>H3</td><td>95.0011</td><td>75.0012</td><td>95.3000</td><td>75.0000</td><td>-0.2989</td><td>+0.0012</td><td>0.2989</td><td>3.200</td><td>3.200</td><td>信息不完整</td></tr><tr><td>H4</td><td>25.0013</td><td>75.0012</td><td>25.0000</td><td>75.0000</td><td>+0.0013</td><td>+0.0012</td><td>0.0017</td><td>3.200</td><td>3.200</td><td>通过</td></tr></tbody></table></div>
+<section id="stl-hole-precision"><h2>STL 孔位近似与判定裕量 · mm</h2><p>中心距离 d 的判定区间为 [max(0, d−e), d+e]，e 为目标截面孔的误差预算。粗网格、未解析特征或区间跨越容差时不能判为通过。孔径为截面拟合结果，仅列示供核对。</p><div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>孔</th><th>网格质量</th><th>孔近似量</th><th>误差预算 e</th><th>中心距区间</th><th>拟合残差</th><th>弦差量</th><th>判定 / 说明</th></tr></thead><tbody><tr><td>H1</td><td>fine</td><td>0.001928</td><td>0.001928</td><td>[0.000000, 0.003710]</td><td>0.000001</td><td>0.001927</td><td>检查通过 · 在所列网格近似裕量下，选定截面孔位通过。</td></tr><tr><td>H2</td><td>fine</td><td>0.001931</td><td>0.001931</td><td>[0.000000, 0.003617]</td><td>0.000004</td><td>0.001927</td><td>检查通过 · 在所列网格近似裕量下，选定截面孔位通过。</td></tr><tr><td>H3</td><td>fine</td><td>0.001932</td><td>0.001932</td><td>[0.296950, 0.300815]</td><td>0.000005</td><td>0.001927</td><td>信息不完整，无法判定通过 · 中心距离区间跨越容差边界；请使用更精细的网格，不能判定通过。</td></tr><tr><td>H4</td><td>fine</td><td>0.001930</td><td>0.001930</td><td>[0.000000, 0.003643]</td><td>0.000003</td><td>0.001927</td><td>检查通过 · 在所列网格近似裕量下，选定截面孔位通过。</td></tr></tbody></table></div></section><h2 id="outline">板框与允许安装范围 · 通过</h2><p>left: 0.0000 mm / right: 0.0000 mm / bottom: 0.0000 mm / top: 0.0000 mm</p><p>上列四向数值为外包越界参考。以板框外侧点到允许范围的最近欧氏距离判定，边界容差为 0.01 mm。</p><p>实际截面简单多边形边界未检出越出项；本结论限于所选截面。</p>
+<p>局部障碍未判断。仅有支柱高度不能确定每根支柱的实体位置。</p>
+<h2 id="heights">元件高度与盖板间隙 · mm</h2><p>板底 Z=8.000，板顶 Z=9.600，盖板内面 Z=32.000 mm。板厚层通过。安装包络高是有来源的显式输入，XY与姿态来自原生PCB。未提供的高度不会按零计算。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -36.0 142 39.0" role="img" aria-label="元件安装高度与盖板间隙图"><line x1="1" y1="-0.0" x2="141" y2="-0.0" stroke="#68727a" stroke-width=".18"/><text x="1" y="-0.5" font-size="1.8">底板 Z=0.00</text><line x1="1" y1="-9.6" x2="141" y2="-9.6" stroke="#276b99" stroke-width=".18"/><text x="1" y="-10.1" font-size="1.8">PCB顶面 Z=9.60</text><line x1="1" y1="-32.0" x2="141" y2="-32.0" stroke="#68727a" stroke-width=".18"/><text x="1" y="-32.5" font-size="1.8">盖板内面 Z=32.00</text><rect x="8" y="-10.799999999999999" width="6" height="1.1999999999999993" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="8" y="2.0" font-size="1.8">C1</text><rect x="18" y="-10.799999999999999" width="6" height="1.1999999999999993" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="18" y="2.0" font-size="1.8">C2</text><rect x="28" y="-10.799999999999999" width="6" height="1.1999999999999993" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="28" y="2.0" font-size="1.8">C3</text><rect x="38" y="-27.799999999999997" width="6" height="18.199999999999996" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="38" y="2.0" font-size="1.8">C4</text><rect x="48" y="-19.6" width="6" height="10.000000000000002" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="48" y="2.0" font-size="1.8">D1</text><rect x="58" y="-19.6" width="6" height="10.000000000000002" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="58" y="2.0" font-size="1.8">D2</text><rect x="68" y="-23.9" width="6" height="14.299999999999999" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="68" y="2.0" font-size="1.8">J1</text><rect x="78" y="-19.9" width="6" height="10.299999999999999" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="78" y="2.0" font-size="1.8">J2</text><rect x="88" y="-10.6" width="6" height="1.0" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="88" y="2.0" font-size="1.8">R1</text><rect x="98" y="-10.6" width="6" height="1.0" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="98" y="2.0" font-size="1.8">R2</text><rect x="108" y="-10.6" width="6" height="1.0" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="108" y="2.0" font-size="1.8">R3</text><rect x="118" y="-10.6" width="6" height="1.0" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="118" y="2.0" font-size="1.8">R4</text><rect x="128" y="-15.1" width="6" height="5.5" fill="#2d7a56" fill-opacity=".25" stroke="#2d7a56" stroke-width=".18"/><text x="128" y="2.0" font-size="1.8">U1</text></svg><div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>位号</th><th>面</th><th>安装包络高</th><th>Z最低</th><th>Z最高</th><th>实际净距</th><th>所需净距</th><th>碰撞量</th><th>判定 / 缺项</th></tr></thead><tbody><tr><td>C1</td><td>top</td><td>1.200</td><td>9.600</td><td>10.800</td><td>21.200</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>C2</td><td>top</td><td>1.200</td><td>9.600</td><td>10.800</td><td>21.200</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>C3</td><td>top</td><td>1.200</td><td>9.600</td><td>10.800</td><td>21.200</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>C4</td><td>top</td><td>18.200</td><td>9.600</td><td>27.800</td><td>4.200</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>D1</td><td>top</td><td>10.000</td><td>9.600</td><td>19.600</td><td>12.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>D2</td><td>top</td><td>10.000</td><td>9.600</td><td>19.600</td><td>12.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>J1</td><td>top</td><td>14.300</td><td>9.600</td><td>23.900</td><td>8.100</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>J2</td><td>top</td><td>10.300</td><td>9.600</td><td>19.900</td><td>12.100</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>R1</td><td>top</td><td>1.000</td><td>9.600</td><td>10.600</td><td>21.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>R2</td><td>top</td><td>1.000</td><td>9.600</td><td>10.600</td><td>21.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>R3</td><td>top</td><td>1.000</td><td>9.600</td><td>10.600</td><td>21.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>R4</td><td>top</td><td>1.000</td><td>9.600</td><td>10.600</td><td>21.400</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr><tr><td>U1</td><td>top</td><td>5.500</td><td>9.600</td><td>15.100</td><td>16.900</td><td>1.000</td><td>0.000</td><td>检查通过</td></tr></tbody></table></div><h2 id="ports">侧板接口开孔 · U-Z投影 / mm</h2>
+<p>正余量表示开孔向包络之外的余量；负值表示越出开孔。还须同时满足所需余量、朝向和凹入深度设置。</p>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="29.96 -28.4 20.159999999999997 23.799999999999997" role="img" aria-label="接口与侧板开孔投影"><rect x="32.96" y="-25.4" width="14.159999999999997" height="17.799999999999997" fill="#f4f5f6" stroke="#808890" stroke-width=".18"/><rect x="34.96000056" y="-23.4" width="10.159999999999997" height="13.799999999999999" fill="none" stroke="#276b99" stroke-width=".18"/><text x="30.96" y="-5.6" font-size="1.4">J1 · 灰色开口 / 彩色接口包络</text></svg><div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>接口</th><th>侧板</th><th>左余量</th><th>右余量</th><th>下余量</th><th>上余量</th><th>凹入深度</th><th>朝向</th><th>判定 / 缺项</th></tr></thead><tbody><tr><td>J1</td><td>front</td><td>2.000</td><td>2.000</td><td>2.000</td><td>2.000</td><td>9.400</td><td>通过</td><td>检查通过</td></tr></tbody></table></div><h2>机械输入依据</h2><div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>对象</th><th>尺寸依据</th><th>说明</th></tr></thead><tbody><tr><td>C1</td><td>C1 CL10A106KP8NNNC/C19702：数字样件包络1.2 mm</td><td>助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。</td></tr><tr><td>C2</td><td>C2 0603B103K500NT/C57112：数字样件包络1.2 mm</td><td>助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。</td></tr><tr><td>C3</td><td>C3 CC0603KRX7R9BB104/C14663：数字样件包络1.2 mm</td><td>助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。</td></tr><tr><td>C4</td><td>Panasonic EEU-FR1C102B：16＋1.5＋0.7＝18.2 mm</td><td>EEUFR1C102系列名义Ø10×16、pitch5；FR图L≤16允许+1.5。离板间距0.5±0.2为助手样件设定，采用上限0.7。不是电气功能或实体安装验证。</td></tr><tr><td>D1</td><td>D1 WP7113ID/C6926004：数字样件安装包络10.0 mm</td><td>助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。</td></tr><tr><td>D2</td><td>D2 WP7113ID/C6926004：数字样件安装包络10.0 mm</td><td>助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。</td></tr><tr><td>J1</td><td>MKDS1,5/2-5,08 1715721：13.8名义安装高＋0.5样件建模余量</td><td>13.8来自原厂第4/6页；未确认其制造高度公差。0.5为助手样件设定，不声称物理最大高度保证。原生器件C5183929，footprint原点是两脚中点。</td></tr><tr><td>J2</td><td>JST XH：9.8名义组合高度＋0.5样件建模余量</td><td>原厂XH资料的9.8为配合连接后的组合高度，不等同裸针座高度；0.5是样件设定。只作本次数值包络，未验证配合件或插拔操作。</td></tr><tr><td>R1</td><td>R1 10k 0603（C25804）：数字样件包络1.0 mm</td><td>助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。</td></tr><tr><td>R2</td><td>R2 100k 0603（C25803）：数字样件包络1.0 mm</td><td>助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。</td></tr><tr><td>R3</td><td>R3 1k 0603（C21190）：数字样件包络1.0 mm</td><td>助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。</td></tr><tr><td>R4</td><td>R4 1k 0603（C21190）：数字样件包络1.0 mm</td><td>助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。</td></tr><tr><td>U1</td><td>NE555P：本次数字样件安装包络5.5 mm</td><td>助手样件设定，非原厂最大公差或实测高度；包含本样件声明的安装间距。</td></tr><tr><td>J1</td><td>Phoenix1715721名义正面包络＋本样件服务开口条件</td><td>真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。</td></tr></tbody></table></div>
+<p>器件高度是明确的安装包络输入，位置和姿态来自本次原生 PCB；缺值不按零处理。；侧板检查为正交矩形包络的U-Z投影与凹入深度，不验证插拔路径、线缆弯曲、工具可达或一般三维干涉。</p>
+<h2 id="settings">复算参数</h2><pre>{
+  &quot;area_id&quot;: &quot;STL:AREA:1&quot;,
+  &quot;selected_hole_ids&quot;: [
+    &quot;c5d77f9e35d4fc6e&quot;,
+    &quot;f55ad097255e340f&quot;,
+    &quot;f4cd5cd55f50ca01&quot;,
+    &quot;f04a0afc3bb07a68&quot;
+  ],
+  &quot;pairs&quot;: {
+    &quot;c5d77f9e35d4fc6e&quot;: &quot;STL:HOLE:S1&quot;,
+    &quot;f55ad097255e340f&quot;: &quot;STL:HOLE:S2&quot;,
+    &quot;f4cd5cd55f50ca01&quot;: &quot;STL:HOLE:S4&quot;,
+    &quot;f04a0afc3bb07a68&quot;: &quot;STL:HOLE:S3&quot;
+  },
+  &quot;origin_x&quot;: 20,
+  &quot;origin_y&quot;: 20,
+  &quot;rotation_deg&quot;: 0,
+  &quot;tolerance_mm&quot;: 0.3,
+  &quot;edge_tolerance_mm&quot;: 0.01,
+  &quot;mechanical_input&quot;: {
+    &quot;mode&quot;: &quot;stl&quot;,
+    &quot;units&quot;: &quot;mm&quot;,
+    &quot;axis&quot;: &quot;z&quot;,
+    &quot;level_mm&quot;: -1.5,
+    &quot;max_chord_error_mm&quot;: 0.02
+  },
+  &quot;assembly&quot;: {
+    &quot;schema&quot;: &quot;board-shell-assembly/1&quot;,
+    &quot;units&quot;: &quot;mm&quot;,
+    &quot;stack&quot;: {
+      &quot;base_z_mm&quot;: 0,
+      &quot;standoff_mm&quot;: 8,
+      &quot;pcb_thickness_mm&quot;: 1.6,
+      &quot;lid_inner_z_mm&quot;: 32,
+      &quot;required_top_clearance_mm&quot;: 1,
+      &quot;required_bottom_clearance_mm&quot;: 1
+    },
+    &quot;component_profiles&quot;: {
+      &quot;C1&quot;: {
+        &quot;max_height_mm&quot;: 1.2,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;C1 CL10A106KP8NNNC/C19702：数字样件包络1.2 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;c882c8ea45f20085&quot;
+      },
+      &quot;C2&quot;: {
+        &quot;max_height_mm&quot;: 1.2,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;C2 0603B103K500NT/C57112：数字样件包络1.2 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;c882c8ea45f20085&quot;
+      },
+      &quot;C3&quot;: {
+        &quot;max_height_mm&quot;: 1.2,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;C3 CC0603KRX7R9BB104/C14663：数字样件包络1.2 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，非原厂最大公差或实测高度；与本次原生0603组件REF逐项关联。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;c882c8ea45f20085&quot;
+      },
+      &quot;C4&quot;: {
+        &quot;max_height_mm&quot;: 18.2,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;Panasonic EEU-FR1C102B：16＋1.5＋0.7＝18.2 mm&quot;,
+          &quot;notes&quot;: &quot;EEUFR1C102系列名义Ø10×16、pitch5；FR图L≤16允许+1.5。离板间距0.5±0.2为助手样件设定，采用上限0.7。不是电气功能或实体安装验证。&quot;,
+          &quot;url&quot;: &quot;https://mediap.industry.panasonic.eu/assets/imported/industrial.panasonic.com/cdbs/www-data/pdf/RDF0000/RDF0000C1266.pdf&quot;
+        },
+        &quot;footprint_id&quot;: &quot;34f9384d374aebff&quot;
+      },
+      &quot;D1&quot;: {
+        &quot;max_height_mm&quot;: 10.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;D1 WP7113ID/C6926004：数字样件安装包络10.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;e12204d80e506dfe&quot;
+      },
+      &quot;D2&quot;: {
+        &quot;max_height_mm&quot;: 10.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;D2 WP7113ID/C6926004：数字样件安装包络10.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定并包括本样件声明的离板间距；未声称已核验灯体制造公差、实际焊装或面板突出量。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;e12204d80e506dfe&quot;
+      },
+      &quot;J1&quot;: {
+        &quot;max_height_mm&quot;: 14.3,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;MKDS1,5/2-5,08 1715721：13.8名义安装高＋0.5样件建模余量&quot;,
+          &quot;notes&quot;: &quot;13.8来自原厂第4/6页；未确认其制造高度公差。0.5为助手样件设定，不声称物理最大高度保证。原生器件C5183929，footprint原点是两脚中点。&quot;,
+          &quot;url&quot;: &quot;https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf&quot;
+        },
+        &quot;footprint_id&quot;: &quot;614edbd515394866&quot;
+      },
+      &quot;J2&quot;: {
+        &quot;max_height_mm&quot;: 10.3,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;JST XH：9.8名义组合高度＋0.5样件建模余量&quot;,
+          &quot;notes&quot;: &quot;原厂XH资料的9.8为配合连接后的组合高度，不等同裸针座高度；0.5是样件设定。只作本次数值包络，未验证配合件或插拔操作。&quot;,
+          &quot;url&quot;: &quot;https://www.jst-mfg.com/product/pdf/eng/eXH.pdf&quot;
+        },
+        &quot;footprint_id&quot;: &quot;abc40bb39825f6e6&quot;
+      },
+      &quot;R1&quot;: {
+        &quot;max_height_mm&quot;: 1.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;R1 10k 0603（C25804）：数字样件包络1.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;4fea13b89d6a9b53&quot;
+      },
+      &quot;R2&quot;: {
+        &quot;max_height_mm&quot;: 1.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;R2 100k 0603（C25803）：数字样件包络1.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;4fea13b89d6a9b53&quot;
+      },
+      &quot;R3&quot;: {
+        &quot;max_height_mm&quot;: 1.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;R3 1k 0603（C21190）：数字样件包络1.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;4fea13b89d6a9b53&quot;
+      },
+      &quot;R4&quot;: {
+        &quot;max_height_mm&quot;: 1.0,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;R4 1k 0603（C21190）：数字样件包络1.0 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，未读取该具体料号制造高度公差；不是从丝印或缺失字段猜测为0。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;4fea13b89d6a9b53&quot;
+      },
+      &quot;U1&quot;: {
+        &quot;max_height_mm&quot;: 5.5,
+        &quot;side&quot;: &quot;top&quot;,
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;NE555P：本次数字样件安装包络5.5 mm&quot;,
+          &quot;notes&quot;: &quot;助手样件设定，非原厂最大公差或实测高度；包含本样件声明的安装间距。&quot;
+        },
+        &quot;footprint_id&quot;: &quot;39bb2a205086dfb4&quot;
+      }
+    },
+    &quot;walls&quot;: [
+      {
+        &quot;id&quot;: &quot;front&quot;,
+        &quot;anchor_xy_mm&quot;: [
+          0,
+          18
+        ],
+        &quot;outward_xy&quot;: [
+          0,
+          -1
+        ],
+        &quot;u_axis_xy&quot;: [
+          1,
+          0
+        ],
+        &quot;openings_dxf&quot;: &quot;side-front.dxf&quot;,
+        &quot;openings&quot;: [
+          {
+            &quot;id&quot;: &quot;LWPOLYLINE:100&quot;,
+            &quot;layer&quot;: &quot;WALL_OUTLINE&quot;,
+            &quot;points&quot;: [
+              [
+                18.0,
+                0.0
+              ],
+              [
+                102.0,
+                0.0
+              ],
+              [
+                102.0,
+                32.0
+              ],
+              [
+                18.0,
+                32.0
+              ]
+            ]
+          },
+          {
+            &quot;id&quot;: &quot;LWPOLYLINE:101&quot;,
+            &quot;layer&quot;: &quot;PORT_J1&quot;,
+            &quot;points&quot;: [
+              [
+                32.96,
+                7.6
+              ],
+              [
+                47.12,
+                7.6
+              ],
+              [
+                47.12,
+                25.4
+              ],
+              [
+                32.96,
+                25.4
+              ]
+            ]
+          }
+        ]
+      }
+    ],
+    &quot;ports&quot;: [
+      {
+        &quot;id&quot;: &quot;J1&quot;,
+        &quot;component_ref&quot;: &quot;J1&quot;,
+        &quot;wall_id&quot;: &quot;front&quot;,
+        &quot;datum_local_xy_mm&quot;: [
+          0,
+          -4.6
+        ],
+        &quot;outward_local_xy&quot;: [
+          0,
+          -1
+        ],
+        &quot;u_axis_local_xy&quot;: [
+          1,
+          0
+        ],
+        &quot;u_limits_mm&quot;: [
+          -5.08,
+          5.08
+        ],
+        &quot;z_limits_mm&quot;: [
+          0,
+          13.8
+        ],
+        &quot;opening_layer&quot;: &quot;PORT_J1&quot;,
+        &quot;required_clearance_mm&quot;: 0.5,
+        &quot;recess_limits_mm&quot;: [
+          0,
+          12
+        ],
+        &quot;source&quot;: {
+          &quot;kind&quot;: &quot;assembly_spec&quot;,
+          &quot;title&quot;: &quot;Phoenix1715721名义正面包络＋本样件服务开口条件&quot;,
+          &quot;url&quot;: &quot;https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-mkds-15-2-508-1715721?type=pdf&quot;,
+          &quot;notes&quot;: &quot;真实库组件原点是两脚中点。datum=(0,-4.6)，0°进线朝-Y；u±5.08和z0..13.8为原厂名义面包络，至少0.5的投影余量为样件要求。此投影不保证电缆、螺丝刀、手指或真实接线路径可达。&quot;
+        }
+      }
+    ],
+    &quot;source_name&quot;: &quot;assembly-normal.json&quot;,
+    &quot;source_files&quot;: {
+      &quot;assembly-normal.json&quot;: &quot;976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546&quot;,
+      &quot;side-front.dxf&quot;: &quot;753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d&quot;
+    }
+  }
+}</pre><h2 id="source-files">输入文件指纹</h2><pre>{
+  &quot;project&quot;: {
+    &quot;filename&quot;: &quot;ControlInterface5V.eprj3&quot;,
+    &quot;snapshot_sha256&quot;: &quot;1e44395708d1ff986b9e7f8bb0667499bcc8aaedd7b9a151792e30b3e52c4192&quot;,
+    &quot;files&quot;: {
+      &quot;ControlInterface5V.eprj3&quot;: &quot;b13b5ba5c0dab12f04be781ea066c6a072e1fb31d3a2276f7c85c3f4b5ca4694&quot;,
+      &quot;panel/Panel1.epan2&quot;: &quot;e0ddfac412dbd4c95a9202daa595d2a5860802a0ac3694bcb1f0629714bd6557&quot;,
+      &quot;pcb/PCB1.epcb2&quot;: &quot;14b885f5f7a8c888be00a9703cfecbf7c215fd77557479bd5a6381d54fef8d53&quot;,
+      &quot;sch/Schematic1/P1.esch2&quot;: &quot;1ea5e7486e5026fda75ae6ab26bbac16b5d15358f71fd20ffa1a48a21f9940c8&quot;,
+      &quot;sch/Schematic1/Schematic1.ecfg&quot;: &quot;01f194ae4ba906ecc447c65f7917154a9f70a5d674479816f2defb0876d2152a&quot;
+    }
+  },
+  &quot;mechanical_stl&quot;: {
+    &quot;filename&quot;: &quot;h3-plus0p3x-binary.stl&quot;,
+    &quot;sha256&quot;: &quot;7cb779084a3c74b96109b11d83c022e7106b081d1581788cc0c5efc6c2c0fad3&quot;
+  },
+  &quot;assembly&quot;: {
+    &quot;filename&quot;: &quot;assembly-normal.json&quot;,
+    &quot;files&quot;: {
+      &quot;assembly-normal.json&quot;: &quot;976d238a5e9989cae72f115de0aff0d003796bee0a9bc565d8c46d90328d6546&quot;,
+      &quot;side-front.dxf&quot;: &quot;753725efaf1767a82773fb25ae8a373e44eeb5850b5c1b355e3694351357687d&quot;
+    }
+  }
+}</pre>
+</main><footer>所选STL网格截面、毫米简单多边形安装范围、明确勾选的圆孔；按截面孔近似误差预算判定，不推断原CAD或制造精度。可选元件安装高度及正交侧板开孔包络投影，不验证电气性能或实体装配。报告只代表所列文件和参数的计算结果。实物试装与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。<a href="#top">回到检查结论 ↑</a></footer></body></html>

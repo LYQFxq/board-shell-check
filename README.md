@@ -252,12 +252,15 @@ Windows x64，Python 3.12 含 Tk，Node 只用于测试，PyInstaller 6.17 用�
 
 ## 复核程序联动
 
-从本目录运行以下命令。第二条需要真实的本机 EDA，按本机安装位置修改路径。使用新目录以保留旧结果。另存选择器使用测试目录，其余输入从样件副本读取。
+[19 个板壳案例](evidence/v0.4.0-native-regression/README.md)均随源码提供。可先试加强筋一组，C4 净距从 0.5 mm 增加到 1.2 mm 才满足 1 mm 要求。如果缺少 U1 的信息，仍应提示资料不足。
 
+从源码根目录运行下面的命令。前两条可离线复算 19 对报告并在一个隐藏窗口检查 25 个问题定位点。第三条需要真实的本机 EDA，按本机安装位置修改路径。每次使用新输出目录。
+
+    py -3.12 -B -X utf8 scripts/verify_reports_v040.py --input evidence/v0.4.0-native-regression --output work/report-check.json
     py -3.12 -B -X utf8 scripts/check_widget_logic_v040.py --output work/offline-check.json
     py -3.12 -B -X utf8 scripts/check_native_flow_v040.py --cli "X:/path/to/lceda-pro.exe" --output work/native-check
 
-前者采用已验证的 PCB 字段，后者从清单到配对与重检都调用真实 EDA。两者保持 Tk 窗口隐藏。原生测试目录内的 private-runtime 保存本机诊断数据，分享时只取核对后的摘要。
+离线重放采用已保存的 PCB 字段，原生流程从工程清单到配对与重检都调用真实 EDA。两项界面检查均保持窗口隐藏。原生测试目录内的 private-runtime 保存本机诊断数据，分享时只取核对后的摘要。
 
 完整复现还可运行 `scripts/crosscheck_controls_v040.py`。它核对 29 份联动导出，并将 19 个共用工况与独立 CLI 的计算结果逐项比较。命令和检查范围见[复验步骤](docs/v0.4.0-使用与复现.md)。
 

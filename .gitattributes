@@ -23,4 +23,5 @@ scripts/crosscheck_controls_v040.py text eol=lf
 scripts/verify_reports_v040.py text eol=crlf
 scripts/rerun_case_v040.ps1 text eol=crlf
 evidence/v0.4.0-* -text
-evidence/v0.4.0-native-regression/** -text
+# Keep Windows export bytes for report digests and still catch trailing spaces.
+evidence/v0.4.0-native-regression/** -text whitespace=trailing-space,space-before-tab,cr-at-eol

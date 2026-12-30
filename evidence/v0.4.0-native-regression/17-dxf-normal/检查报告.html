@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>板壳校核检查报告</title><style>:root{--ink:#142d45;--muted:#50687e;--blue:#1365bd;--rule:#d8e2ed;--red:#b32436;--green:#086952;--amber:#855305;--status:#247b50}
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:var(--ink);font:15px/1.62 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+html{scroll-padding-top:20px}h1,h2,h3,p,pre{margin:0}p{color:var(--muted);margin:9px 0;overflow-wrap:anywhere}h1{font-size:24px;line-height:1.4}h2{font-size:20px;line-height:1.45;margin:32px 0 12px;border-top:1px solid var(--rule);padding-top:22px}h3{font-size:17px;margin-top:15px}li{overflow-wrap:anywhere}
+header,main,footer{max-width:1220px;margin:0 auto}header{margin-top:22px}main,.panel{background:white;padding:22px 32px}main{padding-top:12px;padding-bottom:30px}main>h2:first-child{margin-top:0;border:0;padding-top:4px}.panel{border-bottom:2px solid #e6edf4}footer{padding:18px 4px 36px;font-size:14px;color:var(--muted)}
+.brand,.line,.counts,nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}.brand{background:#112c46;color:white;padding:14px 32px;font-size:17px}.brand small{font-size:14px;color:#cfdfef}
+.line small{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.line+.line{margin-top:15px}.status{color:var(--status);font-weight:700;font-size:25px;margin:0}.counts{font-size:15px;color:var(--muted)}.summary{font-weight:bold;color:var(--ink)}.scope{font-size:14px;margin:4px 0}
+.bad{color:var(--red)}.pending{color:var(--amber)}.good{color:var(--green)}
+.findings:empty{display:none}.findings{margin:16px 0;max-height:310px;overflow:auto}.reading{display:grid;grid-template-columns:minmax(150px,24%) 1fr auto;gap:4px 22px;border-left:4px solid;align-items:center;padding:11px 16px;text-decoration:none;overflow-wrap:anywhere}.reading+.reading{margin-top:5px}.reading b{font-size:16px}.reading em{font-style:normal;font-weight:bold;white-space:nowrap}.reading span{color:var(--ink)}.reading.bad{background:#fff0f0}.reading.pending{background:#fff5dc}.reading.good{background:#e8f7f1}
+a{color:var(--blue);text-underline-offset:3px}a:hover{text-decoration:underline}a:focus-visible,.scroll-table:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}nav{justify-content:flex-start;gap:8px 18px;margin-top:18px}nav a{text-decoration:none;font-weight:bold}h2:target,section:target>h2{background:#e7f1ff;color:#0d56a2}
+svg{background:#f9fbfe;max-height:405px;width:100%;border:1px solid var(--rule);display:block;margin-top:15px}
+.scroll-table{margin:14px 0;overflow-x:auto;border:1px solid var(--rule)}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px 12px;text-align:right;border-bottom:1px solid #e6edf4;font-size:14px;vertical-align:top;max-width:38em;overflow-wrap:break-word}th{background:#eaf1f8;color:#2f4d67;white-space:nowrap}td{min-width:5em}tr:nth-child(even) td{background:#f7fafe}td:first-child,th:first-child{text-align:left;min-width:5.5em}
+tr:hover td{background:#eef6ff}tr:last-child td{border-bottom:0}tr.problem td:last-child{color:var(--red);font-weight:bold}tr.missing td:last-child{color:var(--amber);font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fb;padding:16px;font:13px/1.55 Consolas,monospace;color:#294962}footer a{display:block;margin-top:10px;font-weight:bold}
+.intervals{background:#f3f7fb;border:1px solid var(--rule);margin:14px 0;padding:16px 22px;break-inside:avoid}.intervals figcaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;margin-bottom:16px;gap:10px}.slab{--start:18%;--end:24%;position:relative}.barline{display:grid;grid-template-columns:var(--start) 1fr var(--end);align-items:center;min-height:36px}.barline span{text-align:right}.barline b{overflow-wrap:anywhere}.track{background:#dce5ec;height:11px;position:relative}.track i,.common i{display:block;position:absolute;height:100%;background:#1365bd;print-color-adjust:exact}.barline[data-layer=obstacle] i{background:#556b82}.common{position:absolute;inset:5px var(--end) 5px var(--start);pointer-events:none}.common i{background:repeating-linear-gradient(-45deg,#b4223877 0 3px,#ffb1b477 3px 6px);border-inline:1px solid #b42238}
+@media(max-width:870px){.barline{font-size:13px}.slab{--start:16%;--end:33%}.intervals{padding:12px}}
+@media(max-width:566px){.barline{grid-template-columns:1fr 2fr;gap:5px 0;padding-block:8px}.barline span{grid-column:2;grid-row:1}.barline .track{grid-column:1/-1;grid-row:2}.common{display:none}}
+@media(max-width:800px){header{margin-top:0}.brand,main,.panel,footer{padding:16px}h1{font-size:21px}.status{font-size:22px}.line+.line{margin-top:8px}.brand{font-size:15px}.counts{font-size:14px}.reading{grid-template-columns:1fr auto;gap:4px 12px;padding:10px 12px}.reading span{grid-column:1/-1;grid-row:2;font-size:14px}.reading b{font-size:15px}h2{font-size:18px}nav{gap:8px 13px;font-size:14px}th:first-child,td:first-child{position:sticky;left:0;background:#eff5fb;max-width:9em;overflow-wrap:anywhere}}
+@media print{body{background:white;color:#142d45;font-size:10pt}.panel,main,.brand,footer{padding:0;max-width:none}header{margin-top:0}.brand,.brand small{background:white;color:var(--ink)}.brand{border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:8px}nav,footer a,.reading em{display:none}.reading{grid-template-columns:1fr 3fr}.reading span{grid-column:auto;grid-row:auto}.findings,.scroll-table{max-height:none;overflow:visible}h2,h3{break-after:avoid}svg{max-height:255px;break-inside:avoid}tr,.reading{break-inside:avoid}thead{display:table-header-group}th,td,td:first-child,th:first-child{position:static;font-size:8pt;padding:4px 3px;white-space:normal;overflow-wrap:anywhere;min-width:0}pre{font-size:8pt;background:white;padding:0}table{table-layout:fixed}footer{margin-top:15px}}
+</style></head><body>
+<header id="top">
+<div class="brand"><strong>钣金协同工作台　·　板壳校核</strong><small>v0.9.3　/　本地预览</small></div>
+<div class="panel">
+<div class="line"><h1>PCB 与机壳装配校核报告</h1><small>2026-12-30 13:16:31+08:00　·　PCB ee823d7df3b70a81</small></div>
+<div class="line"><p class="status">检查通过</p>
+<div class="counts"><b class="">已知问题 0</b>
+<b class="">待补充 0</b></div></div>
+<p class="summary">孔位 4/4 通过    ·    板框 通过    ·    装配净空 未配置 / 未判断</p><p class="scope">仅二维　·　未检查高度、接口与局部障碍</p>
+<div class="findings"></div>
+<nav aria-label="跳到报告章节"><a href="#overlay">叠图</a><a href="#holes">孔位</a><a href="#outline">板框</a><a href="#settings">复算参数</a><a href="#source-files">输入指纹</a></nav></div></header>
+<main><h2 id="overlay">叠图 · 毫米坐标</h2><svg xmlns="http://www.w3.org/2000/svg" viewBox="-6.0 -46.0 72.0 52.0"><polygon points="-1.00000,1.00000 61.00000,1.00000 61.00000,-41.00000 -1.00000,-41.00000" fill="#f4f5f6" stroke="#848d94" stroke-width=".18"/><polygon points="0.00000,-0.00000 0.00000,-40.00000 60.00000,-40.00000 60.00000,-0.00000 0.00000,-0.00000" fill="#e7f0f8" fill-opacity=".6" stroke="#276b99" stroke-width=".24"/><circle cx="5.0" cy="-5.0" r="1.6" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="55.0" cy="-5.0" r="1.6" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="55.0" cy="-35.0" r="1.6" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="5.0" cy="-35.0" r="1.6" fill="white" stroke="#808890" stroke-width=".16"/><circle cx="5.00126" cy="-5.00126" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="5.0" y1="-5.0" x2="5.00126" y2="-5.00126" stroke="#276b99" stroke-width=".3"/><text x="7.20126" y="-6.20126" fill="#276b99" font-family="sans-serif" font-size="1.7">H1</text><circle cx="55.00116" cy="-5.00126" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="55.0" y1="-5.0" x2="55.00116" y2="-5.00126" stroke="#276b99" stroke-width=".3"/><text x="57.20116" y="-6.20126" fill="#276b99" font-family="sans-serif" font-size="1.7">H2</text><circle cx="55.00116" cy="-35.0012" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="55.0" y1="-35.0" x2="55.00116" y2="-35.0012" stroke="#276b99" stroke-width=".3"/><text x="57.20116" y="-36.2012" fill="#276b99" font-family="sans-serif" font-size="1.7">H3</text><circle cx="5.00126" cy="-35.0012" r="1.60000061" fill="none" stroke="#276b99" stroke-width=".22"/><line x1="5.0" y1="-35.0" x2="5.00126" y2="-35.0012" stroke="#276b99" stroke-width=".3"/><text x="7.20126" y="-36.2012" fill="#276b99" font-family="sans-serif" font-size="1.7">H4</text></svg><p>蓝色：变换后的 PCB；灰色：DXF 安装范围与底板孔；红色：超差孔中心及连线。</p>
+<p>直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配</p><p></p>
+<h2 id="holes">安装孔中心偏差</h2><p>孔位要求为欧氏中心距离 ≤ 0.3 mm。原点与旋转由用户显式设定，不进行多孔自动拟合。此值是检查参数，须按实际图纸设定。孔径列示供核对，孔径配合不参与本版通过判定。</p>
+<div class="scroll-table" role="region" aria-label="数据表格，可横向滚动" tabindex="0"><table><thead><tr><th>孔</th><th>PCB X</th><th>PCB Y</th><th>底板 X</th><th>底板 Y</th><th>ΔX</th><th>ΔY</th><th>距离</th><th>PCB Ø</th><th>底板 Ø</th><th>判定</th></tr></thead><tbody><tr><td>H1</td><td>5.0013</td><td>5.0013</td><td>5.0000</td><td>5.0000</td><td>+0.0013</td><td>+0.0013</td><td>0.0018</td><td>3.200</td><td>3.200</td><td>通过</td></tr><tr><td>H2</td><td>55.0012</td><td>5.0013</td><td>55.0000</td><td>5.0000</td><td>+0.0012</td><td>+0.0013</td><td>0.0017</td><td>3.200</td><td>3.200</td><td>通过</td></tr><tr><td>H3</td><td>55.0012</td><td>35.0012</td><td>55.0000</td><td>35.0000</td><td>+0.0012</td><td>+0.0012</td><td>0.0017</td><td>3.200</td><td>3.200</td><td>通过</td></tr><tr><td>H4</td><td>5.0013</td><td>35.0012</td><td>5.0000</td><td>35.0000</td><td>+0.0013</td><td>+0.0012</td><td>0.0017</td><td>3.200</td><td>3.200</td><td>通过</td></tr></tbody></table></div>
+<h2 id="outline">板框与允许安装范围 · 通过</h2><p>left: 0.0000 mm / right: 0.0000 mm / bottom: 0.0000 mm / top: 0.0000 mm</p><p>上列四向数值为外包越界参考。以板框外侧点到允许范围的最近欧氏距离判定，边界容差为 0.01 mm。</p>
+<p>本次只检查二维孔位与板框。高度、接口和局部障碍均未判断。</p>
+<h2 id="settings">复算参数</h2><pre>{
+  &quot;area_id&quot;: &quot;LWPOLYLINE:100&quot;,
+  &quot;pairs&quot;: {
+    &quot;dcaea482a75d44b3&quot;: &quot;CIRCLE:101&quot;,
+    &quot;d1aa17ff04be942f&quot;: &quot;CIRCLE:102&quot;,
+    &quot;83dd3a717dee2fba&quot;: &quot;CIRCLE:103&quot;,
+    &quot;41bbaf6ef1d50bef&quot;: &quot;CIRCLE:104&quot;
+  },
+  &quot;origin_x&quot;: 0,
+  &quot;origin_y&quot;: 0,
+  &quot;rotation_deg&quot;: 0,
+  &quot;tolerance_mm&quot;: 0.3,
+  &quot;edge_tolerance_mm&quot;: 0.01
+}</pre><h2 id="source-files">输入文件指纹</h2><pre>{
+  &quot;project&quot;: {
+    &quot;filename&quot;: &quot;四孔测试.eprj3&quot;,
+    &quot;snapshot_sha256&quot;: &quot;6bb50c8fc46c710dd6e353a099e74c98133ac95d2f2d7f7502bc3297f7148982&quot;,
+    &quot;files&quot;: {
+      &quot;pcb/PCB1.epcb2&quot;: &quot;58acaf6318ededc7e37b14b16d2b03d6eabdfcf7a2c2e85616a8d2abe02862ed&quot;,
+      &quot;四孔测试.eprj3&quot;: &quot;60f96ad2d3bca16e1a7a67f7a7fbd06794d51775e54b614c0e7f9844b1b79e61&quot;
+    }
+  },
+  &quot;dxf&quot;: {
+    &quot;filename&quot;: &quot;normal.dxf&quot;,
+    &quot;sha256&quot;: &quot;75ae64396703907dfcc079e9e29f6a4568e1f08263dc819ca88389d4a672e0a4&quot;
+  }
+}</pre>
+</main><footer>直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配。报告只代表所列文件和参数的计算结果。实物试装与异机兼容未验证。完整坐标、原始板框与判定数据见同目录“检查结果.json”。<a href="#top">回到检查结论 ↑</a></footer></body></html>

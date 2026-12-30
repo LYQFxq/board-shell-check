@@ -1,0 +1,27 @@
+{
+  "area_id": "STL:AREA:1",
+  "selected_hole_ids": [
+    "c5d77f9e35d4fc6e",
+    "f55ad097255e340f",
+    "f4cd5cd55f50ca01",
+    "f04a0afc3bb07a68"
+  ],
+  "pairs": {
+    "c5d77f9e35d4fc6e": "STL:HOLE:S1",
+    "f55ad097255e340f": "STL:HOLE:S2",
+    "f4cd5cd55f50ca01": "STL:HOLE:S4",
+    "f04a0afc3bb07a68": "STL:HOLE:S3"
+  },
+  "origin_x": 20,
+  "origin_y": 20,
+  "rotation_deg": 0,
+  "tolerance_mm": 0.3,
+  "edge_tolerance_mm": 0.01,
+  "mechanical_input": {
+    "mode": "stl",
+    "units": "mm",
+    "axis": "z",
+    "level_mm": -1.5,
+    "max_chord_error_mm": 0.02
+  }
+}

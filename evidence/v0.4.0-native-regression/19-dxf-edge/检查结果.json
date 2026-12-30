@@ -1,0 +1,422 @@
+{
+  "schema": "board-shell-check/report-2",
+  "software": "钣金协同工作台 · 板壳校核 0.9.3",
+  "created_local": "2026-12-30T13:17:38+08:00",
+  "scope": "直线板框、毫米矩形安装范围、明确勾选的圆孔；封装孔覆盖见coverage。可选元件安装高度及正交侧板开孔包络投影。尺寸依据为显式机械参数，不验证电气性能或实体装配",
+  "sources": {
+    "project": {
+      "filename": "四孔测试.eprj3",
+      "snapshot_sha256": "6bb50c8fc46c710dd6e353a099e74c98133ac95d2f2d7f7502bc3297f7148982",
+      "files": {
+        "pcb/PCB1.epcb2": "58acaf6318ededc7e37b14b16d2b03d6eabdfcf7a2c2e85616a8d2abe02862ed",
+        "四孔测试.eprj3": "60f96ad2d3bca16e1a7a67f7a7fbd06794d51775e54b614c0e7f9844b1b79e61"
+      }
+    },
+    "dxf": {
+      "filename": "narrow.dxf",
+      "sha256": "a5cfa1f9f5159d119912c54e6e01b27c950a422efa5287086a8f04d9a4565bb0"
+    }
+  },
+  "pcb": {
+    "pcb_id": "ee823d7df3b70a81",
+    "holes": [
+      {
+        "id": "dcaea482a75d44b3",
+        "name": "H1",
+        "x": 5.00126,
+        "y": 5.00126,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 5.00126,
+        "pad_center_y": 5.00126,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H1",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "dcaea482a75d44b3",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "d1aa17ff04be942f",
+        "name": "H2",
+        "x": 55.00116,
+        "y": 5.00126,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 55.00116,
+        "pad_center_y": 5.00126,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H2",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "d1aa17ff04be942f",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "83dd3a717dee2fba",
+        "name": "H3",
+        "x": 55.00116,
+        "y": 35.0012,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 55.00116,
+        "pad_center_y": 35.0012,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H3",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "83dd3a717dee2fba",
+        "source_method": "pcb_PrimitivePad.getAll"
+      },
+      {
+        "id": "41bbaf6ef1d50bef",
+        "name": "H4",
+        "x": 5.00126,
+        "y": 35.0012,
+        "diameter": 3.20000122,
+        "origin": "standalone",
+        "source_kind": "pad",
+        "pad_center_x": 5.00126,
+        "pad_center_y": 35.0012,
+        "hole_offset_local_mm": [
+          0,
+          0
+        ],
+        "hole_offset_rotation_deg": null,
+        "component_id": null,
+        "component_ref": null,
+        "pad_number": "H4",
+        "metallized": false,
+        "net": "",
+        "footprint_id": null,
+        "local_id": "41bbaf6ef1d50bef",
+        "source_method": "pcb_PrimitivePad.getAll"
+      }
+    ],
+    "outline": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        39.99999874
+      ],
+      [
+        59.99999937999999,
+        39.99999874
+      ],
+      [
+        59.99999937999999,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "eda_version": "4.1.126.e878aa07",
+    "pcbs": [
+      {
+        "id": "ee823d7df3b70a81",
+        "name": "PCB1"
+      }
+    ],
+    "warnings": [],
+    "component_count": 0,
+    "components": [],
+    "coverage": {
+      "status": "complete",
+      "scope": "all-round-pad-holes-and-local-footprint-circle-fills",
+      "component_total": 0,
+      "component_scanned": 0,
+      "pcb_pad_api_count": 4,
+      "standalone_pad_count": 4,
+      "component_pad_count": 0,
+      "pad_without_hole_count": 0,
+      "footprint_circle_fill_count": 0,
+      "round_hole_candidate_count": 4,
+      "footprint_source_count": 0,
+      "missing": [],
+      "exclusions": [
+        "独立 MULTI 层 FILL、非圆孔、底面封装镜像不支持并明确拒绝。",
+        "过孔(VIA)不作为安装孔候选；未执行电气连通校验。"
+      ]
+    },
+    "default_selected_hole_ids": [
+      "dcaea482a75d44b3",
+      "d1aa17ff04be942f",
+      "83dd3a717dee2fba",
+      "41bbaf6ef1d50bef"
+    ],
+    "hole_scope": "explicit-round-hole-candidates",
+    "source_sha256": "6bb50c8fc46c710dd6e353a099e74c98133ac95d2f2d7f7502bc3297f7148982",
+    "source_files": {
+      "pcb/PCB1.epcb2": "58acaf6318ededc7e37b14b16d2b03d6eabdfcf7a2c2e85616a8d2abe02862ed",
+      "四孔测试.eprj3": "60f96ad2d3bca16e1a7a67f7a7fbd06794d51775e54b614c0e7f9844b1b79e61"
+    }
+  },
+  "panel": {
+    "areas": [
+      {
+        "id": "LWPOLYLINE:100",
+        "layer": "PCB_AREA",
+        "points": [
+          [
+            -1.0,
+            -1.0
+          ],
+          [
+            59.0,
+            -1.0
+          ],
+          [
+            59.0,
+            41.0
+          ],
+          [
+            -1.0,
+            41.0
+          ]
+        ]
+      }
+    ],
+    "holes": [
+      {
+        "id": "CIRCLE:101",
+        "layer": "H1",
+        "x": 5.0,
+        "y": 5.0,
+        "diameter": 3.2
+      },
+      {
+        "id": "CIRCLE:102",
+        "layer": "H2",
+        "x": 55.0,
+        "y": 5.0,
+        "diameter": 3.2
+      },
+      {
+        "id": "CIRCLE:103",
+        "layer": "H3",
+        "x": 55.0,
+        "y": 35.0,
+        "diameter": 3.2
+      },
+      {
+        "id": "CIRCLE:104",
+        "layer": "H4",
+        "x": 5.0,
+        "y": 35.0,
+        "diameter": 3.2
+      }
+    ],
+    "units": "mm",
+    "source_sha256": "a5cfa1f9f5159d119912c54e6e01b27c950a422efa5287086a8f04d9a4565bb0"
+  },
+  "config": {
+    "area_id": "LWPOLYLINE:100",
+    "pairs": {
+      "dcaea482a75d44b3": "CIRCLE:101",
+      "d1aa17ff04be942f": "CIRCLE:102",
+      "83dd3a717dee2fba": "CIRCLE:103",
+      "41bbaf6ef1d50bef": "CIRCLE:104"
+    },
+    "origin_x": 0,
+    "origin_y": 0,
+    "rotation_deg": 0,
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01
+  },
+  "result": {
+    "passed": false,
+    "rows": [
+      {
+        "name": "H1",
+        "pcb_id": "dcaea482a75d44b3",
+        "panel_id": "CIRCLE:101",
+        "pcb_x": 5.00126,
+        "pcb_y": 5.00126,
+        "panel_x": 5.0,
+        "panel_y": 5.0,
+        "dx": 0.001260000000000261,
+        "dy": 0.001260000000000261,
+        "distance": 0.0017819090885904687,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.2,
+        "passed": true
+      },
+      {
+        "name": "H2",
+        "pcb_id": "d1aa17ff04be942f",
+        "panel_id": "CIRCLE:102",
+        "pcb_x": 55.00116,
+        "pcb_y": 5.00126,
+        "panel_x": 55.0,
+        "panel_y": 5.0,
+        "dx": 0.0011599999999987176,
+        "dy": 0.001260000000000261,
+        "distance": 0.0017126587517651269,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.2,
+        "passed": true
+      },
+      {
+        "name": "H3",
+        "pcb_id": "83dd3a717dee2fba",
+        "panel_id": "CIRCLE:103",
+        "pcb_x": 55.00116,
+        "pcb_y": 35.0012,
+        "panel_x": 55.0,
+        "panel_y": 35.0,
+        "dx": 0.0011599999999987176,
+        "dy": 0.0011999999999972033,
+        "distance": 0.001669011683599103,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.2,
+        "passed": true
+      },
+      {
+        "name": "H4",
+        "pcb_id": "41bbaf6ef1d50bef",
+        "panel_id": "CIRCLE:104",
+        "pcb_x": 5.00126,
+        "pcb_y": 35.0012,
+        "panel_x": 5.0,
+        "panel_y": 35.0,
+        "dx": 0.001260000000000261,
+        "dy": 0.0011999999999972033,
+        "distance": 0.00173999999999826,
+        "pcb_diameter": 3.20000122,
+        "panel_diameter": 3.2,
+        "passed": true
+      }
+    ],
+    "board_overrun": {
+      "left": 0.0,
+      "right": 0.9999993799999913,
+      "bottom": 0.0,
+      "top": 0.0
+    },
+    "outline_passed": false,
+    "outline": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        39.99999874
+      ],
+      [
+        59.99999937999999,
+        39.99999874
+      ],
+      [
+        59.99999937999999,
+        0.0
+      ],
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "area": {
+      "id": "LWPOLYLINE:100",
+      "layer": "PCB_AREA",
+      "points": [
+        [
+          -1.0,
+          -1.0
+        ],
+        [
+          59.0,
+          -1.0
+        ],
+        [
+          59.0,
+          41.0
+        ],
+        [
+          -1.0,
+          41.0
+        ]
+      ]
+    },
+    "config": {
+      "area_id": "LWPOLYLINE:100",
+      "pairs": {
+        "dcaea482a75d44b3": "CIRCLE:101",
+        "d1aa17ff04be942f": "CIRCLE:102",
+        "83dd3a717dee2fba": "CIRCLE:103",
+        "41bbaf6ef1d50bef": "CIRCLE:104"
+      },
+      "origin_x": 0,
+      "origin_y": 0,
+      "rotation_deg": 0,
+      "tolerance_mm": 0.3,
+      "edge_tolerance_mm": 0.01
+    },
+    "tolerance_mm": 0.3,
+    "edge_tolerance_mm": 0.01,
+    "max_deviation_mm": 0.0017819090885904687,
+    "hole_scope": "selected-circular",
+    "component_count": 0,
+    "selected_hole_ids": [
+      "dcaea482a75d44b3",
+      "d1aa17ff04be942f",
+      "83dd3a717dee2fba",
+      "41bbaf6ef1d50bef"
+    ],
+    "excluded_hole_ids": [],
+    "notes": [
+      "只检查明确选取的圆孔；未选取的器件管脚等候选不参与安装孔判定。",
+      "孔位按中心距的径向偏差判定。孔径仅列示，未校核螺钉间隙或强度。",
+      "PCB 坐标绕原点逆时针旋转后平移；未采用安装孔自动拟合。",
+      "板框仅与所选矩形允许范围作二维比较；不代表三维装配验收。"
+    ],
+    "status": "fail",
+    "outline_violations": [
+      {
+        "kind": "outside_vertex",
+        "point": [
+          59.99999937999999,
+          39.99999874
+        ],
+        "distance_mm": 0.9999993799999913
+      },
+      {
+        "kind": "outside_vertex",
+        "point": [
+          59.99999937999999,
+          0.0
+        ],
+        "distance_mm": 0.9999993799999913
+      }
+    ]
+  }
+}

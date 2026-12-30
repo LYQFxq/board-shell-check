@@ -17,6 +17,48 @@ class Submission(unittest.TestCase):
                                "--materials-only", "--root", str(root)],
                               cwd=root, encoding="utf8", capture_output=True, timeout=30)
 
+    def test_offline_widget_baselines_include_all_19_matched_report_pairs(self):
+        # An earlier README command worked only on the developer's machine.
+        # Accept a recorded snapshot only with inputs and independently replayable reports.
+        from hashlib import sha256
+        import json
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(ROOT/"scripts"), str(ROOT/"src"), *sys.path]):
+            from regression_v040 import CASES as suite
+            from verify_reports_v040 import verify_one
+            from board_shell import __version__ as writer
+
+        def read(path):
+            return json.loads(path.read_text("utf-8-sig"))
+
+        base = ROOT/"evidence/v0.4.0-native-regression"
+        summary = read(base/"regression-summary.json")
+        self.assertEqual((summary["version"], summary["mode"], summary["status"]),
+                         (writer, "source", "completed"))
+        self.assertIs(summary["passed"], True)
+        self.assertIs(summary["input_files_unchanged"], True)
+        self.assertEqual(summary["input_sha256_before"], summary["input_sha256_after"])
+        self.assertEqual(len(suite), 19)
+        self.assertEqual(len(summary["cases"]), len(suite))
+        self.assertFalse((base/"private-runtime").exists())
+        for row, (case, project, plate, assembly, status) in zip(summary["cases"], suite):
+            with self.subTest(case=case):
+                self.assertEqual((row["case"], row["project"], row["mechanical"], row["assembly"],
+                                  row["status"], row["expected_status"]),
+                                 (case, project, plate, assembly, status, status))
+                self.assertIs(row["actual_native_cli_read"], True)
+                for source in filter(None, (project, plate, assembly)):
+                    self.assertEqual(sha256((ROOT/"samples"/source).read_bytes()).hexdigest(),
+                                     summary["input_sha256_before"][source])
+                file = base/case/"检查结果.json"
+                proof = verify_one(file)
+                self.assertEqual(proof["result_status"], status)
+                for kind in ("json", "html"):
+                    self.assertEqual(proof[kind+"_sha256"], row["report_files"][kind]["sha256"])
+                cfg = read(file)["config"]
+                self.assertEqual(read(base/case/"config.json"),
+                                 {k:v for k, v in cfg.items() if k != "assembly"})
+
     def test_missing_exact_topic_is_reported_in_the_readme(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

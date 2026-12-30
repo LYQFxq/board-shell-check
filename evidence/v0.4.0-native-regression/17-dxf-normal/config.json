@@ -1,0 +1,14 @@
+{
+  "area_id": "LWPOLYLINE:100",
+  "pairs": {
+    "dcaea482a75d44b3": "CIRCLE:101",
+    "d1aa17ff04be942f": "CIRCLE:102",
+    "83dd3a717dee2fba": "CIRCLE:103",
+    "41bbaf6ef1d50bef": "CIRCLE:104"
+  },
+  "origin_x": 0,
+  "origin_y": 0,
+  "rotation_deg": 0,
+  "tolerance_mm": 0.3,
+  "edge_tolerance_mm": 0.01
+}
