@@ -92,6 +92,7 @@ class Precheck:
         self.app,self.root,self.p=app,app.root,app._px
         self.busy=self.stale=self.changing=self.exiting=False
         self.plate=self.original=self.last=self.retro=self.source=None
+        self.field=None
         self.demo_mode=False
         self.native_reads=NativeReads()
         self.spots=()
@@ -212,6 +213,8 @@ class Precheck:
             self.exiting|=exit_app
             self.say("正在完成本次读写，请稍候。"+("完成后退出。" if self.exiting else ""),AMBER)
             return False
+        if self.field and not self.field.leave(exiting=exit_app):
+            return False
         if self._rear is not None:
             self._rear.suspend()
         if self.plan is not None:
@@ -227,6 +230,8 @@ class Precheck:
         return True
 
     def shortcut(self,event):
+        if self.field:
+            return self.field.shortcut(event)
         if event.keysym=="Escape":
             if self.tab==0 and self.rear.dirty:
                 self.rear.cancel()
@@ -288,6 +293,9 @@ class Precheck:
         self.sync()
 
     def say(self,text,color=MUTED):
+        if self.field:
+            self.field.say(text,color)
+            return
         if self.stale and self.tab!=3 and not self.busy and "仍显示上次数据" not in str(text):
             text="读取失败，仍显示上次数据。请重选文件或恢复上次资料。"
             color=RED
@@ -308,6 +316,9 @@ class Precheck:
         self.sync()
 
     def sync(self):
+        if self.field:
+            self.field.sync()
+            return
         rear,cal=self._rear,self._cal
         ready=(not self.busy and not self.stale and not self._draft and
                (rear is None or rear.valid) and (cal is None or cal.valid and cal.heat.valid))
@@ -579,7 +590,8 @@ class Precheck:
         self.busy=True
         self.say(title,BLUE)
         self.sync()
-        shade=ttk.Frame(self.page,padding=self.p(16),style="Wash.TFrame")
+        surface=self.field.page if self.field else self.page
+        shade=ttk.Frame(surface,padding=self.p(16),style="Wash.TFrame")
         shade.place(relx=.5,rely=.45,anchor="center")
         started=monotonic()
         elapsed=0

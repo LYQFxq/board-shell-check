@@ -59,8 +59,15 @@ class PlanPanel:
             ("height", "架高", 70, False), ("sink", "裸片", 70, False),
             ("top", "顶隙 / 底隙", 110, True), ("reserve", "余量", 92, False)), 3)
         self.grid.bind("<<TreeviewSelect>>", self.pick)
-        self.detail = note(left, "", "Strong.TLabel")
-        self.detail.grid(row=4, column=0, sticky="ew", pady=(p(8), 0))
+        follow = ttk.Frame(left)
+        follow.grid(row=4, column=0, sticky="ew", pady=(p(8), 0))
+        self.follow = {}
+        for key, label in (("heat", "温升对照"), ("path", "检查装入")):
+            action = button(follow, label, lambda k=key: self.bench(k), "Tint")
+            action.pack(side="right", padx=(p(6), 0))
+            self.follow[key] = action
+        self.detail = note(follow, "", "Strong.TLabel")
+        self.detail.pack(side="left", fill="x", expand=True)
 
         ttk.Separator(self.frame, orient="vertical").grid(row=0, column=1, sticky="ns")
         right = ttk.Frame(self.frame, width=p(326))
@@ -119,6 +126,10 @@ class PlanPanel:
         for v in (*self.refs, *self.directions, *self.lengths, self.can_swap, self.other, self.sealed):
             v.trace_add("write", self.on_option)
         self._enable()
+
+    def bench(self, key):
+        from .ui_field import begin_field
+        begin_field(self, key)
 
     def edit(self, heat):
         self.pg.select(1)
