@@ -72,12 +72,13 @@ def compare_positions(job, travels):
             # The distance between two supports is symmetric. Compute only the moving
             # side against fixed supports, and check each moving pair separately below.
             row = probe(job.plate, item.x, item.y, item.d, job.offset, job.extra, others=anchors)
-            if row.usable:
-                usable.append((index, distance, item, direction, row.gap))
+            if row.clear:
+                usable.append((index, distance, item, direction, row.gap, bool(row.pending)))
         ranges.append(usable)
-    found = 0
+    found = pending = 0
+    pending_fixed = any(c.pending for c in fixed)
     least = widest = None
-    if all(c.usable for c in fixed):
+    if all(c.clear for c in fixed):
         for group in product(*ranges):
             gap = min((e[4] for e in group), default=fixed_gap)
             if len(group) == 2:
@@ -86,6 +87,9 @@ def compare_positions(job, travels):
                 if gap_ab <= 1e-10 or gap_ab + 1e-10 < job.extra:
                     continue
                 gap = min(gap, gap_ab)
+            if pending_fixed or any(v[5] for v in group):
+                pending += 1
+                continue
             gap = min(gap, fixed_gap)
             found += 1
             cost = (sum(v[1] > 0 for v in group), round(sum(v[1] for v in group), 3))
@@ -101,7 +105,7 @@ def compare_positions(job, travels):
             return None
         moved = list(job.spots)
         moves = []
-        for index, distance, item, direction, _ in answer[1]:
+        for index, distance, item, direction, _, _ in answer[1]:
             moved[index] = item
             if distance:
                 moves.append(dict(ref=item.ref, direction=direction, shift_mm=distance,
@@ -111,4 +115,5 @@ def compare_positions(job, travels):
             raise ValidationError("复核全部支点未通过，已停止推荐。请核对边界。")
         return choice
 
-    return dict(tested=total, usable=found, least=confirm(least), widest=confirm(widest))
+    return dict(tested=total, usable=found, pending=pending,
+                least=confirm(least), widest=confirm(widest))
