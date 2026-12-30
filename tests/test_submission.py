@@ -136,6 +136,64 @@ class Submission(unittest.TestCase):
             self.assertTrue(list(m["check_plan"]("plan-hot", 3, root)))
             self.assertTrue(list(m["check_plan"]("plan-fit", 0, root)))
 
+    def test_plausible_summary_cannot_hide_wrong_clearances_or_temperature(self):
+        from copy import deepcopy
+        import json
+        from board_shell.assembly_choices import demo_job
+        from board_shell.plan_pack import export_plan
+
+        check = runpy.run_path(str(CHECK))["check_plan"]
+        with tempfile.TemporaryDirectory() as d:
+            job, moves, other = demo_job()
+            dest = Path(d)/"trial"
+            export_plan(job, moves, dest, other_height=other)
+            self.assertFalse(list(check("plan-fit", 0, dest)))
+            path = dest/"plan.json"
+            original = json.loads(path.read_bytes())
+            # Leave status, the selected travel and the rounded headline untouched.
+            for keys, wrong in [
+                (("choices", 0, "weakest_mm"), .011154654),
+                (("choices", 1, "margin_mm"), 1.4131),
+                (("choices", 1, "moves", 0, "x_mm"), 49.1),
+                (("choices", 2, "top_mm"), .7),
+                (("choices", 2, "bottom_mm"), .9),
+                (("heat", "nominal", "estimated_rise_k"), 3.2),
+                (("heat", "doubled", "required_m3h"), 10),
+                (("thermal_verified",), True),
+            ]:
+                with self.subTest(field=keys):
+                    record = deepcopy(original)
+                    item = record["result"]
+                    for key in keys[:-1]:
+                        item = item[key]
+                    item[keys[-1]] = wrong
+                    path.write_text(json.dumps(record), encoding="utf-8")
+                    self.assertTrue(any("独立验算" in p for p in check("plan-fit", 0, dest)))
+
+    def test_demo_trial_boundary_at_two_adjacent_stroke_limits(self):
+        import json
+        # At J2.1 compare squared distances in 1/10000 mm units, with no
+        # production geometry code and no rounding to the displayed clearance.
+        with tempfile.TemporaryDirectory() as d:
+            for stroke in (2248, 2249):
+                with self.subTest(micrometres=stroke):
+                    clear = 23400**2 + (1500 + 10*stroke)**2 > 33508**2
+                    dest = Path(d)/str(stroke)
+                    command = [sys.executable, "-B", "-X", "utf8", "run.py", "plan", "--demo",
+                               "--goal", "minimal", "--move", "S2", "down", f"{stroke/1000:.3f}",
+                               "--output", str(dest)]
+                    run = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=90)
+                    self.assertEqual(run.returncode, 0 if clear else 3, run.stderr)
+                    result = json.loads((dest/"plan.json").read_bytes())["result"]
+                    self.assertIs(result["can_export_gauge"], clear)
+                    self.assertFalse(result["production_ready"])
+                    self.assertEqual(len(list(dest.glob("*.stl"))), 3 if clear else 0)
+                    if clear:
+                        self.assertEqual(result["positions"]["least"]["travel_mm"], stroke/1000)
+                        self.assertEqual(result["positions"]["least"]["nearest"], "J2.1")
+                    else:
+                        self.assertEqual(result["blockers"], ["travel"])
+
     def test_plan_verification_expects_an_independent_readback(self):
         from board_shell.assembly_choices import demo_job
         from board_shell.plan_pack import export_plan

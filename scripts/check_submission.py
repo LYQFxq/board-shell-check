@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 import tempfile
@@ -115,11 +116,68 @@ def check_case(name, code, out):
         yield f"{name} 结果不完整，无法复核 {exc}"
 
 
+def check_demo_physics(name, data):
+    """Fixed teaching fixture only. Compare reported quantities without the solver."""
+    def near(number, expected):
+        # Plan lengths are rounded to nine decimal places.
+        return type(number) in (int, float) and abs(number - expected) <= 1e-9
+
+    prefix = f"{name} 独立验算"
+    if (data["thermal_verified"] is not False or data["production_ready"] is not False
+            or data["can_export_gauge"] is not (name == "plan-fit")):
+        yield f"{prefix}未通过，试件权限或实测标记错误"
+
+    # S2 starts at (49, 34). J2.1's closest corner is (52.19-.85, 35-.85).
+    # Reserve includes a .0508 corner radius, a 5.7 head, .25 offset and .20 gap.
+    radius = .0508 + 5.7 / 2 + .25 + .20
+    threshold = math.sqrt(radius**2 - 2.34**2) - .15
+    first_step = math.ceil(threshold * 20) / 20
+    # Expected picks are fixed by the public sample, not read back from its report.
+    picks = (("minimal", first_step, 6, 14.3), ("margin", 4, 6, 12), ("cooling", 4, 5, 16))
+    for item, (goal, stroke, height, sink) in zip(data["choices"], picks, strict=True):
+        plane = math.sqrt(2.34**2 + (.15 + stroke)**2) - radius
+        stack = max(16.6, 3.9 + sink)
+        top = 27.3 - 1.6 - height - stack - .2
+        bottom = height - 2.6 - 1.2 - .2
+        wanted = dict(travel_mm=stroke, margin_mm=plane, sink_mm=sink, stack_mm=stack,
+                      height_mm=height, top_mm=top, bottom_mm=bottom,
+                      weakest_mm=min(plane, top - .5, bottom - .5))
+        if (item["goal"] != goal or item["nearest"] != "J2.1"
+                or item["moves"] != [dict(ref="S2", direction="down", shift_mm=stroke,
+                                          x_mm=49, y_mm=34-stroke)]):
+            yield f"{prefix}未通过，{goal} 方向、落点或最近对象有误"
+        for key, value in wanted.items():
+            if not near(item[key], value):
+                yield f"{prefix}未通过，{goal} {key} 与样例尺寸不符"
+
+    heat = data["heat"]
+    if name == "plan-closed":
+        if heat["kind"] != "sealed" or any(heat[k] is not None for k in ("nominal", "doubled", "capacity_w")):
+            yield f"{prefix}未通过，密闭盒不能沿用通风结果"
+        return
+    # Air carries all heat in this exercise. This predicts air rise only.
+    watts = 36 if name == "plan-hot" else 18
+    per_flow = 1.2 * 1007 / 3600
+    if heat["kind"] != "vented" or not near(heat["capacity_w"], 6 * per_flow * 10):
+        yield f"{prefix}未通过，通风条件不符"
+    for field, power in (("nominal", watts), ("doubled", 2 * watts)):
+        required = power / (per_flow * 10)
+        wanted = dict(power_w=power, rise_k=10, measured_m3h=6, required_m3h=required,
+                      margin_m3h=6-required, estimated_rise_k=power/(6*per_flow))
+        row = heat[field]
+        if row["status"] != ("short" if required > 6 else "estimate"):
+            yield f"{prefix}未通过，{field} 风量判断错误"
+        for key, value in wanted.items():
+            if not near(row[key], value):
+                yield f"{prefix}未通过，{field} {key} 与通风工况不符"
+
+
 def check_plan(name, code, out):
     try:
         _, expected, status, _ = PLANS[name]
         data = json.loads((out/"plan.json").read_bytes())["result"]
         pieces = {p.name for p in out.glob("*.stl")}
+        yield from check_demo_physics(name, data)
         if code != expected or data["status"] != status or data["production_ready"]:
             yield f"{name} 结论、退出码或实物标记与验收表不符"
         if not (out/"方案对比.html").is_file() or data["physical"] != "pending":
@@ -147,7 +205,7 @@ def check_plan(name, code, out):
             yield "plan-hot 未正确提示 36 W 有效风量不足"
         elif name == "plan-closed" and (data["missing"] != ["sealed_test"] or data["heat"]["nominal"]):
             yield "plan-closed 应停止通风估算并补量密闭工况"
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+    except (OSError, ValueError, KeyError, IndexError, TypeError, OverflowError) as exc:
         yield f"{name} 缺少可复核结果 {exc}"
 
 
