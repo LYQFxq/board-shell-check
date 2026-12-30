@@ -229,11 +229,130 @@ def exercise_plans(root, prefix, folder):
         yield from problems
 
 
-def exercise(root, exe):
+# These are requests to the real offline stdio server. No external model is involved.
+TOOLS = {"list_boards", "check_board", "check_cooling", "fit_stack", "compare_boards",
+         "review_retrofit", "compare_installations"}
+REJECTIONS = {"sealed-power": "密闭", "stale": "改变", "without-permission": "确认",
+              "second-only": "first_move", "zero": "maximum_mm", "too-far": "maximum_mm"}
+
+
+def mcp_cases():
+    def move(length):
+        return dict(support="S2", direction="down", maximum_mm=length)
+
+    demo = dict(board_id="demo")
+    local = dict(board_id="local:旧盒.json")
+    saved = dict(local, use_saved_conditions=True, first_move=move(4), other_height_mm=16.6)
+    return {
+        "fit": demo, "hot": dict(demo, power_w=36), "closed": dict(demo, sealed=True),
+        "sealed-power": dict(demo, sealed=True, power_w=36),
+        "short": dict(demo, first_move=move(2.248)), "just": dict(demo, first_move=move(2.249)),
+        "stale": dict(demo, expected_snapshot="1"*64), "locked": local,
+        "without-permission": dict(local, power_w=18), "second-only": dict(local, second_move=move(4)),
+        "saved-fit": saved, "saved-hot": dict(saved, power_w=36), "saved-closed": dict(saved, sealed=True),
+        "zero": dict(saved, first_move=move(0)), "too-far": dict(saved, first_move=move(5.01)),
+        "repeat": demo,
+    }
+
+
+def call_mcp(command, base):
+    with tempfile.TemporaryDirectory(dir=base) as tmp:
+        folder = Path(tmp)
+        record = folder/"旧盒.json"
+        original = (base/"plan-fit"/"原始预检.json").read_bytes()
+        record.write_bytes(original)
+        init = dict(protocolVersion="2025-11-25", capabilities={}, clientInfo=dict(name="check", version="1"))
+        requests = [dict(id=1, method="initialize", params=init), dict(method="notifications/initialized"),
+                    dict(id=2, method="tools/list", params={})]
+        for i, arguments in enumerate(mcp_cases().values(), 3):
+            requests.append(dict(id=i, method="tools/call",
+                                 params=dict(name="compare_installations", arguments=arguments)))
+        wire = "".join(json.dumps(dict(jsonrpc="2.0", **q), ensure_ascii=False)+"\n" for q in requests)
+        p = subprocess.run([*command, "--records", folder], input=wire, encoding="utf8", cwd=folder,
+                           capture_output=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if p.returncode or p.stderr:
+            raise ValueError(f"工具进程异常，退出码 {p.returncode}。请核对版本和启动参数。")
+        if list(folder.iterdir()) != [record] or record.is_symlink() or record.read_bytes() != original:
+            raise ValueError("只读调用后，临时记录目录的内容发生变化")
+        return [json.loads(line) for line in p.stdout.splitlines()]
+
+
+def verify_mcp(rows, base):
+    cases = mcp_cases()
+    if (len(rows) != len(cases)+2 or
+            any(r.get("jsonrpc") != "2.0" or type(r.get("id")) is not int or r["id"] != i
+                or "error" in r or "result" not in r
+                for i, r in enumerate(rows, 1))):
+        raise ValueError("响应缺项、乱序或出现协议错误")
+    handshake = rows[0]["result"]
+    if (handshake["protocolVersion"] != "2025-11-25" or handshake["serverInfo"]["name"] != "hesun"
+            or not handshake["serverInfo"]["version"]):
+        raise ValueError("初始化结果无法确认协议、工具名称或版本")
+    tools = rows[1]["result"]["tools"]
+    if (len(tools) != len(TOOLS) or {t["name"] for t in tools} != TOOLS or
+            any(t["annotations"]["readOnlyHint"] is not True for t in tools)):
+        raise ValueError("只读工具清单变化，请审核权限")
+    data = {}
+    for (name, inputs), row in zip(cases.items(), rows[2:], strict=True):
+        answer = row["result"]
+        if len(answer["content"]) != 1 or answer["content"][0]["type"] != "text":
+            raise ValueError(f"{name} 应只返回一份可核对的文本")
+        text = answer["content"][0]["text"]
+        if name in REJECTIONS:
+            if answer["isError"] is not True or REJECTIONS[name] not in text or "structuredContent" in answer:
+                raise ValueError(f"{name} 应明确拒绝，不能返回试装结论")
+            continue
+        d = data[name] = answer["structuredContent"]
+        if (answer["isError"] is not False or json.loads(text) != d or d["board_id"] != inputs["board_id"]
+                or d["used_saved_conditions"] is not (name != "locked")
+                or any(d[key] is not False for key in ("production_ready", "files_written", "thermal_verified"))):
+            raise ValueError(f"{name} 响应、记录权限或实测标记有误")
+    for kind in ("fit", "hot", "closed"):
+        report = json.loads((base/("plan-"+kind)/"plan.json").read_bytes())["result"]
+        for key in ("status", "heat", "blockers", "missing", "choices", "positions", "can_export_gauge"):
+            for name in (kind, "saved-"+kind):
+                if type(data[name][key]) is not type(report[key]) or data[name][key] != report[key]:
+                    raise ValueError(f"{name} 的 {key} 与离线方案不符")
+    locked = data["locked"]
+    if (locked["positions"]["tested"] != 1 or locked["choices"] or "dimensions" not in locked["missing"]
+            or locked["can_export_gauge"] is not False):
+        raise ValueError("未确认记录时应锁定支点，提示补量")
+    a, b = data["short"], data["just"]
+    if (a["status"] != "blocked" or a["blockers"] != ["travel"] or a["can_export_gauge"] is not False
+            or b["status"] != "trial_only" or b["positions"]["least"]["travel_mm"] != 2.249
+            or b["can_export_gauge"] is not True):
+        raise ValueError("行程 2.248 和 2.249 mm 的临界判定有误")
+    if data["repeat"] != data["fit"]:
+        raise ValueError("连续提问后返回同一工况，结果有变化")
+
+
+def exercise_mcp(root, base, exe, mcp_exe):
+    commands = {"源码": [sys.executable, "-I", "-B", "-X", "utf8", root/"run.py", "mcp"]}
+    if exe:
+        commands["便携版"] = [exe.resolve(), "mcp"]
+    if mcp_exe:
+        commands["独立工具"] = [mcp_exe.resolve()]
+    first = None
+    for label, command in commands.items():
+        try:
+            rows = call_mcp(command, base)
+            verify_mcp(rows, base)
+            if first is not None and first != rows:
+                raise ValueError("工具列表、版本或响应与源码不一致")
+            first = rows
+            print(f"{label} MCP 通过 16 项离线复查，含 6 项预期拒绝。", flush=True)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError, subprocess.TimeoutExpired) as exc:
+            yield f"{label} MCP 复查失败 {exc}"
+
+
+def exercise(root, exe, mcp_exe=None):
     # Never execute command text read from Markdown. Use isolated output for every run.
     prefix = [str(exe.resolve())] if exe else [sys.executable, "-B", "-X", "utf8", "run.py"]
     with tempfile.TemporaryDirectory(prefix="hesun-review-") as folder:
-        yield from exercise_plans(root, prefix, folder)
+        problems = list(exercise_plans(root, prefix, folder))
+        yield from problems
+        if not problems:
+            yield from exercise_mcp(root, Path(folder), exe, mcp_exe)
         for name, (inputs, code, _) in CASES.items():
             out = Path(folder) / name
             try:
@@ -253,10 +372,11 @@ def main():
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--materials-only", action="store_true")
     parser.add_argument("--exe", type=Path, help="用便携版的 BoardShellCLI.exe 复核")
+    parser.add_argument("--mcp-exe", type=Path, help="同时对照独立构建的 HesunMCP.exe")
     args = parser.parse_args()
     errors = list(materials(args.root))
     if not args.materials_only and not errors:
-        errors.extend(exercise(args.root.resolve(), args.exe))
+        errors.extend(exercise(args.root.resolve(), args.exe, args.mcp_exe))
     for error in errors:
         print(error, file=sys.stderr)
     if errors:

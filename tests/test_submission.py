@@ -211,6 +211,64 @@ class Submission(unittest.TestCase):
             path.write_text(json.dumps(info), encoding="utf8")
             self.assertTrue(any("复核" in p for p in check()))
 
+    def test_mcp_replay_catches_silent_changes_even_with_identical_status(self):
+        from copy import deepcopy
+        from dataclasses import replace
+        import json
+        from board_shell.assembly_choices import demo_job
+        from board_shell.plan_pack import export_plan
+
+        m = runpy.run_path(str(CHECK))
+        run, verify = m["call_mcp"], m["verify_mcp"]
+        with tempfile.TemporaryDirectory() as d:
+            job, moves, other = demo_job()
+            root = Path(d)
+            for name in ("plan-fit", "plan-hot", "plan-closed"):
+                sample = replace(job, thermal=dict(job.thermal, watts="36")) if name == "plan-hot" else job
+                export_plan(sample, moves, root/name, other_height=other, sealed=name == "plan-closed")
+            launch = [sys.executable, "-I", "-B", "-X", "utf8", ROOT/"run.py", "mcp"]
+            original = run(launch, root)
+            verify(original, root)
+            self.assertEqual(len(original), 18)  # handshake, list and 16 real tool requests
+            for index, path, wrong in [
+                (0, ["production_ready"], True),
+                (0, ["files_written"], True),
+                (1, ["heat", "nominal", "margin_m3h"], -.01),
+                (2, ["heat", "nominal"], {"power_w": 18}),
+                (5, ["positions", "least", "travel_mm"], 2.248),
+                (7, ["used_saved_conditions"], True),
+                (10, ["choices", 1, "margin_mm"], .9),
+                (15, ["snapshot"], "0"*64),
+            ]:
+                with self.subTest(index=index, path=path):
+                    altered = deepcopy(original)
+                    answer = altered[index+2]["result"]
+                    item = answer["structuredContent"]
+                    for step in path[:-1]:
+                        item = item[step]
+                    item[path[-1]] = wrong
+                    answer["content"][0]["text"] = json.dumps(answer["structuredContent"])
+                    with self.assertRaises(ValueError):
+                        verify(altered, root)
+            for path, wrong in [
+                ([0, "result", "serverInfo", "name"], "unexpected"),
+                ([1, "result", "tools", 0, "annotations", "readOnlyHint"], False),
+                ([2, "result", "content", 0, "text"], "{}"),
+                ([3, "id"], 3),
+                ([8, "result"], original[2]["result"]),
+                ([15, "result"], original[8]["result"]),
+            ]:
+                with self.subTest(path=path):
+                    altered = deepcopy(original)
+                    item = altered
+                    for step in path[:-1]:
+                        item = item[step]
+                    item[path[-1]] = wrong
+                    with self.assertRaises(ValueError):
+                        verify(altered, root)
+            with self.assertRaises(ValueError):
+                verify(original[:-1], root)
+
     def test_video_needs_a_real_link_in_its_description(self):
         materials = runpy.run_path(str(CHECK))["materials"]
         with tempfile.TemporaryDirectory() as d:
