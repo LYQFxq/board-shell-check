@@ -82,7 +82,9 @@ $env:PYTHONPATH = (Resolve-Path .\src).Path
 ```powershell
 $hash = (Get-FileHash -LiteralPath '.\dist\HesunMCP\HesunMCP.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
 $src = Get-Content -LiteralPath '.\scripts\mcp_demo\HesunOfflineCheck.cs' -Raw -Encoding UTF8
-$src = $src.Replace('__HASH__', $hash)
+$version = py -3.12 -B -X utf8 -c "import sys; sys.path.insert(0,'src'); from board_shell.mcp_server import MCP_BUILD; print(MCP_BUILD)"
+if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+-mcp\.\d+$') { throw '无法读取 MCP 版本' }
+$src = $src.Replace('__HASH__', $hash).Replace('__MCP_BUILD__', $version)
 [IO.File]::WriteAllText((Join-Path $PWD 'dist\HesunOfflineCheck.cs'),$src,[Text.UTF8Encoding]::new($true))
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:exe /optimize+ /platform:x64 /r:System.Web.Extensions.dll /r:Microsoft.CSharp.dll /resource:scripts\mcp_demo\cases.json,cases.json /win32icon:assets\workbench.ico /out:dist\离线自检.exe dist\HesunOfflineCheck.cs
 ```

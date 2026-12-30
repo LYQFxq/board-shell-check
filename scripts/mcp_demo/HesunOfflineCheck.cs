@@ -70,7 +70,7 @@ internal static class HesunCheck {
         Require(replies.Count==6, "服务回复数量不符。");
         string version=replies[0]["serverInfo"]["version"];
         object[] tools=replies[1]["tools"];
-        Require(tools.Length==7 && version=="0.15.0-mcp.1", "工具数量或版本不符。");
+        Require(tools.Length==7 && version=="__MCP_BUILD__", "工具数量或版本不符。");
         foreach (dynamic t in tools) Require(t["annotations"]["readOnlyHint"]==true,"发现不能确认只读的工具。");
         var cases=new List<dynamic>();
         for (int i=2;i<5;i++) {

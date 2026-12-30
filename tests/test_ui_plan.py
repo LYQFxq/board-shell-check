@@ -258,6 +258,76 @@ class JointUI(unittest.TestCase):
         self.assertEqual(view.zoom, 1.)
         self.assertEqual(view.navigation.offset, (0., 0.))
 
+    def test_full_restores_original_vertices_without_accumulated_roundoff(self):
+        pg, pane = self.load()
+        v = pane.view
+        for mode in ("plane","orbit"):
+            v.tabs[mode].invoke()
+            v.full.invoke()
+            self.wait(lambda: v.timer is None)
+            baseline = {tag:v.canvas.coords(tag) for tag in ("profile","bore","support","ref")}
+            for factor in (32., .0046875, 6.6, 1.17):
+                v.navigation.zoom_at(181, 123, factor)
+                self.wait(lambda: v.timer is None)
+            v.full.invoke()
+            self.wait(lambda: v.timer is None)
+            self.assertEqual((v.zoom, v.navigation.offset), (1., (0.,0.)))
+            for tag, original in baseline.items():
+                self.assertTrue(original)
+                self.assertEqual(v.canvas.coords(tag), original, tag)
+
+    def test_dense_hole_layer_tracks_camera_without_covering_references(self):
+        from dataclasses import replace
+        from board_shell.rear_map import Fixture
+
+        pg, pane = self.load()
+        v, job = pane.view, pg.job()
+        c = v.canvas
+        holes = tuple((8.+11*(i%50), 6.+11*(i//50), 2.6) for i in range(500))
+        plate = replace(job.plate, holes=holes, marks=(),
+                        outline=((0.,0.),(640.,0.),(640.,530.),(0.,530.)))
+        dense = replace(job, plate=plate,
+                        spots=(Fixture("S1",110,480,6), Fixture("S2",330,480,8)))
+
+        def render():
+            v.request_draw()
+            self.wait(lambda: v.timer is None)
+
+        for mode in ("plane","orbit"):
+            v.tabs[mode].invoke()
+            v.update(dense, None)
+            v.full.invoke()
+            render()
+            self.assertLess(len(c.find_withtag("bore")), 125)
+            self.assertGreater(len(c.find_withtag("bore")), 0)
+            ids = c.find_withtag("bore")
+            self.assertLess(c.find_withtag("profile")[-1], min(ids))
+            self.assertLess(max(ids), min(c.find_withtag("ref")))
+            first = c.coords(ids[0])
+            for _ in range(4):
+                for factor in (1.25, .8):
+                    v.navigation.zoom_at(92, 121, factor)
+                    render()
+            self.assertEqual(ids, c.find_withtag("bore"))
+            for x,y in zip(first, c.coords(ids[0]), strict=True):
+                self.assertAlmostEqual(x, y, places=6)
+            v.navigation.restore(32., (42., -23.))
+            render()
+            self.assertEqual(len(c.find_withtag("bore")), 500)
+            self.assertEqual(c.type("bore"), "oval")
+            self.assertEqual(v.job.plate.holes, holes)
+            v.full.invoke()
+            render()
+            self.assertLess(len(c.find_withtag("bore")), 125)
+            v.tabs["section"].invoke()
+            render()
+            self.assertFalse(c.find_withtag("bore"))
+        v.tabs["plane"].invoke()
+        v.update(job, None)
+        render()
+        self.assertEqual(len(c.find_withtag("bore")), len(job.plate.holes))
+        self.assertEqual(c.type("bore"), "oval")
+
     def test_hole_projection_stays_on_the_board_through_orbit_pan_and_zoom(self):
         import math
         pg, pane = self.load()

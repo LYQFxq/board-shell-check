@@ -10,6 +10,7 @@ from .orbit import orbit_angles
 from .rear_map import evaluate
 from .plan_report import move_text
 from .ui_fit_view import _ring
+from .ui_plan_bores import draw_bores, overview_scale
 from .ui_precheck import button, note
 from .ui_theme import (AMBER, BLUE, GREEN, INK, MUTED, RED, WASH, WHITE,
                        BOLD, SMALL, UNIT)
@@ -61,6 +62,9 @@ class PlanView:
             self.tabs[self.mode].focus_set()
 
     def default(self):
+        # A fit resets the model too. Undoing a long sequence of transforms can
+        # leave a half-pixel edge rounded to the other side of the pixel.
+        self.transform = None
         self.yaw, self.pitch = 20., 36.
         self.zoom = 1.
 
@@ -217,7 +221,8 @@ class PlanView:
         self.cy = h/2 + self.navigation.offset[1]
         item = None if self.before else self.item
         label = "原始位置" if item is None else "试移预览"
-        key = (self.mode, w, h, self.yaw, self.pitch, item is not None)
+        bore_scale = overview_scale(len(job.plate.holes), self.zoom)
+        key = (self.mode, w, h, self.yaw, self.pitch, item is not None, bore_scale)
         if self.mode == "section":
             self.transform = None
             c.delete("all")
@@ -236,7 +241,7 @@ class PlanView:
                 c.delete("overlay")
             else:
                 c.delete("all")
-                self.board(w, h, item, self.mode == "orbit")
+                self.board(w, h, item, self.mode == "orbit", bore_scale)
                 c.addtag_all("model")
             self.transform = key, self.zoom, self.cx, self.cy
             self.labels(w, h, item)
@@ -245,7 +250,7 @@ class PlanView:
         bg = c.create_rectangle(left-p(5), top-p(3), right+p(5), bottom+p(3), fill=WASH, outline="", tags="overlay")
         c.tag_lower(bg, title)
 
-    def board(self, w, h, item, orbit):
+    def board(self, w, h, item, orbit, bore_scale):
         c, p, job = self.canvas, self.p, self.job
         dims = job.dims
         t = float(dims.get("thickness") or 0)
@@ -311,11 +316,10 @@ class PlanView:
                                  fill="#4d9489", outline="", tags="edge")
         c.create_polygon(points(rim, face), fill="#e1f0eb", outline="#356758", width=p(2), tags="profile")
         # A circle in an orthographic PCB plane projects to an axis-aligned
-        # ellipse for any yaw. Keep a single native primitive per bore.
-        for x, y, d in job.plate.holes:
-            cx, cy = project(x, y, face)
-            rx, ry = k*d/2, abs(se)*k*d/2
-            c.create_oval(cx-rx, cy-ry, cx+rx, cy+ry, fill=WASH, outline=BLUE, tags="bore")
+        # ellipse for any yaw. Keep the layer between the board and its marks.
+        holes = ((*project(x, y, face), k*d/2, abs(se)*k*d/2)
+                 for x, y, d in job.plate.holes)
+        draw_bores(c, holes, self.zoom/bore_scale if bore_scale else None)
         focus = {r.nearest for r in checks if not r.clear}
         # The full board editor handles dense artwork. A preview only draws nearby marks.
         for mark in self.markers:
