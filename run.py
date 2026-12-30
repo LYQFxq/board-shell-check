@@ -36,12 +36,15 @@ def main():
             p.error("请使用 BoardShellCLI.exe mcp 启动。")
         files = Files(base / "samples" / "hesun-mcp", options.records or base / "我的预检")
         return serve(files, sys.stdin.buffer, sys.stdout.buffer)
-    if sys.argv[1:2] == ["plan"]:
-        from board_shell.plan_cli import main as plan
+    if sys.argv[1:2] in (["plan"], ["field"]):
+        if sys.argv[1] == "field":
+            from board_shell.field_cli import main as execute
+        else:
+            from board_shell.plan_cli import main as execute
         for stream in (sys.stdout, sys.stderr):
             if stream is not None and hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="strict")
-        return plan(sys.argv[2:])
+        return execute(sys.argv[2:])
     if sys.argv[1:2] == ["adapt"]:
         from board_shell.retro_cli import main as adapt
         return adapt(sys.argv[2:],Path(sys.executable).resolve().parent if getattr(sys,"frozen",False) else ROOT)

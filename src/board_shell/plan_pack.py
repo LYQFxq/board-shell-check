@@ -90,14 +90,18 @@ def _build(job, travels, parent, *, goal, other_height, sealed):
             result["can_export_gauge"] = False
     inputs = dict(goal=goal, other_height=other_height, sealed=sealed,
                   travels=[asdict(t) for t in travels])
-    identity = sha256(files["原始预检.json"] + _dump(inputs)).hexdigest()[:16]
-    result["identity"] = "HS-" + identity.upper()
+    result["identity"] = plan_id(files["原始预检.json"], inputs)
     if result["can_export_gauge"]:
         files["待测记录.csv"] = template(result["identity"])
     files["方案对比.html"] = page(job, result, files)
     hashes = {name: sha256(blob).hexdigest() for name, blob in files.items()}
     files["plan.json"] = _dump(dict(schema="hesun-plan/1", inputs=inputs, result=result, files=hashes))
     return result, files
+
+
+def plan_id(record_bytes, inputs):
+    """Same identifier for the gauge pack, the insertion study and the temperature sheet."""
+    return "HS-" + sha256(record_bytes + _dump(inputs)).hexdigest()[:16].upper()
 
 
 def _dump(value):

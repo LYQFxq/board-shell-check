@@ -15,6 +15,19 @@ def sample(**changes):
 
 
 class Insertion(unittest.TestCase):
+    def test_lid_plane_also_covers_fixed_obstacles_outside_the_board(self):
+        from board_shell.insertion import Limit, find_trim
+        rib = Box("高柱", "fixed", -6, 0, 0, 4, 4, 27.3, "图纸")
+        job = sample(boxes=(rib,))
+        stage = inspect_path(job)["stages"]["lid"]
+        self.assertEqual(stage["first_contact"]["fixed"], "高柱")
+        self.assertAlmostEqual(stage["first_contact"]["remaining_mm"], 0)
+        self.assertEqual(find_trim(job, Limit("高柱", "z+", 1, 20)), .7)
+        partly = inspect_path(sample(boxes=(replace(rib, dz=27.2),)))
+        self.assertFalse(partly["final_clear"])
+        self.assertIsNone(partly["stages"]["lid"]["first_contact"])
+        self.assertEqual(inspect_path(sample(boxes=(replace(rib, dz=26.6),)))["status"], "clear")
+
     def test_plan_heights_require_matching_local_envelopes_and_do_not_linger(self):
         # A checkbox cannot stand in for the known highest body or rear protrusion.
         bare = sample(boxes=(), top_mm=16.6, rear_mm=2.6)

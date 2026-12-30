@@ -107,6 +107,8 @@ def _sweep(scene):
         close.append(_pair("盖内平面", item.name, 0., scene.inner, math.inf,
                            item.z, item.z+item.dz, scene))
     for rib in fixed:
+        close.append(_pair("盖内平面", rib.name, 0., scene.inner, math.inf,
+                           rib.z, rib.z+rib.dz, scene))
         gap = _planar(rib.points, scene.outline)
         down.append(_pair("PCB", rib.name, gap, z, top, rib.z, rib.z+rib.dz, scene))
         for item in board:
