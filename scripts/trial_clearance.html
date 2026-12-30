@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>四孔没动，为什么支点要重查？ · 合榫</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#142f36;--dark:#21444b;--green:#006555;--rust:#a33a19;--line:#cbdad9;--txt:#425f67;--bg:#f6f7f4;--dim:#42666f;--accent:#006555}
+body{margin:0;font:15px/1.65 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC",system-ui,sans-serif;color:var(--ink);background:var(--bg);font-variant-numeric:tabular-nums}
+body[data-status="blocked"]{--accent:var(--rust)}
+a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #c47b11;outline-offset:4px}
+main,nav,footer{max-width:1152px;padding-inline:clamp(16px,3.3vw,52px);margin-inline:auto}
+header{border-bottom:1px solid var(--line)}
+nav,footer{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;padding-block:14px}
+.brand{font-size:20px;text-decoration:none;display:flex;align-items:center;gap:9px;color:var(--ink);font-weight:700;margin-right:auto}
+.brand small{font-size:13px;font-weight:400;color:var(--dim)}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(24px,3vw,36px);line-height:1.35;letter-spacing:.01em;margin:24px 0 6px}
+.lede,p{color:var(--txt)}
+[role=group]{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#e0e9e6;padding:4px;border-radius:10px;margin:20px 0 14px}
+button{min-height:48px;font:inherit;font-weight:600;color:var(--dark);background:transparent;border:0;border-radius:7px;cursor:pointer;padding:8px}
+button:hover{background:#f6f9f6}
+button[aria-pressed=true]{color:white;background:var(--dark)}
+.results{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:white}
+.outcome{padding:16px 24px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:14px;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(19px,2vw,24px);color:var(--accent);line-height:1.5}
+#why{margin-top:2px}
+.metric{text-align:right;font-size:14px;color:var(--txt)}.metric b{display:block;color:var(--accent);font-size:26px;line-height:1.35}
+.sketches{display:grid;grid-template-columns:1fr 1fr}
+figure{min-width:0;padding:14px 18px 8px;overflow:hidden}
+figure+figure{border-left:1px solid var(--line)}
+figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:600}
+figcaption span{font-size:13px;color:var(--txt);font-weight:400}
+figure svg{width:100%;max-height:310px;display:block;margin-top:10px;background:#f8faf8;border-radius:6px}
+svg text{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+.labels{display:flex;gap:8px 24px;flex-wrap:wrap;margin:6px 18px 14px;font-size:14px;color:var(--txt)}
+.labels span{display:flex;align-items:center;gap:7px}
+.labels i{display:inline-block;width:17px;height:12px;background:#eed09c;border:1.5px solid #976226}
+.labels span:nth-child(2) i{background:#bdded9;border:1.5px solid #147566;border-radius:50%}
+.labels span:nth-child(3) i{height:0;background:none;border:0;border-top:2px dashed #6357a1;width:21px}
+.labels span:nth-child(4) i{height:3px;background:var(--accent);border:none}
+.note{padding:12px 18px 14px;border-top:1px solid var(--line);background:#f6f9f7;font-size:14px}
+details{border-bottom:1px solid var(--line);padding:13px 0}
+summary{font-weight:600;font-size:16px;cursor:pointer;color:var(--dark);width:fit-content}
+details p{margin-top:7px;max-width:70em}
+.data{display:flex;gap:10px 22px;flex-wrap:wrap;margin-block:8px 0}
+footer{font-size:13px;color:var(--txt);padding-block:17px 30px}
+footer a{margin-left:auto}
+@media(max-width:860px){
+  .outcome{padding:12px 14px;gap:8px}.metric b{font-size:22px}
+  figure{padding:12px 10px 5px}figcaption span{font-size:12px}.labels{margin:9px 12px 12px;gap:6px 14px}
+}
+@media(max-width:710px){
+  [role=group]{grid-template-columns:1fr 1fr;margin-top:14px}
+  .sketches{grid-template-columns:1fr}
+  figure+figure{border-left:0;border-top:1px solid var(--line)}
+  figure{padding:12px}
+  nav{gap:6px 16px;font-size:14px}.brand{width:100%}
+  .outcome{grid-template-columns:1fr}
+  .metric{text-align:left;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+  .metric b{font-size:20px}
+  .lede{font-size:14px}h1{margin-top:16px}
+  footer a{margin-left:0}
+}
+@media(max-width:385px){figcaption{font-size:14px}figcaption span{font-size:12px}button{font-size:14px}.labels{font-size:13px}main,nav,footer{padding-inline:12px}}
+@media print{nav,.data,footer a{display:none}.results{break-inside:avoid}body{background:white}figure svg{max-height:220px}button:not([aria-pressed=true]){display:none}[role=group]{grid-template-columns:1fr}button[aria-pressed=true]{color:var(--ink);background:white}}
+</style>
+</head>
+<body data-status="blocked">
+<header><nav aria-label="试装资料"><a class="brand" href="../先看这里.html"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#124749"/><path stroke="#fff" fill="none" stroke-width="2.5" d="M7 24V8H15V15H25V24H17V18H7"/><circle cx="23" cy="8.8" r="2.6" fill="#9bddb5"/></svg>合榫<small>@@VERSION@@</small></a><a href="../先看这里.html">九组试装</a><a href="https://github.com/LYQFxq/board-shell-check" target="_blank" rel="noopener">合榫下载 ↗</a></nav></header>
+<main>
+<h1>四个孔都对，<span style="white-space:nowrap">为什么支点要重查？</span></h1>
+<p class="lede">板框、4 个安装孔和 20 个开窗中心保持不变。切换同一块示例板的记录，观察板背 J2.1 的左下角。</p>
+<div role="group" aria-label="比较条件">
+<button type="button" aria-pressed="false" data-key="0">原记录</button><button type="button" aria-pressed="false" data-key="1">只重排记录</button><button type="button" aria-pressed="true" data-key="2">开窗加宽 0.10 mm</button><button type="button" aria-pressed="false" data-key="3">S2 下移 0.05 mm</button>
+</div>
+<section class="results" aria-label="对照结果">
+<div class="outcome" aria-atomic="true" aria-live="polite">
+<div><h2 id="title">开窗加宽后，预留不足</h2><p id="why">净距小于要求的 0.20 mm，支点仍被锁定。</p></div>
+<div class="metric"><b id="gap">0.1664 mm</b><span id="margin">比预留少 0.0336 mm</span></div>
+</div>
+<div class="sketches">
+<figure><figcaption>支点与板背开窗<span id="pos"></span></figcaption><svg viewBox="0 0 420 282" id="part" role="img" aria-label="板背局部，标出 S2、邻近开窗和放大区域"></svg></figure>
+<figure><figcaption>J2.1 左下角放大<span id="width"></span></figcaption><svg viewBox="0 0 420 282" id="close" role="img" aria-label="支点到开窗边界的最短净距及预留要求"></svg></figure>
+</div>
+<div class="labels"><span><i></i>板背开窗</span><span><i></i>S2 含定位偏差</span><span><i></i>预留 0.20 mm</span><span><i></i>净距</span></div>
+<p class="note" id="note">所有尺寸均为毫米。只核对板背平面投影。</p>
+</section>
+<noscript>需启用 JavaScript 才能切换图形。三份示例记录也可在合榫中打开。</noscript>
+<details>
+<summary>为什么加宽 0.10，净距只少了约 0.035？</summary>
+<p>开窗左右各扩了 0.05 mm。S2 在开窗的斜下方，最近点在圆角上。变化的是斜向距离，不能直接从净距中减去全部宽度。</p>
+<p id="formula"></p>
+<p>支头直径 5.70 mm。计算时先计入 0.25 mm 定位偏差和 0.0508 mm 开窗圆角半径，再把净距与要求的 0.20 mm 比较。按未取整值判断。图形只做解释，不能按屏幕比例量尺寸。</p>
+</details>
+<details>
+<summary>拿这三份记录在合榫里复查</summary>
+<p>先另存手上的工作。在合榫点「打开记录」，从本页同目录依次读取三份 JSON 预检记录，按同一原点、方向和正反面比对。先看原记录与重排，再看原记录与加宽。最后一档仍使用加宽记录，在「方案对比」中只允许 S2 按板正面向下平移 0.05 mm。恢复锁定后再算，应回到预留不足。</p>
+<div class="data"><a href="原记录.json" download>原记录</a><a href="重排.json" download>只重排记录</a><a href="加宽.json" download>开窗加宽</a><a href="核验结果.json" download>工具返回明细</a><a href="https://github.com/LYQFxq/board-shell-check/blob/main/docs/v0.15.0-方案对比.md#四孔没动也要复核" target="_blank" rel="noopener">公开复现步骤 ↗</a></div>
+<p>这是自制的 18 W 通风教学样例，假定有效风量为 6 m³/h、允许温升 10 K。生成时，使用只读工具执行 11 次查询，输入与返回值都保存在工具返回明细中。页面切换展示已复算的数据，未调用模型，未做实物试装或温升验证。</p>
+</details>
+</main>
+<footer>打印、测量和装配的误差都可能超过这几微米。试装优先选留余量档。<a href="../先看这里.html">比较三种装法</a></footer>
+<script>
+const data=@@DATA@@;
+const el=id=>document.getElementById(id);
+const svg=(id,ox,oy,k)=>{
+  const canvas=el(id);canvas.replaceChildren();
+  const x=u=>210+(u-ox)*k,y=v=>141-(v-oy)*k;
+  const draw=(t,props,txt)=>{
+    const g=document.createElementNS('http://www.w3.org/2000/svg',t);
+    for(const [name,p] of Object.entries(props))g.setAttribute(name,p);
+    if(txt!==undefined)g.textContent=txt;
+    canvas.append(g);return g;
+  };
+  const text=(u,v,txt,c='#18373e',anchor='middle',size=16)=>draw('text',{x:u,y:v,fill:c,'font-size':size,'font-weight':600,'text-anchor':anchor},txt);
+  const line=(a,b,c,d,col,w=1.5,dash='')=>draw('line',{x1:a,y1:b,x2:c,y2:d,stroke:col,'stroke-width':w,'stroke-dasharray':dash});
+  const ring=(u,v,r,col,f='none',dash='',stroke=1.7)=>draw('circle',{cx:x(u),cy:y(v),r:r*k,stroke:col,fill:f,'stroke-width':stroke,'stroke-dasharray':dash});
+  const opening=(m,ghost=false)=>draw('rect',{x:x(m.x-m.u-m.r),y:y(m.y+m.v+m.r),width:2*(m.u+m.r)*k,height:2*(m.v+m.r)*k,rx:k*m.r,fill:ghost?'none':'#efd39e',stroke:ghost?'#815721':'#885318','stroke-width':ghost?1.25:1.6,'stroke-dasharray':ghost?'4 4':''});
+  return {x,y,draw,text,ring,line,opening,k};
+};
+const titles=['原记录达到预留，仅可试装','重排后净距相同，仅可试装','开窗加宽后，预留不足','获准下移后，仅可试装'];
+const actions=['S2 锁定。只多约 0.001 mm，实际装配偏差就可能用完这点余量。','换轮廓起点，颠倒安装孔和开窗顺序。位置和尺寸都不变，结果应当一致。','两边仍有空隙，但留给装配的距离已经不够。S2 锁定，不能自行挪动。','只允许 S2 向下再移 0.05 mm，S1 仍锁定。撤回许可，结果仍是预留不足。'];
+function render(i) {
+  const p=data.rows[i],m=p.mark,s=p.spot;
+  const original=data.rows[0].mark, gap=s.calculated_gap_mm, margin=s.reserve_margin_mm;
+  const dx=m.x-m.u-s.x_mm,dy=m.y-m.v-s.y_mm,d=Math.hypot(dx,dy);
+  const r=s.diameter_mm/2+data.offset,ux=dx/d,uy=dy/d;
+  document.body.dataset.status=p.status;
+  document.querySelectorAll('button[data-key]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.key)===i)));
+  el('title').textContent=titles[i];el('why').textContent=actions[i];
+  el('gap').textContent='净距 '+gap.toFixed(4)+' mm';
+  el('margin').textContent='比预留'+(margin<0?'少 ':'多 ')+Math.abs(margin).toFixed(4)+' mm';
+  el('width').textContent='开窗宽 '+(2*(m.u+m.r)).toFixed(4)+' mm';
+  el('pos').textContent='S2 ('+s.x_mm.toFixed(2)+', '+s.y_mm.toFixed(2)+') mm';
+  el('formula').textContent='当前计算　√('+dx.toFixed(2)+'² + '+dy.toFixed(2)+'²) − '+(r+m.r).toFixed(4)+' ≈ '+gap.toFixed(4)+' mm。';
+  el('note').textContent=(i<2?'紫色虚线几乎贴着开窗，放大处仍有极小余量。':i===2?'紫色虚线穿过开窗，实线之间仍有空隙。棕色短虚线标出加宽前的位置。':'支点下移让紫色虚线离开开窗，只剩约 0.003 mm 余量。棕色短虚线为原开窗。')+' 所有尺寸均为毫米，仅看平面投影。';
+  const {cx,cy,zoom}=data.focus;
+  for (const detail of [false,true]) {
+    const q=detail?svg('close',cx,cy,zoom):svg('part',50.5,32.8,31);
+    const {x,y,k,text,line,ring,opening,draw}=q;
+    if(!detail) {
+      for(let j=26;j<=39;j++)line(0,y(j),420,y(j),'#dce7e4',.75);
+      for(let j=43;j<=58;j++)line(x(j),0,x(j),282,'#dce7e4',.75);
+    }
+    ring(s.x_mm,s.y_mm,r,'#147568','#bdded9');
+    if(!detail){
+      for(const mark of data.others){
+        opening(mark);
+        text(x(mark.x),y(mark.y)+5,mark.ref,'#5d3d13','middle',14);
+      }
+    }
+    opening(m);
+    if(i>=2 && detail)opening(original,true);
+    ring(s.x_mm,s.y_mm,r+data.extra,'#64549d','none','6 4',2);
+    if(!detail) {
+      const x0=x(s.x_mm),y0=y(s.y_mm);
+      line(x0-10,y0,x0+10,y0,'#126a60');line(x0,y0-10,x0,y0+10,'#126a60');
+      text(x0,y0+33,'S2','#125d54','middle',18);
+      text(x(m.x),y(m.y)+5,m.ref,'#5d3d13','middle',14);
+      const boxW=420*k/zoom,boxH=282*k/zoom;
+      draw('rect',{x:x(cx)-boxW/2,y:y(cy)-boxH/2,width:boxW,height:boxH,fill:'none',stroke:'#12353f','stroke-width':1.8});
+      line(x(cx)+boxW/2,y(cy)+boxH/2,316,170,'#12353f',1.4);
+      text(323,177,'放大处','#12353f','start',15);
+      line(353,255,353+k,255,'#3c565c',2.2);
+      line(353,251,353,259,'#3c565c');line(353+k,251,353+k,259,'#3c565c');
+      text(368,243,'1 mm','#3c565c','middle',14);
+    }else{
+      text(397,37,'J2.1','#633d0e','end',18);
+      text(26,232,'S2','#155951','start',20);
+      text(26,256,'含定位偏差','#155951','start',15);
+      const A=x(s.x_mm+r*ux),B=y(s.y_mm+r*uy),C=x(m.x-m.u-m.r*ux),D=y(m.y-m.v-m.r*uy);
+      const color=margin<0?'#a33a19':'#006555';
+      line(A,B,C,D,color,3);
+      for(const [xx,yy] of [[A,B],[C,D]])draw('circle',{cx:xx,cy:yy,r:3.7,fill:color,stroke:'white','stroke-width':1.2});
+      line((A+C)/2,(B+D)/2,(A+C)/2+26,(B+D)/2+39,color,1.2);
+      text((A+C)/2+29,(B+D)/2+48,gap.toFixed(4),color,'start',17);
+      line(48,38,48+k*.10,38,'#3c565c',2);
+      line(48,34,48,42,'#3c565c');line(48+k*.10,34,48+k*.10,42,'#3c565c');
+      text(48,26,'0.10 mm','#3c565c','start',14);
+    }
+  }
+}
+document.querySelectorAll('button[data-key]').forEach(b=>b.addEventListener('click',()=>render(Number(b.dataset.key))));
+render(2);
+</script></body></html>

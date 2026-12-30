@@ -1,7 +1,7 @@
 """Build the public, offline monitoring-box examples from synthetic inputs only."""
 import argparse
 from base64 import b64encode
-from dataclasses import replace
+from dataclasses import asdict, replace
 from io import BytesIO
 import json
 from pathlib import Path
@@ -21,6 +21,80 @@ GOALS = {"minimal": "少改动", "margin": "留余量", "cooling": "散热片空
 REPORT = {"原始预检.json", "方案对比.html", "plan.json"}
 GAUGES = {"试装预检.json", "支点纸样.html", "待测记录.csv",
           "support-map.stl", "spacer-gauge.stl", "stack-gauge.stl"}
+
+
+def render(name, data):
+    page = Path(__file__).with_name(name).read_text(encoding="utf-8")
+    if page.count("@@DATA@@") != 1 or page.count("@@VERSION@@") != 1:
+        raise ValueError("请复核导览模板")
+    payload = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                         allow_nan=False).replace("<", "\\u003c")
+    page = page.replace("@@DATA@@", payload).replace("@@VERSION@@", DESKTOP_BUILD)
+    return page.encode("utf8")
+
+
+def clearance_files(base, job):
+    """Replay the same-centre exercise from saved files, including the untouched baseline."""
+    from board_shell.mcp_tools import Files, invoke
+    from board_shell.reuse_sheet import save_job
+
+    folder = base/"同孔位试验"
+    folder.mkdir()
+    s1, s2 = job.spots
+    job = replace(job, spots=(s1, replace(s2, y=31.75)))
+    plate = job.plate
+    order = replace(plate, outline=plate.outline[2:] + plate.outline[:2],
+                    holes=plate.holes[::-1], marks=plate.marks[::-1])
+    wider = replace(plate, marks=tuple(replace(m, u=.9) if m.ref == "J2.1" else m
+                                       for m in plate.marks))
+    files = Files(base/"samples", folder)
+    records = {}
+    for label, p in (("原记录", plate), ("重排", order), ("加宽", wider)):
+        path = folder/(label + ".json")
+        save_job(replace(job, plate=p), path)
+        records[path.name] = path.read_bytes()
+
+    a, b, c = ("local:" + name for name in records)
+    movement = dict(support="S2", direction="down", maximum_mm=.05)
+    requests = [
+        ("compare_boards", dict(before=a, after=b, aligned=True)),
+        ("compare_boards", dict(before=a, after=c, aligned=True)),
+        ("compare_boards", dict(before=a, after=c)),
+        ("check_board", dict(board_id=a)),
+        ("check_board", dict(board_id=c)),
+        ("compare_installations", dict(board_id=a, use_saved_conditions=True)),
+        ("compare_installations", dict(board_id=b, use_saved_conditions=True)),
+        ("compare_installations", dict(board_id=c, use_saved_conditions=True)),
+        ("compare_installations", dict(board_id=c, use_saved_conditions=True, first_move=movement)),
+        ("check_board", dict(board_id=c, support="S2", dy_mm=-.05)),
+        ("check_board", dict(board_id=c)),
+    ]
+    replies = [invoke(name, files, args) for name, args in requests]
+    if (records != {p.name: p.read_bytes() for p in folder.iterdir()} or replies[4] != replies[10]
+            or replies[2]["changed_centres"] is not None or replies[2]["support_changes"]
+            or replies[5]["choices"] != replies[6]["choices"] or len(plate.holes) != 4
+            or any((r["outline"], r["mounting_holes"], r["matched_centres"], r["changed_centres"])
+                   != ("沿用", "沿用", 20, 0) for r in replies[:2])):
+        raise ValueError("四孔示例的对齐、记录顺序或复查结果异常")
+
+    rows = []
+    for p, spot_id, option, status in zip(
+            (plate, order, wider, wider), (3, 3, 4, 9), replies[5:9],
+            ("trial_only", "trial_only", "blocked", "trial_only")):
+        point = replies[spot_id]["supports"][1]
+        mark, = (m for m in p.marks if m.ref == "J2.1")
+        if (option["status"] != status or option["thermal_verified"] or option["production_ready"]
+                or option["files_written"] or point["nearest"] != mark.ref or point["support"] != "S2"
+                or point["projection_clear"] != (status == "trial_only")):
+            raise ValueError("复查图中的 S2 与计算结果不一致")
+        rows.append(dict(mark=asdict(mark), spot=point, status=status))
+    others = [asdict(m) for m in plate.marks if m.ref != "J2.1" and 42 < m.x < 59 and 26 < m.y < 39]
+    data = dict(rows=rows, others=others, offset=job.offset, extra=job.extra,
+                focus=dict(cx=51.21, cy=34.05, zoom=470))
+    records["四孔复查.html"] = render("trial_clearance.html", data)
+    records["核验结果.json"] = json.dumps(dict(requests=requests, replies=replies),
+                                      ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
+    return {f"{folder.name}/{name}": content for name, content in records.items()}
 
 
 def assemble(base):
@@ -70,13 +144,8 @@ def assemble(base):
             data["cases"][goal]["ids"][mode] = result["identity"]
     if len({i for row in data["cases"].values() for i in row["ids"].values()}) != 9:
         raise ValueError("不同工况不能混用同一个方案编号")
-    page = Path(__file__).with_name("trial_examples.html").read_text(encoding="utf-8")
-    if page.count("@@DATA@@") != 1 or page.count("@@VERSION@@") != 1:
-        raise ValueError("请复核导览模板")
-    payload = json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
-                         allow_nan=False).replace("<", "\\u003c")
-    page = page.replace("@@DATA@@", payload).replace("@@VERSION@@", DESKTOP_BUILD)
-    files["先看这里.html"] = page.encode("utf8")
+    files["先看这里.html"] = render("trial_examples.html", data)
+    files.update(clearance_files(base, job))
     return files
 
 

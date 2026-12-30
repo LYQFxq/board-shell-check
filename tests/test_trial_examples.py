@@ -80,6 +80,45 @@ class TrialExamples(unittest.TestCase):
             self.assertEqual(options(c), locked)
             self.assertEqual(snapshot(), original)
 
+    def verify_clearance_example(self, exercise):
+        from board_shell.mcp_tools import Files, invoke
+
+        base = exercise / "同孔位试验"
+        labels = ("原记录", "重排", "加宽")
+        self.assertEqual({p.name for p in base.iterdir()},
+                         {"四孔复查.html", "核验结果.json"} | {n + ".json" for n in labels})
+        home = (exercise / "先看这里.html").read_text("utf-8")
+        self.assertIn('href="同孔位试验/四孔复查.html"', home)
+        page = (base / "四孔复查.html").read_text("utf-8")
+        self.assertIn('href="../先看这里.html"', page)
+        self.assertNotIn("@@", page)
+        self.assertNotIn("file:", page)
+        self.assertNotIn("fetch(", page)
+        data = json.loads(page.split("const data=", 1)[1].split(";\n", 1)[0])
+        self.assertEqual((data["offset"], data["extra"], len(data["others"])), (.25, .2, 3))
+        self.assertEqual(len(data["rows"]), 4)
+        log = json.loads((base / "核验结果.json").read_bytes())
+        self.assertEqual((len(log["requests"]), len(log["replies"])), (11, 11))
+        files = Files(exercise / "samples", base)
+        actual = [invoke(name, files, args) for name, args in log["requests"]]
+        self.assertEqual(json.loads(json.dumps(actual)), log["replies"])
+        self.assertEqual(actual[4], actual[10])
+        self.assertEqual([r["changed_centres"] for r in actual[:3]], [0, 0, None])
+        for i, (key, gap, expected) in enumerate(((3, .201154654, "trial_only"),
+                                                  (3, .201154654, "trial_only"),
+                                                  (4, .166442831, "blocked"),
+                                                  (9, .202795086, "trial_only"))):
+            row = data["rows"][i]
+            self.assertEqual(row["status"], expected)
+            self.assertEqual(row["status"], actual[i+5]["status"])
+            self.assertEqual(row["spot"], actual[key]["supports"][1])
+            self.assertEqual(row["spot"]["calculated_gap_mm"], gap)
+            self.assertEqual(row["mark"]["ref"], "J2.1")
+            self.assertAlmostEqual(row["mark"]["u"], .85 if i < 2 else .9)
+            self.assertEqual(row["spot"]["y_mm"], 31.70 if i == 3 else 31.75)
+            self.assertIs(actual[i+5]["thermal_verified"], False)
+            self.assertIs(actual[i+5]["production_ready"], False)
+
     def test_repeatable_safe_package_with_nine_independent_reports(self):
         from board_shell.plan_pack import replay_plan
         with tempfile.TemporaryDirectory() as tmp:
@@ -100,7 +139,7 @@ class TrialExamples(unittest.TestCase):
                 self.assertIsNone(z.testzip())
                 names = z.namelist()
                 self.assertEqual(len(names), len(set(n.casefold() for n in names)))
-                self.assertEqual(len(names), 46)
+                self.assertEqual(len(names), 51)
                 self.assertEqual(sum(n.endswith(".stl") for n in names), 9)
                 self.assertEqual(sum(n.endswith(".csv") for n in names), 3)
                 self.assertEqual(sum(n.endswith("/plan.json") for n in names), 9)
@@ -119,6 +158,7 @@ class TrialExamples(unittest.TestCase):
                                   data["heat"]["measured_m3h"]), (18, 10, 6))
                 self.assertEqual(round(data["hot"]["margin_m3h"], 3), -4.725)
                 z.extractall(base/"copy")
+            self.verify_clearance_example(base / "copy")
             root = base/"copy"/"试装样例"
             seen = set()
             for goal, label in (("minimal", "少改动"), ("margin", "留余量"), ("cooling", "散热片空间")):
