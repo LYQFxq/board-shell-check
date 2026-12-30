@@ -73,6 +73,42 @@ def move_drawing(canvas, tag, old, new):
         canvas.move(tag, u-x, v-y)
 
 
+class MiddleClicks:
+    """Let Tk decide double-click timing, but require two plain clicks, not drags."""
+    def __init__(self,canvas):
+        self.cancel()
+        canvas.bind("<Unmap>",self.cancel,add="+")
+
+    def cancel(self,event=None):
+        self.first=self.second=False
+        self.point=None
+
+    @staticmethod
+    def plain(event):
+        return (event is not None and getattr(event,"num",2)==2
+                and not (getattr(event,"state",0) & (1|4|8|0x20000)))
+
+    def press(self,event,second=False):
+        self.second=second and self.first
+        self.first=False
+        self.point=(event.x,event.y) if self.plain(event) else None
+
+    def move(self,event):
+        if self.point and (abs(event.x-self.point[0])>3 or abs(event.y-self.point[1])>3):
+            self.cancel()
+
+    def release(self,event):
+        if not self.plain(event):
+            self.cancel()
+            return False
+        self.move(event)
+        fit=self.point is not None and self.second
+        self.first=self.point is not None and not fit
+        self.second=False
+        self.point=None
+        return fit
+
+
 class Navigation:
     """Bind a local camera without replacing a drawing's left-button commands.
 
@@ -102,7 +138,8 @@ class Navigation:
         canvas.bind("<ButtonPress-2>",self.begin)
         canvas.bind("<B2-Motion>",self.move)
         canvas.bind("<ButtonRelease-2>",self.end)
-        canvas.bind("<Double-Button-2>",self.fit)
+        self.clicks=MiddleClicks(canvas)
+        canvas.bind("<Double-Button-2>",lambda e:self.begin(e,second=True))
         for key in ("f","F"):
             canvas.bind("<KeyPress-"+key+">",self.fit)
 
@@ -129,11 +166,15 @@ class Navigation:
             self._zoom=v
 
     def clear(self):
+        self.restore(self.normal,(0.,0.))
+
+    def restore(self,value,position):
+        self.clicks.cancel()
         if self.drag:
             self.canvas.configure(cursor=self.drag[-1])
         self.drag=None
-        self.value=self.normal
-        self.offset=(0.,0.)
+        self.value=value
+        self.offset=position
         if self.changed:
             self.changed(self.value)
 
@@ -145,6 +186,7 @@ class Navigation:
         return "break"
 
     def zoom_at(self,x,y,factor):
+        self.clicks.cancel()
         old=self.value
         new=min(32.*self.normal,max(.15*self.normal,old*factor))
         if not math.isfinite(new) or not old or new==old:
@@ -168,9 +210,11 @@ class Navigation:
                                                        fine=bool(getattr(event,"state",0) & 1)))
         return "break"
 
-    def begin(self,event):
+    def begin(self,event,*,second=False):
         if not self.enabled():
+            self.clicks.cancel()
             return "break"
+        self.clicks.press(event,second)
         self.canvas.focus_set()
         action="pan"
         if self.spatial() and not (event.state & 4):
@@ -186,6 +230,7 @@ class Navigation:
         return "break"
 
     def move(self,event):
+        self.clicks.move(event)
         if self.drag and self.enabled():
             x,y,action,cursor=self.drag
             if action=="rotate":
@@ -207,4 +252,6 @@ class Navigation:
             if action=="rotate" and len(self.rotate)>2:
                 self.rotate[2](event)
             self.canvas.configure(cursor=cursor)
+            if self.clicks.release(event) and self.enabled():
+                self.fit()
         return "break"

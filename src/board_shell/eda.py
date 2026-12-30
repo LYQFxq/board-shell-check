@@ -466,7 +466,7 @@ def _validate_geometry_payload(value):
             "default_selected_hole_ids": selected, "hole_scope": "explicit-round-hole-candidates"}
 
 
-def read_project(exe, project, pcb_id=None, work_dir=None, progress=None, *, read_single=False):
+def read_project(exe, project, pcb_id=None, work_dir=None, progress=None, *, read_single=False, rear_envelopes=False):
     """Read a fresh snapshot via a new hidden EDA session.
 
     With pcb_id=None only list PCB choices unless read_single is enabled.
@@ -512,7 +512,10 @@ def read_project(exe, project, pcb_id=None, work_dir=None, progress=None, *, rea
             # then leave time for geometry transfer and the CLI envelope.
             args = ["invoke", "--session", session_id, "--code-file", str(script_file), "--timeout", "100000"]
             if pcb_id is not None:
-                args += ["--args", json.dumps({"pcb_id": str(pcb_id)}, ensure_ascii=False, separators=(",", ":"))]
+                selection = {"pcb_id": str(pcb_id)}
+                if rear_envelopes:
+                    selection["rear_envelopes"] = True
+                args += ["--args", json.dumps(selection, ensure_ascii=False, separators=(",", ":"))]
             value = cli.run(args, timeout=120)
             if not isinstance(value, dict) or not isinstance(value.get("pcbs"), list):
                 raise ValidationError("EDA 返回的数据结构与本版适配器不一致。请使用已验证 CLI 版本或更新软件。")

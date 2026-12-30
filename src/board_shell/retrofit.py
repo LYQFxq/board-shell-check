@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 import math
 import tempfile
 
 from .core import ValidationError
-from .curve_fit import fit
+from .curve_fit import _facets, fit
 from .module_library import val
-from .parts import select_part
+from .parts import read_single, select_part
 from .relief import features, propose
 from .retro_board import alignments, compare, pose
 from .retro_input import snapshot
@@ -29,6 +30,7 @@ class Result:
     report: dict
     files: dict
     board: object
+    display: tuple | None = None
 
 
 def _silhouette(mesh,limit=6000):
@@ -66,7 +68,34 @@ def _reopen(data, name):
     with tempfile.TemporaryDirectory(prefix="retro-") as tmp:
         path = Path(tmp) / name
         path.write_bytes(data)
-        return select_part(path,"mm")
+        return read_single(path)
+
+
+class _CoverBatch:
+    """A single comparison owns this cache. No path or artifact survives a new run."""
+    def __init__(self, path, units, part):
+        self.path, self.units, self.part = Path(path), units, part
+        self.mesh = select_part(path, units, part)
+        self.caps = features(self.mesh)
+        self.facets = _facets(self.mesh)
+        self.silhouette = _silhouette(self.mesh)
+        self.last_cover = None
+        # A height change often produces identical board and heat sink gauges.
+        # Compare the actual bytes and filenames, never just a part identifier.
+        self._checked = lru_cache(maxsize=4)(_reopen)
+
+    def finish(self, result, cover):
+        # Region coupons are presentation artifacts, not eligibility checks.
+        # All candidates have already had their full modified shell re-opened.
+        from .retro_print import coupon
+        files, local = coupon(self.mesh, cover, result.report["changes"], self.caps)
+        result.report["coupon"] = local
+        result.files.update(files)
+
+    def reopen(self, data, name):
+        if name in ("mockup.stl", "gauge.stl", "sink-gauge.stl") and len(data) <= 512*1024:
+            return self._checked(data, name)
+        return _reopen(data, name)
 
 
 def _interference(items):
@@ -129,7 +158,7 @@ def _mount_check(mesh,actual,features,gap,hot,pad,frame,keepouts,trial,files,pro
 
 
 def _cases(mesh,data,features,mode,gap,wall,allow,progress,drop,hot=None,sink_size=None,
-           pad=None,frame=False,keepouts=()):
+           pad=None,frame=False,keepouts=(),facets=None,sink_rotation=None):
     choices=[dict(rotation=0,shift=[0,0])]
     if mode=="register":
         choices=alignments(data,features)[:8]
@@ -161,15 +190,15 @@ def _cases(mesh,data,features,mode,gap,wall,allow,progress,drop,hot=None,sink_si
             levels.extend(sorted(set(n for n in (math.floor(limit*500)/1000,limit) if n>0)))
     choices=[(placement,lower) for placement in choices for lower in levels]
     trials, best, rank = [],None,None
-    facets=None
-    if sink_size:
-        from .cooling_fit import assess, _facets
+    if facets is None:
         facets=_facets(mesh)
+    if sink_size:
+        from .cooling_fit import assess
     for n,(placement,lower) in enumerate(choices,1):
         progress(f"正在检查第 {n}/{len(choices)} 个板位…")
         deg,shift = placement["rotation"],placement["shift"]
         actual = pose(data,deg,*shift,-lower)
-        before = fit(mesh,actual.items,gap)
+        before = fit(mesh,actual.items,gap,facets=facets)
         mounts = compare(actual.holes,features)
         outside=sum(row["outside_bounds"] for row in before["rows"])
         hard=sum(row["state"] not in ("clear","tight") for row in before["rows"])
@@ -189,7 +218,7 @@ def _cases(mesh,data,features,mode,gap,wall,allow,progress,drop,hot=None,sink_si
         if sink_size and resolved and not proposal[-1] and not actual.missing:
             progress(f"正在试装散热片，第 {n}/{len(choices)} 个板位…")
             test_mesh=proposal[2]
-            cooling=assess(test_mesh,actual,hot,sink_size,gap,
+            cooling=assess(test_mesh,actual,hot,sink_size,gap,rotation=sink_rotation,
                            facets=facets if test_mesh is mesh else None)
             trial["cooling"]=dict(status=cooling["status"],height_mm=cooling["height_mm"],
                                   rotation=cooling.get("rotation"))
@@ -219,9 +248,9 @@ def _confirm(original, new, items, gap):
     return fit(new,items,gap), removed
 
 
-def _gauge(data, files):
+def _gauge(data, files, reopen):
     content = gauge(data)
-    flat = _reopen(content,"gauge.stl")
+    flat = reopen(content,"gauge.stl")
     x,y,z,X,Y,Z = data.pcb["box"]
     if any(abs(a-b)>.002 for a,b in zip(flat["bounds_mm"]["max"],[X-x,Y-y,Z-z])):
         raise ValidationError("试打板回读尺寸不符。")
@@ -240,7 +269,7 @@ def _gauge(data, files):
 
 
 def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=True,
-          module=None, power=None, rise=10., flow=None, hot=None, progress=None, drop=0., frame=False, avoid=None, sink_size=None, pad=None):
+          module=None, power=None, rise=10., flow=None, hot=None, progress=None, drop=0., frame=False, avoid=None, sink_size=None, pad=None, sink_rotation=None, _batch=None, _display=False):
     progress = progress or (lambda message:None)
     if type(frame) is not bool:
         raise ValidationError("请核对免改壳支架开关。")
@@ -277,6 +306,11 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
         options["pad"]=pad
     if sink_size:
         options["sink_size"]=sink_size
+    if sink_rotation is not None:
+        if (not sink_size or sink_size[0]==sink_size[1] or type(sink_rotation) is not int
+                or sink_rotation not in (0,90) or mode!="fixed" or allow or frame or module):
+            raise ValidationError("请复查原壳试装的散热片方向与固定条件。")
+        options["sink_rotation"]=sink_rotation
     if frame:
         options["frame"]=True
     keepouts=[]
@@ -294,9 +328,14 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
     if drop:
         options["drop"]=drop
     progress("读取旧壳并识别向下伸出的直筋、空心柱…")
-    mesh=select_part(path,units,part)
-    caps=features(mesh)
-    best,trials=_cases(mesh,data,caps,mode,gap,wall,allow,progress,drop,hot,sink_size,pad,frame,keepouts)
+    if _batch is None:
+        mesh=select_part(path,units,part)
+        caps,facets,reopen=features(mesh),None,_reopen
+    else:
+        if (Path(path),units,part) != (_batch.path,_batch.units,_batch.part):
+            raise ValidationError("上盖文件或所选实体已变化，请重新计算。")
+        mesh,caps,facets,reopen=_batch.mesh,_batch.caps,_batch.facets,_batch.reopen
+    best,trials=_cases(mesh,data,caps,mode,gap,wall,allow,progress,drop,hot,sink_size,pad,frame,keepouts,facets,sink_rotation)
     actual,before,mounts,pick,proposal,cooling,contact_info,frame_info=best
     after,removed,final_mesh,changes,holds,files,conflicts=proposal
     decision = ("blocked" if not _clear(after) else "conflict" if conflicts else
@@ -306,7 +345,7 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
         decision="blank" if _clear(after) else "blank_blocked"
     progress("回读等比例试打板与孔位…")
     try:
-        proof=_gauge(actual,files)
+        proof=_gauge(actual,files,reopen)
     except ValidationError as error:
         proof=dict(reason=str(error))
     progress("核对带元件试件的顶高、体积与孔位…")
@@ -315,7 +354,7 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
         if actual.blank:
             blocks=dict(reason="仅试板框和已筛选的独立孔。器件和散热未检查。")
         else:
-            files["mockup.stl"],blocks=mockup(actual,proof,_reopen)
+            files["mockup.stl"],blocks=mockup(actual,proof,reopen)
     except ValidationError as error:
         blocks=dict(reason=str(error))
     adapter={}
@@ -333,7 +372,9 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
         from .retro_adapter import seat_plan
         seats=seat_plan(actual,caps,mounts,changes,files,_reopen)
     local={}
-    if changes:
+    if _batch is not None:
+        _batch.last_cover=final_mesh
+    elif changes:
         from .retro_print import coupon
         progress("正在裁切改前、改后同位置的试打小件…")
         parts,local=coupon(mesh,final_mesh,changes,caps)
@@ -348,14 +389,14 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
                      orientations=[],reason="请先解决壳体干涉、器件重叠或尺寸缺失，再试装散热片。")
     elif cooling["status"]=="fits":
         from .cooling_fit import gauge as sink_gauge
-        files["sink-gauge.stl"]=sink_gauge(cooling,_reopen)
+        files["sink-gauge.stl"]=sink_gauge(cooling,reopen)
     positions = {}
     if module is not None:
         keep=[x["box"] for x in (cooling,contact_info.get("contact",{}))
               if x.get("status") in ("fits","profile","flat","pad") and x.get("box")]
         positions = (accessory(final_mesh,actual,module,gap,keep=keep) if _clear(after) and not conflicts else
                      dict(options=[],reason="先解决板壳或元件干涉。"))
-    report=dict(mockup=blocks,seats=seats,silhouette=_silhouette(mesh),options=options,air=heat,sink=cooling,accessory=positions,adapter=adapter,coupon=local,schema="board-shell/retrofit-1",units="mm",input=snapshot(data),board=snapshot(actual),
+    report=dict(mockup=blocks,seats=seats,silhouette=(_batch.silhouette if _batch else _silhouette(mesh)),options=options,air=heat,sink=cooling,accessory=positions,adapter=adapter,coupon=local,schema="board-shell/retrofit-1",units="mm",input=snapshot(data),board=snapshot(actual),
                 method=mode,chosen=pick,trials=trials,required_mm=gap,wall_mm=wall,allow_relief=allow,
                 before=before,after=after,decision=decision,physical="pending",conflicts=conflicts,
                 features=[dict(kind=f["kind"],z_mm=f["z"],bounds=f["bounds"],
@@ -392,4 +433,8 @@ def study(path,data,*,part=None,units="mm",mode="fixed",gap=1.,wall=.9,allow=Tru
             except ValidationError as error:
                 frame_info["back_warning"]="背面占位件未生成。"+str(error)+"请另行核对背面尺寸。"
         report["frame"]=frame_info
-    return Result(report,files,actual)
+    display=None
+    if _display and not (actual.blank or frame or pad):
+        from .fit_scene import pair
+        display=pair(report,mesh,final_mesh)
+    return Result(report,files,actual,display)

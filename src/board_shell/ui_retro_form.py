@@ -11,7 +11,7 @@ from .ui_lifetime import watch
 from .ui_navigation import back_link
 from .ui_theme import MUTED, RED, FACE, WASH, auto_scrollbar
 
-EXAMPLES={**SHAPES,"jlc-b":"嘉立创 B 版"}
+EXAMPLES={"plans":"三方案对比","plans-b":"B 板避让",**SHAPES,"tolerance":"隔套公差","jlc-b":"嘉立创 B 版"}
 
 DEFAULTS=dict(mode=METHODS["fixed"],x="0",y="0",z="0",angle="0",base="8",thick="1.6",
               gap="1",wall="0.9",part="",mount="",drop="0",variant="B",power="",rise="10",flow="",hot="",
@@ -45,8 +45,10 @@ def build(ui):
     rail.columnconfigure(0,weight=1)
     left=ui.left=ttk.Notebook(rail)
     left.grid(row=0,column=0,sticky="nsew",padx=p(4),pady=(p(4),0))
-    ui.run_btn=ui.button(rail,"重新试装    Ctrl + Enter",ui.compute,"Primary")
-    ui.run_btn.grid(row=1,column=0,sticky="ew",padx=p(12),pady=p(12))
+    ui.auto_btn=ui.button(rail,"装配条件与一键分析",ui.configure_plans,"Tint")
+    ui.auto_btn.grid(row=1,column=0,sticky="ew",padx=p(12),pady=(p(5),0))
+    ui.run_btn=ui.button(rail,"重新试装    Ctrl + Enter",ui.recalculate,"Primary")
+    ui.run_btn.grid(row=2,column=0,sticky="ew",padx=p(12),pady=(p(5),p(10)))
     ui.vars={key:(tk.BooleanVar if type(initial) is bool else tk.StringVar)(ui.page,initial)
              for key,initial in DEFAULTS.items()}
     for var in ui.vars.values():
@@ -195,6 +197,7 @@ def build(ui):
     top.grid(row=0,column=0,sticky="ew")
     ui.save_btn=ui.button(top,"导出方案与试件",ui.save,"Action")
     ui.save_btn.pack(side="right")
+    ui.stock_return=ui.button(top,"返回原方案",ui.return_to_trial)
     ui.open_btn=ui.button(top,"打开报告",ui.open_report)
     ui.open_btn.pack(side="right",padx=p(8))
     ui.head=ttk.Label(top,text="等待计算",style="Result.TLabel",width=1)
@@ -209,6 +212,13 @@ def build(ui):
     ui.view_box=ttk.Combobox(tools,state="disabled",width=23,values=["原壳俯视"])
     ui.view_box.pack(side="left")
     ui.view_box.bind("<<ComboboxSelected>>",lambda e:ui.show_view(ui.views[ui.view_box.current()]))
+    ui.fit_tools=ttk.Frame(tools)
+    ui.link_buttons={}
+    for code,title in (("before","改前"),("assembly","当前"),("cutaway","剖开")):
+        btn=ttk.Button(ui.fit_tools,text=title,command=lambda key=code:ui.show_view(key),
+                       style="Choice.TButton",cursor="hand2",padding=(p(7),p(5)))
+        btn.pack(side="left",padx=(0,p(2)))
+        ui.link_buttons[code]=btn
     ui.compare_btn=ui.button(tools,"隔套对比",ui.compare_inventory)
     ui.compare_btn.pack(side="right",padx=(p(6),0))
     ui.fit_view=ttk.Button(tools,text="适合窗口",style="Compact.TButton",command=lambda:ui.navigation.fit())
@@ -219,7 +229,7 @@ def build(ui):
     ui.canvas.pack(fill="both",expand=True)
     from .view_controls import Navigation
     ui.navigation=Navigation(ui.canvas,ui,"zoom",ui.repaint,
-        enabled=lambda:bool(ui.result),spatial=lambda:ui.view in ui.meshes,
+        enabled=lambda:bool(ui.result),spatial=lambda:ui.view in ui.meshes or ui.view in ui.link_buttons,
         rotate=(ui.select_map,ui.drag_move,ui.end_drag),
         changed=lambda z:ui.fit_view.configure(text=f"{z:.0%}  ·  全图"))
     ui.canvas.bind("<B1-Motion>",ui.drag_move)
@@ -228,6 +238,7 @@ def build(ui):
     ui.canvas.bind("<Configure>",ui.repaint)
     ui.canvas.bind("<Button-1>",ui.select_map)
     ui.tabs=ttk.Notebook(right)
+    ui.tabs.bind("<<NotebookTabChanged>>",ui.tab_changed)
     ui.tabs.grid(row=3,column=0,sticky="nsew",pady=(p(9),0))
     for index,title in enumerate(("位号与预留","改动与待核","散热与空位")):
         tab=ttk.Frame(ui.tabs)
@@ -241,7 +252,7 @@ def build(ui):
                 widget.heading(key,text=name,anchor="w")
                 widget.column(key,width=p(width),minwidth=p(50),anchor="w")
             widget.tag_configure("bad",foreground=RED)
-            widget.bind("<<TreeviewSelect>>",ui.repaint)
+            widget.bind("<<TreeviewSelect>>",ui.identify_part)
             auto_scrollbar(tab,widget,"horizontal",row=1,column=0)
         else:
             widget=tk.Text(tab,font=(FACE,10),height=2,width=1,wrap="word",bd=0,padx=p(6),pady=p(4),

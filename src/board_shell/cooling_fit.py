@@ -61,7 +61,7 @@ def _trial(facets, bounds, board, device, requested, gap, angle):
     return info
 
 
-def assess(mesh, data, ref, size, gap, *, facets=None):
+def assess(mesh, data, ref, size, gap, *, facets=None, rotation=None):
     device=next((o for o in data.items[1:] if o["ref"]==ref),None)
     result=dict(ref=ref,requested_mm=size,height_mm=None,status="unknown",orientations=[])
     if data.missing or not device:
@@ -78,6 +78,9 @@ def assess(mesh, data, ref, size, gap, *, facets=None):
         return dict(result,reason=f"{ref} 上方未见壳面，可能为开口。请先确认镜头和禁入区。")
     angles=[0,90] if size[0]!=size[1] else [0]
     choices=[_trial(facets,bounds,data,device,size,gap,angle) for angle in angles]
+    if rotation is not None:
+        fixed=next(trial for trial in choices if trial["rotation"]==rotation)
+        return dict(result,**fixed,orientations=choices)
     best=max(choices,key=lambda trial:(trial["status"]=="fits",trial["height_mm"] is not None,
                                        trial["height_mm"] or 0.,-trial["rotation"]))
     return dict(result,**best,orientations=choices)

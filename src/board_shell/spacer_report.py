@@ -13,6 +13,10 @@ REASONS = dict(floor="底盖间隙不足", budget="改动超限", shell="板壳�
                air_unknown="缺有效风量", air_missing="热量待核")
 
 
+LOCKED_REASONS = dict(REASONS,board_tolerance="板壳预留不足",sink_tolerance="散热片预留不足",
+                      registration="偏移后无法对孔",stock_limit="超出隔套试算范围")
+
+
 def number(value, digits=2):
     if value is None:
         return "—"
@@ -29,7 +33,7 @@ def reading(value, limit):
     return number(value)
 
 
-def drawing(b, changes, closest, name):
+def drawing(b, changes, closest, name, *, pins=None):
     """Plan view. Compare both poses at the same scale and origin, keep text upright."""
     items=b["board"]["items"]
     x0,y0,_,x1,y1,_=items[0]["box"]
@@ -62,6 +66,8 @@ def drawing(b, changes, closest, name):
         text=("柱" if row["kind"]=="boss" else "筋")+" · "+" / ".join(row["refs"])
         parts.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{radius:.2f}" fill="none" '
                      f'stroke="#b54914" stroke-width="2.6"><title>{escape(text)}</title></circle>')
+    if pins:
+        parts.append(pins(xy))
     return "".join(parts)+"</svg>"
 
 
@@ -101,44 +107,79 @@ def html(r, *, standalone=False):
     example=chosen or min(rows,key=lambda v:(len(v["blocked"]),v["edits"],v["removed_mm3"]))
     linked=(not standalone and chosen)
     caption=f"建议试装 {selected:g} mm 隔套" if chosen else "没有满足全部条件的隔套"
-    info=dict(params=p,rho=RHO,cp=CP,reasons=REASONS,required=gap,
+    locked = "tolerance" in p
+    reasons = LOCKED_REASONS if locked else REASONS
+    if locked:
+        from . import tolerance_report as limits
+    info=dict(params=p,rho=RHO,cp=CP,reasons=reasons,required=gap,
               rows=[{k:row[k] for k in ("spacer_mm","edits","removed_mm3","blocked","lowest_z_mm")} for row in rows])
+    if locked and r.get("alternative"):
+        info["suggested"]=r["alternative"]["spacer_mm"]
+        example=next(row for row in rows if row["spacer_mm"]==info["suggested"])
     heading=escape(b["label"])
     source=escape(b["source"])
     original=number(b["removed_mm3"],1)
     flow=number(p["flow"]) if p["flow"] is not None else "待补"
-    allow=b["options"]["allow"]
+    allow=b["options"]["allow"] and not locked
     condition="允许局部避让" if allow else "原壳不改"
     hot=escape(b["options"]["hot"] or "未指定")
     sink=b["options"].get("sink_size")
     sink_label=(" × ".join(f"{n:g}" for n in sink)+" mm") if sink else "未指定实物，仅查空间"
+    intro=f"固定孔位，比较 {len(rows)} 档候选高度。先筛预留和风量，再选改动少、去料少的方案。"
+    sheet="筋柱改动"
+    target=b["closest"]
+    key='<span>橙圈标出改动</span><span>蓝色为最近包络</span>'
+    heat="输入底盖最高点或新的热负荷，看哪一档仍能试装。"
+    columns='<th>底盖间隙</th><th>最近包络与间隙</th><th>散热可用高</th>\n<th>改动</th><th>去料 mm³</th>'
+    controls='<button type="button" id="fit">全图</button>'
+    pins=None
+    if locked:
+        def pins(xy):
+            return limits.pin_layer(r,xy,example)
+        controls=f'<div class="tools"><button type="button" id="locate">定位壳面</button>{controls}</div>'
+        key='<span>十字为当前档的壳面点</span><span>蓝色为最近板件</span>'
+        intro=f"比较 {len(rows)} 档库存，按隔套实高、定位和散热片叠高的组合偏差复核。"
+        sheet="标称板位与偏差复核"
+        if r.get("section"):
+            target={"ref":b["options"]["hot"]}
+            sheet="热源位置与试装剖面"
+            key='<span>十字为当前档的壳面点</span><span>虚框为散热片，深蓝为热源</span>'
+        heat="底盖与原壳已锁定。改变热负荷和风量，查看哪一档仍满足条件。"
+        columns='<th>标称底隙</th><th>最小底隙</th><th>最小板壳间隙</th><th>散热片间隙</th><th>方向</th>'
+    original_caption="板面 XY 投影" if locked else f'{b["edits"]} 处　{original} mm³'
     out=[f'''<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>{heading} · 隔套对比</title><style>{CSS}</style></head>
+<title>{heading} · 隔套对比</title><style>{CSS}{limits.CSS if locked else ""}</style></head>
 <body><header><div><strong>板壳校核</strong><span>外壳与散热　/　隔套对比</span>
 <span class="badge">试装与温升未实测</span></div></header>
 <main>
 <section class="summary"><div><p class="meta">{heading}　·　{source}</p>
 <h1 id="verdict" aria-live="polite">{caption}</h1>
-<p id="why">固定孔位，比较 {len(rows)} 档候选高度。先筛预留和风量，再选改动少、去料少的方案。</p></div>''']
+<p id="why">{intro}</p></div>''']
     if linked:
         out.append(f'<a class="primary" id="trial" href="trial/换板报告.html">查看 {selected:g} mm 试装方案与试件</a>')
-    out.append(f'''</section>
+    out.append(f'''</section>{limits.summary(r) if locked else ""}
 <div class="work">
-<section class="sheet"><div class="line"><h2>筋柱改动</h2><button type="button" id="fit">全图</button></div>
+<section class="sheet"><div class="line"><h2>{sheet}</h2>{controls}</div>
 <div class="drawings">
-<figure><figcaption><strong>原板位</strong><span>{b["edits"]} 处　{original} mm³</span></figcaption>
-{drawing(b,b["changes"],b["closest"],"原板位改动")}</figure>
+<figure><figcaption><strong>原板位</strong><span>{original_caption}</span></figcaption>
+{drawing(b,b["changes"],target,"原板位改动",pins=pins)}</figure>
 <div id="plans">''')
     for i,row in enumerate(rows):
         h=row["spacer_mm"]
         shown="" if row is example else " hidden"
+        if locked and row.get("profile"):
+            sub=f'散热片 {row["sink_rotation"]}°'
+            picture=limits.section(r,row)
+        else:
+            sub=f'{row["edits"]} 处　{number(row["removed_mm3"],1)} mm³'
+            picture=drawing(b,row["changes"],row["worst"]["closest"] if locked else row["closest"],f"隔套 {h:g} mm 改动")
         out.append(f'''<figure data-plan="{i}"{shown}><figcaption><strong>隔套 {h:g} mm</strong>
-<span>{row["edits"]} 处　{number(row["removed_mm3"],1)} mm³</span></figcaption>
-{drawing(b,row["changes"],row["closest"],f"隔套 {h:g} mm 改动")}</figure>''')
-    out.append('''</div></div><div class="legend"><span>橙圈标出改动</span><span>蓝色为最近包络</span>
+<span>{sub}</span></figcaption>
+{picture}</figure>''')
+    out.append(f'''</div></div><div class="legend">{key}
 <small>滚轮向前放大 · Shift 微调 · 中键平移 · 双击中键全图</small></div>''')
     for i,row in enumerate(rows):
         shown="" if row is example else " hidden"
@@ -148,18 +189,18 @@ def html(r, *, standalone=False):
                  and not p["reserve"] else "")
         old=row["before"]
         new=row["closest"]
-        before=(number(old["margin_mm"])+" → " if old and new and old["ref"]==new["ref"] else "")
+        before=(number(old["margin_mm"])+" → " if not locked and old and new and old["ref"]==new["ref"] else "")
         hint=(f'最近包络 {escape(new["ref"])}　{before}{reading(new["margin_mm"],gap)} mm' if new else "最近间隙待核")
         rotation=row["sink_rotation"]
         out.append(f'''<div data-plan="{i}" class="detail"{shown}>
-<p><strong>{hint}</strong>{savings}</p>{detail(row)}
+<p><strong>{"标称 · " if locked else ""}{hint}</strong>{savings}</p>{limits.explanation(row,gap,sink) if locked else detail(row)}
 <p class="subtle">最低点 {escape(row["lowest"])}，离底盖 <span data-bottom="{i}">{reading(row["bottom_mm"],gap)}</span> mm。
 {"散热片旋转 "+str(rotation)+"°。" if rotation is not None else ""}</p></div>''')
     out.append(f'''</section>
 <section class="sheet heat"><h2>装配与风量试算</h2>
-<p>输入底盖最高点或新的热负荷，看哪一档仍能试装。</p>
+<p>{heat}</p>
 <div class="fields">
-<label for="floor">底盖最高点 Z <span>mm</span></label><input id="floor" type="number" value="{p["floor_z"]}" min="-10000" max="10000" step="any">
+<label for="floor">底盖最高点 Z <span>mm</span></label><input id="floor"{" disabled" if locked else ""} type="number" value="{p["floor_z"]}" min="-10000" max="10000" step="any">
 <label for="power">整机发热 <span>W</span></label><input id="power" type="number" value="{p["power"]}" step="any" min="0.01" max="100000">
 <label for="rise">允许空气温升 <span>K</span></label><input id="rise" type="number" value="{p["rise"]}" step="any" min=".1" max="150">
 <label for="flow">有效风量 <span>m³/h</span></label><input id="flow" type="number" value="{p["flow"] if p["flow"] is not None else ""}" placeholder="待补" step="any" min="0" max="1000000">
@@ -169,14 +210,14 @@ def html(r, *, standalone=False):
 <p class="subtle" id="hint">仅估算空气温升，芯片温度和风道阻力仍需实测。</p></section></div>
 <section class="sheet list"><div class="line"><h2>逐档校核</h2><span>单击高度看图　·　尺寸单位 mm</span></div>
 <p>每面至少 {gap:g} mm（已加 {p["reserve"]:g}）　·　柱端 Z {b["z_mm"]:g}　·　底盖最高点 Z <span id="datum">{p["floor_z"]:g}</span>　·　{condition}</p>
-<table><thead><tr><th>隔套高度</th><th>底盖间隙</th><th>最近包络与间隙</th><th>散热可用高</th>
-<th>改动</th><th>去料 mm³</th><th>校核结果</th></tr></thead><tbody>''')
+<table><thead><tr><th>隔套高度</th>{columns}<th>校核结果</th></tr></thead><tbody>''')
     for i,v in enumerate(rows):
-        state="、".join(REASONS[k] for k in v["blocked"]) or ("建议试装" if v is chosen else "可选")
-        out.append(f'''<tr data-row="{i}"><th scope="row"><button aria-pressed="{"true" if v is example else "false"}">{v["spacer_mm"]:g} mm</button></th>
-<td data-key="底盖间隙" data-bottom="{i}">{reading(v["bottom_mm"],gap)}</td><td data-key="最近包络与间隙">{risk(v,gap)}</td>
+        state="、".join(reasons[k] for k in v["blocked"]) or ("建议试装" if v is chosen else "可选")
+        measurements=limits.cells(v,gap,i,sink) if locked else f'''<td data-key="底盖间隙" data-bottom="{i}">{reading(v["bottom_mm"],gap)}</td><td data-key="最近包络与间隙">{risk(v,gap)}</td>
 <td data-key="散热可用高">{number(v["sink_cap_mm"],1)}</td><td data-key="改动">{v["edits"]} 处</td>
-<td data-key="去料 mm³">{number(v["removed_mm3"],1)}</td><td data-key="校核结果" class="state">{state}</td></tr>''')
+<td data-key="去料 mm³">{number(v["removed_mm3"],1)}</td>'''
+        out.append(f'''<tr data-row="{i}"><th scope="row"><button aria-pressed="{"true" if v is example else "false"}">{v["spacer_mm"]:g} mm</button></th>
+{measurements}<td data-key="校核结果" class="state">{state}</td></tr>''')
     out.append(f'''</tbody></table></section>
 <footer><h2>原始条件与试装边界</h2>
 <p>原底盖 Z {p["floor_z"]:g} mm，整机 {p["power"]:g} W，允许空气温升 {p["rise"]:g} K，有效风量 {flow} m³/h，最多改 {p["max_edits"]} 处。热源 {hot}，散热片 {sink_label}。</p>
@@ -184,7 +225,7 @@ def html(r, *, standalone=False):
 <p>空气显热估算 Q = 3600 P / (ρ cₚ ΔT)，ρ = {RHO:g} kg/m³，cₚ = {CP:g} J/(kg·K)。需求向上显示至 0.01 m³/h，间隙按原值比较。额定风量不能代替装机有效风量。</p>
 <details><summary>原壳指纹与输入说明</summary><code>SHA-256　{r["source_sha256"]}</code>
 {"".join("<p>"+escape(note)+"</p>" for note in b["board"]["notes"])}</details></footer></main>
-<script type="application/json" id="record">{_compact_json(info)}</script><script>{JS}</script></body></html>''')
+<script type="application/json" id="record">{_compact_json(info)}</script><script>{_script(locked)}</script></body></html>''')
     return "".join(out)
 
 
@@ -320,7 +361,7 @@ function show(i){
         el.querySelector('button').setAttribute('aria-pressed',String(i===j));
         el.classList.toggle('active',i===j);
     });
-    document.querySelectorAll('[data-plan]').forEach(el=>el.hidden=+el.dataset.plan!==i);
+__PICK__    document.querySelectorAll('[data-plan]').forEach(el=>el.hidden=+el.dataset.plan!==i);
 }
 table.forEach((el,i)=>el.addEventListener('click',()=>{
     show(i);
@@ -375,7 +416,7 @@ function update(){
     $('verdict').textContent=(original?'':'试算 · ')+(invalid?'输入未完成':
         best===undefined?'没有满足全部条件的隔套':(original?'建议试装 ':'首选 ')+rows[best].spacer_mm+' mm 隔套');
     const prefix=original?'':'试算未生成新文件。还原后可查看原结果。';
-    const msg=best===undefined?'逐档查看排除原因。':order.length+' 档符合输入条件，先选改动少、再选去料少的方案。';
+__RANK_MESSAGE__
     $('why').textContent=prefix+msg;
     show(best===undefined?indices.slice().sort((i,j)=>issues[i].length-issues[j].length||rows[i].edits-rows[j].edits||
         rows[i].removed_mm3-rows[j].removed_mm3)[0]:best);
@@ -385,7 +426,10 @@ $('fill').onclick=()=>{$('flow').value=rounded();update()};
 $('double').onclick=()=>{$('power').value=n('power')*2;update()};
 $('reset').onclick=()=>{controls.forEach(el=>el.value=el.defaultValue);update()};
 update();
+"""
 
+
+PAIRED_CAMERA = """
 // The same model-space transform on both plans. No pan/zoom edits the report.
 const svgs=[...document.querySelectorAll('.drawings svg')];
 let zoom=1,x=0,y=0,drag=null;
@@ -394,7 +438,10 @@ function render(){
 }
 function fit(){zoom=1;x=y=0;drag=null;render()}
 $('fit').onclick=fit;
-let last=null;
+"""
+
+
+MOUSE = """let last=null;
 for(const s of svgs){
     s.addEventListener('wheel',e=>{
         const delta=e.deltaY||(e.shiftKey?e.deltaX:0);
@@ -440,3 +487,22 @@ for(const s of svgs){
     s.onauxclick=e=>{if(e.button===1)e.preventDefault()};
 }
 """
+
+def _script(locked):
+    msg = """    const msg=best===undefined?'逐档查看排除原因。':order.length+' 档符合输入条件，先选改动少、再选去料少的方案。';"""
+    if locked:
+        msg = """    const msg=best===undefined?'逐档查看排除原因。高度区间只表示几何条件。':order.length+' 档符合输入条件。优先保留更大的底盖间隙。';"""
+        msg += """
+    const alt=document.querySelector('.alternative');
+    if(alt)alt.hidden=!original;"""
+    script=JS.replace("__RANK_MESSAGE__",msg)
+    if not locked:
+        return script.replace("__PICK__","")+PAIRED_CAMERA+MOUSE
+    from . import tolerance_report as limits
+    script=script.replace("__PICK__",limits.PIN_UPDATE)
+    script=script.replace("issues[i].length-issues[j].length",
+                              "Number(rows[j].spacer_mm===record.suggested)-Number(rows[i].spacer_mm===record.suggested)||issues[i].length-issues[j].length")
+    script=script.replace("if(row.lowest_z_mm-floor<required)","if(row.blocked.includes('floor'))")
+    script=script.replace("v<required);","v<required-1e-9);").replace("v.toFixed(2);","v.toFixed(3);")
+    script=script.replace("v!==required?","Math.abs(v-required)>1e-9?")
+    return script + limits.CAMERAS.replace("__EVENTS__",MOUSE)

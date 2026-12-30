@@ -150,20 +150,24 @@ def _surface(model, coupon=None):
 
 def _normal(tri):
     a,b,c = tri
-    p,q,r = (x-y for x,y in zip(b,a))
-    u,v,w = (x-y for x,y in zip(c,a))
-    vec = (q*w-r*v,r*u-p*w,p*v-q*u)
-    length = math.hypot(*vec)
+    p,q,r = b[0]-a[0],b[1]-a[1],b[2]-a[2]
+    u,v,w = c[0]-a[0],c[1]-a[1],c[2]-a[2]
+    x,y,z = q*w-r*v,r*u-p*w,p*v-q*u
+    length = math.hypot(x,y,z)
     if not length:
         raise ValidationError("几何产生了退化面，无法导出试件。")
-    return tuple(item/length for item in vec)
+    return x/length,y/length,z/length
 
 
 def _binary(triangles, origin=(0.,0.,0.)):
     data = bytearray(struct.pack("<80sI",b"BoardShell  |  millimetres  |  unpowered fit study", len(triangles)))
+    x,y,z = origin
+    pack = struct.Struct("<12fH").pack
     for tri in triangles:
-        points = [n-o for vertex in tri for n,o in zip(vertex, origin)]
-        data.extend(struct.pack("<12fH", *_normal(tri), *points, 0))
+        a,b,c = tri
+        nx,ny,nz = _normal(tri)
+        data.extend(pack(nx,ny,nz,a[0]-x,a[1]-y,a[2]-z,b[0]-x,b[1]-y,b[2]-z,
+                         c[0]-x,c[1]-y,c[2]-z,0))
     return bytes(data)
 
 

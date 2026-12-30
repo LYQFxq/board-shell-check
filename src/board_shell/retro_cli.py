@@ -80,15 +80,16 @@ def inventory(a):
         record=a.record.parent if a.record.is_file() else a.record
         if a.output.resolve().is_relative_to(record.resolve()):
             raise ValidationError("请将对比目录放在原换板方案外。")
+        tolerance=dict(zip(("height","x","y","sink"),a.tolerance)) if a.tolerance else None
         result=compare(a.stl,replay(a.stl,a.record),spacers=a.spacers,floor_z=a.floor_z,
-                       max_edits=a.max_edits,power=a.power,rise=a.rise,flow=a.flow,reserve=a.reserve)
+                       max_edits=a.max_edits,power=a.power,rise=a.rise,flow=a.flow,reserve=a.reserve,tolerance=tolerance)
         export_comparison(result,a.stl,a.output)
     else:
         result=verify_comparison(a.stl,a.record,a.comparison)
     r=result.report
-    print(json.dumps(dict(status=r["status"],selected_mm=r["selected_mm"],air=r["air"],
+    print(json.dumps(dict(**{k:r[k] for k in ("ranges","notes","alternative") if k in r},status=r["status"],selected_mm=r["selected_mm"],air=r["air"],
                           physical=r["physical"],rows=[{k:v[k] for k in ("spacer_mm","bottom_mm",
-                          "edits","removed_mm3","blocked")} for v in r["rows"]]),ensure_ascii=False,indent=2))
+                          "edits","removed_mm3","blocked","worst") if k in v} for v in r["rows"]]),ensure_ascii=False,indent=2))
     return 0 if a.command=="verify-compare" or result.best else 3
 
 
@@ -149,6 +150,8 @@ def main(args,root):
     compare.add_argument("--power",type=float,required=True,help="总发热 W")
     compare.add_argument("--rise",type=float,required=True,help="允许空气温升 K")
     compare.add_argument("--flow",type=float,help="壳内有效风量 m³/h，未知时只给出缺项")
+    compare.add_argument("--tolerance", type=float, nargs=4, metavar=("H","X","Y","S"),
+                         help="锁定原壳。依次给隔套实高 ±、定位 X ±、定位 Y ±、散热片总高 +，单位 mm")
     compare.add_argument("--output",type=Path,required=True)
     verify=cmds.add_parser("verify-compare",help="复算全部隔套并核对报告和选定的试打件")
     verify.add_argument("--stl",type=Path,required=True)

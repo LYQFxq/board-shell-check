@@ -16,7 +16,7 @@ def desktop_args(argv):
 
 
 def main():
-    from board_shell import DESKTOP_BUILD
+    from board_shell import APP_NAME, DESKTOP_BUILD
     from board_shell.windows_update import command, redirect
     frozen=getattr(sys,"frozen",False)
     base=Path(sys.executable).resolve().parent if frozen else ROOT
@@ -59,7 +59,7 @@ def main():
             if stream is not None and hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8", errors="strict")
         return trials(sys.argv[2:])
-    parser = argparse.ArgumentParser(description="钣金协同工作台 · 板壳校核")
+    parser = argparse.ArgumentParser(description=APP_NAME)
     parser.add_argument("--version", action="store_true")
     design=parser.add_mutually_exclusive_group()
     design.add_argument("--design-ui",action="store_true",help="直接打开空白设计工程")
@@ -68,6 +68,7 @@ def main():
     design.add_argument("--design-self-test",type=Path,metavar="DIR",help="离线运行原生设计工程自检，写入新目录")
     parser.add_argument("--service-ui",action="store_true",help="联动验证与试件变更")
     parser.add_argument("--contact-ui",action="store_true",help="打开贴壳导热试装")
+    parser.add_argument("--tolerance-ui",action="store_true",help="打开锁定原壳的隔套公差样例")
     parser.add_argument("--spacer-ui",action="store_true",help="打开嘉立创 B 版，比较隔套和底盖间隙")
     parser.add_argument("--cooling-ui",action="store_true",help="打开外壳与散热片试装")
     parser.add_argument("--frame-ui",action="store_true",help="打开免改壳支架试装")
@@ -106,8 +107,8 @@ def main():
     parser.add_argument("--ui-acceptance-output", type=Path, help="可见的自动 GUI 原生重读验收；写入全新证据目录，不使用桌面输入")
     argv=desktop_args(sys.argv[1:])
     args = parser.parse_args(argv)
-    if (args.cooling_ui or args.frame_ui or args.contact_ui or args.spacer_ui) and len(argv)!=1:
-        parser.error("请单独使用 --cooling-ui、--contact-ui、--spacer-ui 或 --frame-ui。")
+    if (args.cooling_ui or args.frame_ui or args.contact_ui or args.tolerance_ui or args.spacer_ui) and len(argv)!=1:
+        parser.error("请单独使用 --cooling-ui、--contact-ui、--tolerance-ui、--spacer-ui 或 --frame-ui。")
     if args.adapt_ui and argv!=["--adapt-ui"]:
         parser.error("请单独使用 --adapt-ui。")
     if args.shell_ui and argv != ["--shell-ui"]:
@@ -323,13 +324,16 @@ def execute(args, parser):
     from board_shell.ui import App
     root = tk.Tk()
     app = App(root, app_root, eda_cli=args.cli)
+    if not args.ui_acceptance_output:
+        from board_shell.ui_landing import show_home
+        show_home(app)
     if getattr(sys,"frozen",False) and not any("self-test" in s or "acceptance" in s for s in sys.argv[1:]):
         from board_shell.ui_updates import controller
         updater=controller(app)
         root.after(3500,lambda:updater.start(background=True))
-    if args.adapt_ui or args.cooling_ui or args.frame_ui or args.contact_ui or args.spacer_ui:
+    if args.adapt_ui or args.cooling_ui or args.frame_ui or args.contact_ui or args.tolerance_ui or args.spacer_ui:
         from board_shell.ui_retrofit import open_retro
-        key=("jlc-b" if args.spacer_ui else "cool" if args.cooling_ui else "contact" if args.contact_ui
+        key=("tolerance" if args.tolerance_ui else "jlc-b" if args.spacer_ui else "cool" if args.cooling_ui else "contact" if args.contact_ui
              else "bump" if args.frame_ui else None)
         root.after_idle(lambda:open_retro(app,key))
     if args.shell_ui:

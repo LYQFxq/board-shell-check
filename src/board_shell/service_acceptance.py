@@ -7,7 +7,7 @@ from pathlib import Path
 import time
 import tkinter as tk
 
-from . import __version__
+from . import APP_NAME, DESKTOP_BUILD, __version__
 
 
 def exercise(app, output, *, hold=0.):
@@ -46,7 +46,7 @@ def exercise(app, output, *, hold=0.):
     def step(label):
         result["stages"].append(label)
         publish()
-        root.title(f"联动自检 · {label} · 钣金协同工作台 · 板壳校核 {__version__}")
+        root.title(f"联动自检 · {label} · {APP_NAME} {DESKTOP_BUILD}")
         end=time.monotonic()+hold
         while time.monotonic()<end:
             root.update()
@@ -158,7 +158,7 @@ def launch(output,project_root):
     enable_system_dpi_awareness()
     root=tk.Tk()
     app=App(root,project_root)
-    root.title(f"联动自检 · 钣金协同工作台 · 板壳校核 {__version__}")
+    root.title(f"联动自检 · {APP_NAME} {DESKTOP_BUILD}")
     try:
         exercise(app,output,hold=1.2)
     except tk.TclError as exc:

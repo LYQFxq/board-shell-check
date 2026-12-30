@@ -40,12 +40,16 @@ def paint(w,evt=None):
     show_air=air and w.notebook.select()==str(w.air) and not w.dirty and w.show_fixed.get()
     w.vent_refs={(h["board"],h["ref"]) for port in [air,*air["intakes"]]
                  if w.iso or w.view_face()==port["face"] for h in port["obstructions"]} if show_air else set()
-    w.legend.set("中键旋转   ·   Ctrl + 中键平移   ·   双击中键全图" if w.iso else
-                 "虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
-    c.configure(cursor="fleur" if w.iso else "arrow")
+    legend=("中键旋转   ·   Ctrl + 中键平移   ·   双击中键全图" if w.iso else
+            "虚线为改前孔窗或预留区   ·   拖动可调件   ·   mm")
     if w.vent_refs:
-        w.legend.set(w.legend.get()+"    ·    橙色为风口预留区内占位" if w.iso else
-                     "橙色为风口预留区内占位   ·   虚线为改前或 B 版   ·   mm")
+        legend=(legend+"    ·    橙色为风口预留区内占位" if w.iso else
+                "橙色为风口预留区内占位   ·   虚线为改前或 B 版   ·   mm")
+    if w.legend.get()!=legend:
+        w.legend.set(legend)
+    cursor="fleur" if w.iso else "arrow"
+    if c.cget("cursor")!=cursor and not getattr(getattr(w,"navigation",None),"drag",None):
+        c.configure(cursor=cursor)
     if w.iso:
         _isometric(w,W,H)
         return
@@ -216,10 +220,18 @@ def _isometric(w,W,H):
     def xy(pt):
         return W/2+dx+pt[0]*unit,H/2+dy+pt[1]*unit
     def wire(pts,hue,width=1,dash=(),tags=()):
+        corners=list(map(xy,pts))
+        if not dash and not tags:
+            # Four connected paths cover all twelve edges exactly once. Keep
+            # dashed overlays separate to restart the pattern on every edge.
+            for a,b,d,e in ((0,1,3,7),(3,2,0,4),(6,7,5,1),(5,4,6,2)):
+                c.create_line(*corners[a],*corners[b],*corners[d],*corners[e],
+                              fill=hue,width=width,joinstyle="round")
+            return
         for i in range(8):
             for j in (1,2,4):
                 if i&j==0:
-                    c.create_line(*xy(pts[i]),*xy(pts[i|j]),fill=hue,width=width,dash=dash,tags=tags)
+                    c.create_line(*corners[i],*corners[i|j],fill=hue,width=width,dash=dash,tags=tags)
     wire(wall,"#7892ad",1,(4,3))
     if w.show_fixed.get():
         for t in w.scene["fixed"]:

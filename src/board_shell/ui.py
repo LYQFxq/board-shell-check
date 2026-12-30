@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, ttk
 from .ui_lifetime import bind_marker, defer_exit, finish_exit, watch
-from . import DESKTOP_BUILD
+from . import APP_NAME, DESKTOP_BUILD
 
 from .core import ValidationError, check_geometry, read_dxf, transform_point
 from .eda import read_project
@@ -191,6 +191,8 @@ class App:
         self._poll_id = self.root.after(80, self._poll_events)
 
     def _cancel_preview(self,event):
+        if getattr(self,"quick_page",None):
+            return self.quick_page.shortcut(event)
         if getattr(self,"retro_page",None):
             return self.retro_page.shortcut(event)
         if getattr(self,"shell_page",None):
@@ -202,6 +204,8 @@ class App:
             return self._page_shortcut(event)
 
     def _page_shortcut(self,event):
+        if getattr(self,"quick_page",None):
+            return self.quick_page.shortcut(event)
         if getattr(self,"retro_page",None):
             return self.retro_page.shortcut(event)
         if event.keysym=="F2":
@@ -304,13 +308,16 @@ class App:
         elif event.keysym=="F8":
             self.next_issue(event)
         elif event.keysym=="Return":
-            advance(self)
+            if self.launch_panel and self.launch_panel.winfo_manager():
+                self.begin_fit.invoke()
+            else:
+                advance(self)
         else:
             return None
         return "break"
 
     def _style(self):
-        self.root.title("钣金协同工作台 · 板壳校核 " + DESKTOP_BUILD)
+        self.root.title(APP_NAME + " " + DESKTOP_BUILD)
         self.display = configure_tk_display(self.root)
         self.root.configure(bg=GROUND)
         try:
@@ -388,7 +395,10 @@ class App:
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.canvas.bind("<Configure>", lambda e: self._draw())
         self.canvas.bind("<MouseWheel>", self._wheel_zoom)
-        for gesture in ("<Double-Button-2>","<KeyPress-f>","<KeyPress-F>"):
+        from .view_controls import MiddleClicks
+        self._middle_clicks = MiddleClicks(self.canvas)
+        self.canvas.bind("<Double-Button-2>", lambda e: self._begin_pan(e, second=True))
+        for gesture in ("<KeyPress-f>","<KeyPress-F>"):
             self.canvas.bind(gesture,self._fit_view)
         for button in (2, 3):
             self.canvas.bind(f"<ButtonPress-{button}>", self._begin_pan)
@@ -670,6 +680,7 @@ class App:
         return "break"
 
     def _zoom_view(self, factor, x=None, y=None):
+        self._middle_clicks.cancel()
         width, height = self.canvas.winfo_width(), self.canvas.winfo_height()
         self.viewport.zoom_at(factor, width/2 if x is None else x, height/2 if y is None else y, width, height)
         self._draw()
@@ -682,13 +693,15 @@ class App:
             self._zoom_view(factor, event.x, event.y)
         return "break"
 
-    def _begin_pan(self, event):
+    def _begin_pan(self, event, *, second=False):
+        self._middle_clicks.press(event, second)
         self.canvas.focus_set()
         self._pan_start = (event.x, event.y)
         self.canvas.configure(cursor="fleur")
         return "break"
 
     def _move_pan(self, event):
+        self._middle_clicks.move(event)
         if self._pan_start:
             self.viewport.pan(event.x-self._pan_start[0], event.y-self._pan_start[1])
             self._pan_start = (event.x, event.y)
@@ -698,6 +711,9 @@ class App:
     def _end_pan(self, _event=None):
         self._pan_start = None
         self.canvas.configure(cursor="")
+        if self._middle_clicks.release(_event):
+            self.viewport.auto_fit = True
+            self._draw()
         return "break"
 
     def _locate_selected(self):
@@ -1173,6 +1189,22 @@ class App:
         frame = result.value
         if frame.get("key") != result.key or not self.stl_model or result.key[0] != id(self.stl_model):
             return
+        # Keep the displayed raster, zoom label and cutting plane on one pose.
+        # Only Tk touches the image. Let the worker start the next pose while
+        # the UI copies this one, instead of adding a full image copy per turn.
+        pose, self._mesh_motion = self._mesh_motion, None
+        if pose and self._next_motion:
+            key = self._next_motion["key"]
+            if self.mesh_cache and key == self.mesh_cache[0]:
+                # The wheel reversed before the previous request finished.
+                # The requested pose is already visible. Do not flash another.
+                self._next_motion = None
+                self._mesh_preview_requested_key = self._mesh_preview_current_key = key
+                return
+            if key == result.key:
+                pose, self._next_motion = self._next_motion, None
+            else:
+                self._send_motion()
         try:
             image = tk.PhotoImage(master=self.model_canvas,data=frame.pop("ppm"),format="PPM")
         except tk.TclError as exc:
@@ -1182,12 +1214,10 @@ class App:
         self.mesh_cache = (result.key, image, frame)
         self._mesh_preview_error = None
         if self.model_mode.get() == "mesh":
-            if self._mesh_motion and self._next_motion:
+            if pose:
                 from .ui_mesh import display_mesh
-                request,self._mesh_motion=self._mesh_motion,None
                 self.model_canvas.delete("all")
-                display_mesh(self,self.model_canvas,request,True)
-                self._send_motion()
+                display_mesh(self,self.model_canvas,pose,True)
             else:
                 self._draw_model()
 
@@ -2737,7 +2767,15 @@ class App:
         self.status_var.set(f"已导出 HTML 和 JSON 检查报告至文件夹“{Path(paths['html']).parent.name}”。点击“打开报告”查看。")
         return paths
 
-    def destroy_page(self, page):
+    def destroy_page(self, page, *, bulk=False):
+        # Unmap the whole panel before removing the individual native widgets.
+        if page.winfo_manager()=="pack":
+            page.pack_forget()
+        if bulk:
+            # Let Tk tear down the native tree in one pass, avoiding a resize
+            # and a redraw for each control. The normal Python destroy pass
+            # still releases callbacks, menu commands and child references.
+            page.tk.call("destroy", str(page))
         page.destroy()
         # After the close handler returns the page can be a Python cycle.
         # Tk variable/image finalizers must run on the Tk thread.
@@ -2762,6 +2800,8 @@ class App:
             sys.setswitchinterval(original)
 
     def close(self):
+        if getattr(self,"quick_page",None) and not self.quick_page.close(exit_app=True):
+            return
         if getattr(self,"retro_page",None) and not self.retro_page.close(exit_app=True):
             return
         if defer_exit(self):
@@ -2781,6 +2821,8 @@ class App:
         # Only the explicit settings action writes preferences. A preset's
         # demonstration tolerance applies to this check, never to the next run.
         self._closing = True
+        if getattr(self,"precheck_session",None):
+            self.precheck_session.rear.shutdown()
         if getattr(self,"updates",None):
             self.updates.shutdown()
         if self.ui_trace:
@@ -2806,5 +2848,7 @@ def main(project_root=None):
     enable_system_dpi_awareness()
     root = tk.Tk()
     app = App(root, project_root or Path(__file__).resolve().parents[2])
+    from .ui_landing import show_home
+    show_home(app)
     app.mainloop()
     return app

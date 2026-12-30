@@ -44,6 +44,50 @@ class LayoutControls(unittest.TestCase):
         self.assertFalse(w.busy)
         self.root.update()
 
+    def test_opening_a_large_sample_yields_to_tk_before_the_controls_are_ready(self):
+        from board_shell.ui_layout import open_layout
+        from types import SimpleNamespace
+        observations=[]
+        def during_open():
+            w=self.app.layout_page
+            observations.append((w.busy,len(self.root.winfo_children()),w.scene is None,
+                                 self.app._page_shortcut(SimpleNamespace(keysym="Return")),
+                                 w.status.get()))
+        self.root.after(0,during_open)
+        w=open_layout(self.app,sample="thermal")
+        self.assertIs(open_layout(self.app),w)
+        self.wait(w)
+        self.assertEqual(len(observations),1)
+        busy,children,pending,event,message=observations[0]
+        self.assertTrue(busy and pending and children)
+        self.assertEqual(event,"break")
+        self.assertIn("准备",message)
+        self.assertEqual(w.notebook.select(),str(w.air))
+        self.assertIsNotNone(w.report,w.status.get())
+        self.assertTrue(w.close())
+        self.assertIsNone(self.app.layout_page)
+
+    def test_close_immediately_detaches_controls_and_allows_reentry_without_an_idle(self):
+        from board_shell.ui_layout import open_layout
+        errors=[]
+        self.root.report_callback_exception=lambda kind,e,tb:errors.append(e)
+        old=open_layout(self.app,sample="thermal")
+        self.wait(old)
+        old.switch_view()
+        self.assertTrue(old.close())
+        self.assertFalse(old.page.winfo_exists())
+        self.assertFalse(old.page.children)
+        self.assertFalse(old.v["watts"].trace_info())
+        self.assertFalse(old.query.trace_info())
+        other=open_layout(self.app,sample="lid")
+        old.v["watts"].set("299")
+        self.wait(other)
+        self.assertNotEqual(other.v["watts"].get(),"299")
+        self.assertFalse(other.dirty)
+        self.assertTrue(other.close())
+        self.root.update()
+        self.assertFalse(errors)
+
     def test_user_can_mark_lens_and_four_bolts_without_editing_a_file(self):
         from board_shell.ui_module_editor import Editor
         shelf=Shelf(SAMPLES/"modules.json")

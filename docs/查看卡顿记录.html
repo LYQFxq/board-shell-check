@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';base-uri 'none';form-action 'none';connect-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看我的卡顿记录 · 合榫</title>
+<style>
+:root{--ink:#172e45;--muted:#485d70;--line:#d3dde4;--sea:#006854;--blue:#1457a4;--red:#ab3219;--pale:#f2f6f8}
+*{box-sizing:border-box}html{scroll-padding:20px}body{margin:0;color:var(--ink);background:#f4f7f8;font:16px/1.63 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}h1,h2,h3,p,figure,ol{margin:0}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}button,a{touch-action:manipulation}button{font:inherit;cursor:pointer;background:#fff;border:1px solid #c2d1dc;color:var(--ink);border-radius:5px;font-weight:600;min-height:44px;padding:9px 16px}button:hover{background:#edf5fa}
+:focus-visible{outline:3px solid #ee952a;outline-offset:4px}a:hover{color:#0a4675}
+header{background:#142b42;color:white}header div,main{margin:auto;width:min(1140px,92%)}header div,.between,nav,.tools{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header div{padding:15px 0}header a{color:#e0ecf7;font-size:14px;text-decoration:none}header a:hover{color:white;text-decoration:underline}nav{gap:22px}header b{font-size:18px;letter-spacing:.035em}header small{color:#acc5d9;padding-left:8px;font-weight:400;letter-spacing:0}
+main{padding:36px 0 52px}h1{font-size:clamp(26px,3vw,37px);line-height:1.35;letter-spacing:.005em}h2{font-size:23px}h3{font-size:19px}.intro,p.note{color:var(--muted)}.intro{max-width:60em;margin:8px 0 22px}p.note{font-size:14px}
+section{background:white;border:1px solid var(--line);border-radius:8px}section{margin-top:23px;padding:24px 26px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:25px;padding:17px 0 0;list-style:none}.steps strong{display:block;font-size:17px;margin:0 0 6px}.steps li{border-top:2px solid #7b99aa;padding-top:13px}.steps p{font-size:15px;color:var(--muted)}.steps a{display:inline-block;margin-top:10px;font-size:14px}
+code{color:#143c64;font:inherit;font-weight:600;overflow-wrap:anywhere}kbd{font:14px Consolas,monospace;border:1px solid #cad6df;border-radius:4px;padding:.08em .38em;background:#f8fbfc}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:12px 12px;border-bottom:1px solid #e4e9ed}th{background:#f1f5f7;color:#476074;font-size:14px}td a{font-weight:600}td:first-child{white-space:nowrap}tr:last-child td{border:0}tbody tr:hover{background:#f6fafb}
+.caption{margin:6px 0 0;font-size:15px;color:var(--muted)}.dl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;font-size:15px;margin:13px 0 0}
+.alert{border-left:3px solid #be7516;padding:10px 14px;background:#fff9ed;margin-top:17px;font-size:15px;color:#74470b}footer{margin-top:25px;color:var(--muted);font-size:14px}
+@media(max-width:900px){.steps{grid-template-columns:1fr;gap:15px}}
+@media(max-width:700px){main{padding:24px 0}section{padding:16px}header div{gap:8px}nav{gap:18px}table,tbody,td,tr{display:block}thead{display:none}tr{padding:10px 0;border-bottom:1px solid var(--line)}td{border:0;padding:2px 0;white-space:normal!important}td:first-child{font-size:16px}td:last-child{color:var(--muted)}}
+@media(max-width:380px){section{padding:13px}.intro{font-size:15px}}
+@media print{body{background:white}main{width:100%}header,#drop,footer{display:none}tr{break-inside:avoid}}
+[hidden]{display:none!important}
+main{max-width:1040px}.intro{max-width:780px}.zone{border:1px dashed #7494ab;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.zone.active{background:#e3f2fe;border-color:#0e579e}
+.boot{flex:1 1 320px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button,.actions label{padding:9px 15px;font-weight:bold;font-size:15px}
+label{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.actions label{color:white;background:#1457a4;border-radius:5px;min-height:44px}
+.actions label:hover{background:#123e7e}#files{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
+#files:focus-visible+label{outline:3px solid #dc9127;outline-offset:3px}
+#status{margin:12px 2px 0;color:var(--muted);min-height:24px;font-size:15px}
+#status.problem{color:var(--red)}.statusgrid{display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--line);margin:20px 0}
+article{padding:13px 20px}article+article{border-left:1px solid var(--line)}
+.big{display:block;font-size:30px;font-weight:bold;line-height:1.4}
+h3{margin:25px 0 0;font-size:18px}
+td{font-size:15px}td:first-child{white-space:normal;font-weight:600}
+table{margin-top:11px}th{font-size:14px}.caption{line-height:1.6}
+.sub{font-size:14px;color:var(--muted)}.noitems{padding:15px;margin-top:13px;background:#f2f7fa;color:var(--muted)}
+@media(max-width:700px){.actions{gap:6px}.zone{gap:14px}.actions button,.actions label{padding:7px 10px;font-size:14px}
+td:not(:first-child){display:flex;justify-content:space-between;gap:15px;text-align:right}
+td:not(:first-child)::before{content:attr(data-label);flex:0 0 auto;font-size:14px;text-align:left;color:var(--muted)}
+article{padding:10px}.big{font-size:25px}.statusgrid{font-size:14px}.sub{display:none}}
+</style>
+</head>
+<body>
+<header><div><b>合榫 <small>0.13.0</small></b><nav><a href="#drop">导入记录</a><a href="#how">记录方法</a></nav></div></header>
+<main><h1>哪一步感觉卡？</h1>
+<p class="intro">用程序目录里的 <code>更多工具/启动并记录卡顿.cmd</code> 打开软件，感觉卡顿后按 <kbd>F12</kbd>。关掉软件后，选取程序目录下 <code>.runtime/交互记录</code> 中的 TXT 文件。</p>
+<section id="drop" class="zone">
+<div class="boot"><h2>拖入本机交互记录</h2><p class="caption">可以一次选多份。只在本页读取，刷新即清空。<br>原文件保留在你的电脑上。</p></div>
+<div class="actions">
+<input id="files" type="file" accept=".txt,text/plain" multiple><label for="files">选择记录</label>
+<button id="demo" type="button">看示例</button><button id="reset" type="button" hidden>清空</button>
+</div></section>
+<p id="status" role="status" aria-live="polite">尚未读取记录。只想先看效果，可以点“看示例”。</p>
+<section id="panel" hidden>
+<h2 id="heading">本次记录</h2>
+<div class="statusgrid">
+<article>界面延迟<span class="big" id="lagCount"></span><div class="sub" id="lagHint"></div></article>
+<article>后台完成<span class="big" id="bgCount"></span><div class="sub" id="bgHint"></div></article>
+<article>手动标记<span class="big" id="markCount"></span><div class="sub" id="markHint"></div></article>
+</div>
+<h3>按页面查找</h3><p class="caption">按记录到的最长界面延迟排序。页面切换时，延迟可能记在上一个页面。</p>
+<div id="pages"></div>
+<h3>F12 标记前发生了什么</h3><p class="caption">在同一份记录中，向前找 3 秒内最近的一条界面延迟。事件时间相近不代表因果关系。最多列出最后 30 条标记。</p>
+<div id="marks"></div>
+<h3>最长的几次界面延迟</h3><div id="slow"></div>
+<h3>后台任务用时</h3><p class="caption">包括完成以及中途离开页面的任务。后台运行时，视图仍可响应操作。</p>
+<div id="work"></div>
+<p class="caption">两份按耗时排序的明细各列前 30 条。记录编号按本次读取的有效文件顺序排列。</p>
+</section>
+<section id="how"><h2>怎么判断</h2>
+<ol class="steps">
+<li><strong>界面延迟</strong>新版每 20 毫秒检查一次，间隔满 100 毫秒才记。旧记录每 80 毫秒检查，间隔满 280 毫秒才记。表中是扣掉采样周期后的额外时间。</li>
+<li><strong>后台完成</strong>计算结束用了几秒，不代表画面停了几秒。中途离开的任务单列在明细，不计入完成数。</li>
+<li><strong>手动标记</strong>短暂停顿也能察觉到。即使没有自动记录，仍可根据按键时间找出页面，记下刚才做的动作。</li>
+</ol><p class="alert">记录采用本机时间。不同记录相互独立。重复选择同内容的记录只算一次。没有延迟记录时，仍可能发生不到阈值的短暂停顿。</p>
+</section>
+<footer>合榫 · 离线查看　<a href="#drop">回到记录选择</a></footer>
+</main>
+<script>
+'use strict'
+const sample="板壳校核 0.12.0    本机交互记录\n时间\t页面\t事件\t毫秒\n23:48:55.677\t孔位与板框\t启动\t\n23:48:56.062\t旧壳换板 / 俯视\t切换页面\t\n23:48:56.063\t旧壳换板 / 俯视\t后台开始\t\n23:48:57.375\t旧壳换板 / 俯视\t后台结束\t1313\n23:48:57.376\t旧壳换板 / 热源剖面\t切换页面\t\n23:48:57.569\t旧壳换板 / 热源剖面\t手动标记\t\n23:48:58.002\t旧壳换板 / 热源剖面\t后台开始\t\n23:49:00.358\t旧壳换板 / 热源剖面\t后台结束\t2359\n23:49:00.689\t旧壳换板 / 俯视\t切换页面\t\n23:49:00.821\t旧壳换板 / 俯视\t手动标记\t\n23:49:01.019\t旧壳换板 / 热源剖面\t切换页面\t\n23:49:01.116\t孔位与板框\t切换页面\t\n23:49:01.332\t设计工程\t切换页面\t\n23:49:01.334\t设计工程\t后台开始\t\n23:49:02.107\t设计工程\t后台结束\t781\n23:49:02.282\t设计工程\t手动标记\t\n23:49:02.435\t孔位与板框\t切换页面\t\n23:49:02.743\t旧壳换板 / 俯视\t切换页面\t\n23:49:02.743\t旧壳换板 / 俯视\t后台开始\t\n23:49:04.100\t旧壳换板 / 俯视\t后台结束\t1359\n23:49:04.100\t旧壳换板 / 热源剖面\t切换页面\t\n23:49:04.264\t旧壳换板 / 热源剖面\t手动标记\t\n23:49:04.684\t旧壳换板 / 热源剖面\t后台开始\t\n23:49:06.972\t旧壳换板 / 热源剖面\t后台结束\t2281\n23:49:07.300\t旧壳换板 / 俯视\t切换页面\t\n23:49:07.429\t旧壳换板 / 俯视\t手动标记\t\n23:49:07.628\t旧壳换板 / 热源剖面\t切换页面\t\n23:49:07.710\t孔位与板框\t切换页面\t\n23:49:07.889\t设计工程\t切换页面\t\n23:49:07.890\t设计工程\t后台开始\t\n23:49:08.489\t设计工程\t后台结束\t594\n23:49:08.635\t设计工程\t手动标记\t\n23:49:08.819\t孔位与板框\t切换页面\t\n23:49:08.885\t孔位与板框\t退出\t\n";
+const at=id=>document.getElementById(id);
+let ticket=0;
+const node=(kind,text)=>{const el=document.createElement(kind);if(text!=null)el.textContent=String(text);return el};
+const timed=['界面延迟','后台结束','离开处理中页面'];
+const labels=['启动','后台开始','切换页面','手动标记','退出',...timed];
+function read(raw,id){
+ const lines=raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
+ if(!/^(?:合榫|板壳校核) \d+\.\d+\.\d+\s+本机交互记录(?:\s+20\/100 ms)?$/.test(lines[0])||lines[1]!=='时间\t页面\t事件\t毫秒')return null;
+ const events=[];
+ let last=-1,day=0,delay=null;
+ for(let i=2;i<lines.length;i++){
+  if(lines[i]==='')continue;
+  const parts=lines[i].split('\t');if(parts.length!==4)return null;
+  const [stamp,page,act,duration]=parts;
+  if(!/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}$/.test(stamp)||!/^[\u3400-\u9fffA-Za-z0-9 /·（）_-]{1,65}$/.test(page)||!page.trim()||!labels.includes(act))return null;
+  if(timed.includes(act)?!/^\d{1,12}$/.test(duration):duration!=='')return null;
+  const [hour,minute,sec,ms]=stamp.split(/[:.]/).map(Number);
+  const now=((hour*60+minute)*60+sec)*1000+ms;
+  if(now<last){if(last-now>43200000)day+=86400000;else delay=null}
+  last=now;
+  const time=now+day;
+  const row={id,stamp,time,page,act,ms:duration===''?null:Number(duration)};
+  if(act==='界面延迟')delay=row;
+  if(act==='手动标记'&&delay&&time>=delay.time&&time-delay.time<=3000)row.near=delay;
+  events.push(row)
+ }
+ return events.length?events:null
+}
+function table(container,titles,items,empty){
+ const box=at(container);
+ if(!items.length){const p=node('p',empty);p.className='noitems';box.replaceChildren(p);return}
+ const t=node('table'),head=node('thead'),tr=node('tr'),body=node('tbody');
+ for(const title of titles){const h=node('th',title);h.scope='col';tr.append(h)}
+ head.append(tr);
+ for(const row of items){
+   const r=node('tr');
+   row.forEach((value,i)=>{const d=node('td',value);d.dataset.label=titles[i];r.append(d)});
+   body.append(r)
+ }
+ t.append(head,body);box.replaceChildren(t)
+}
+function hide(){
+ at('panel').hidden=true;at('reset').hidden=true;
+ for(const key of ['marks','pages','slow','work','lagCount','markCount','bgCount','lagHint','markHint','bgHint'])at(key).replaceChildren()
+}
+function tell(text,problem=false,phase='done'){
+ const p=at('status');p.textContent=text;p.classList.toggle('problem',problem);p.dataset.phase=phase
+}
+function show(entries,count,title){
+ const groups=new Map(),slow=[],jobs=[],marks=[];let done=0,away=0;
+ for(const r of entries){
+  if(!groups.has(r.page))groups.set(r.page,{page:r.page,num:0,max:0,job:0,mark:0});
+  const g=groups.get(r.page);
+  if(r.act==='界面延迟'){g.num++;g.max=Math.max(g.max,r.ms);slow.push(r)}
+  if(r.act==='后台结束'){done++;g.job++;jobs.push(r)}
+  if(r.act==='离开处理中页面'){away++;jobs.push(r)}
+  if(r.act==='手动标记'){marks.push(r);g.mark++}
+ }
+ const ms=x=>x+' ms',moment=r=>'#'+r.id+' · '+r.stamp;
+ at('lagCount').textContent=slow.length;at('bgCount').textContent=done;at('markCount').textContent=marks.length;
+ slow.sort((a,b)=>b.ms-a.ms);jobs.sort((a,b)=>b.ms-a.ms);
+ at('lagHint').textContent=slow.length?'最长 '+ms(slow[0].ms):'没有超过记录阈值';
+ at('bgHint').textContent=away?'另有 '+away+' 次中途离开':'无中途离开记录';
+ at('markHint').textContent='来自 '+count+' 份记录';
+ at('heading').textContent=title;
+ table('pages',['页面','界面延迟次数','最长延迟','后台完成数','F12 标记数'],[...groups.values()].sort((a,b)=>b.max-a.max||b.mark-a.mark).map(g=>[g.page,g.num,g.num?ms(g.max):'—',g.job,g.mark]));
+ table('marks',['记录与时间','标记页面','此前 3 秒内的延迟'],marks.slice(-30).map(r=>[moment(r),r.page,r.near?r.near.page+' · '+ms(r.near.ms):'未记录']),'未找到 F12 标记。');
+ table('slow',['记录与时间','当时页面','额外延迟'],slow.slice(0,30).map(r=>[moment(r),r.page,ms(r.ms)]),'未记录到超过阈值的界面延迟。');
+ table('work',['记录与时间','页面','事件','耗时'],jobs.slice(0,30).map(r=>[moment(r),r.page,r.act,ms(r.ms)]),'没有完成或中途离开的任务记录。');
+ at('panel').hidden=false;at('reset').hidden=false
+}
+async function ingest(picked){
+ const mine=++ticket;hide();tell('正在本机读取…',false,'reading');
+ const records=[],seen=new Set(),modes=new Set();let skipped=0,repeat=0,size=0;
+ for(const file of picked){
+   if(file.size>10485760||size+file.size>20971520){skipped++;continue}
+   size+=file.size;
+   try{
+    const raw=(await file.text()).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+    if(ticket!==mine)return;
+    if(seen.has(raw)){repeat++;continue}
+    const events=read(raw,seen.size+1);
+    if(!events){skipped++;continue}
+    modes.add(raw.split('\n',1)[0].endsWith('20/100 ms')?'20/100 ms':'80/280 ms');seen.add(raw);for(const item of events)records.push(item)
+   }catch{skipped++}
+ }
+ if(ticket!==mine)return;
+ if(!records.length){tell('无法读取。请选择本软件的交互记录 TXT，单份不超过 10 MiB，合计不超过 20 MiB。',true);return}
+ show(records,seen.size,'我的记录');
+ const mode=modes.size===1?'采样与阈值 '+[...modes][0]+'。':'包含两种采样阈值，比较延迟时请分开查看。';
+ tell('读取 '+seen.size+' 份，共 '+records.length+' 行。'+mode+(repeat?' 已忽略 '+repeat+' 份重复记录。':'')+(skipped?' 已跳过 '+skipped+' 份格式异常或过大的文件。':''),!!skipped);
+}
+at('files').onchange=()=>{const f=Array.from(at('files').files);at('files').value='';if(f.length)ingest(f)};
+at('demo').onclick=()=>{ticket++;hide();show(read(sample,1),1,'操作示例');tell('内置示例取自两轮自动操作，沿用 80/280 ms 采样。6 次标记由测试程序触发，未使用你的操作记录。')};
+at('reset').onclick=()=>{ticket++;hide();tell('已清空本页数据，原文件保留。')};
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>e.preventDefault());
+const zone=at('drop');
+zone.ondragover=e=>{e.preventDefault();zone.classList.add('active')};zone.ondragleave=()=>zone.classList.remove('active');
+zone.ondrop=e=>{e.preventDefault();zone.classList.remove('active');const f=Array.from(e.dataTransfer.files);if(f.length)ingest(f)};
+</script></body></html>

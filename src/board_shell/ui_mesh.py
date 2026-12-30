@@ -231,7 +231,8 @@ def preview_request(app,width,height):
     dy=max(max(p[1] for p in box)-min(p[1] for p in box),1e-8)
     unit=max(1e-10,min((width-px(90))/dx,(height-px(100))/dy,
                         math.sqrt((MAX_PIXELS-50000)/(dx*dy)),2350/dx,1550/dy))
-    scale=unit*getattr(app,"model_zoom",1.)
+    zoom=getattr(app,"model_zoom",1.)
+    scale=unit*zoom
     nav=getattr(app,"model_nav",None)
     ox,oy=nav.offset if nav else (0.,0.)
     # Clip the image to the window. 32x zoom must not allocate a 32x larger bitmap.
@@ -254,7 +255,7 @@ def preview_request(app,width,height):
     key=(id(model),angle,w,h,scale,show_wire,orbit,x0,y0)
     return {"key":key,"triangles":triangles,"bounds":bounds,"angle":angle,"orbit":orbit,
             "width":w,"height":h,"left":left,"top":top,"x0":x0,"y0":y0,
-            "scale":scale,"wireframe":show_wire,"original_count":len(triangles),
+            "scale":scale,"zoom":zoom,"wireframe":show_wire,"original_count":len(triangles),
             "buffer":buffer,"shift":(width/2-left-w/2+ox,height/2-top-h/2+oy),
             "canvas_width":width,"canvas_height":height}
 
@@ -402,7 +403,7 @@ def display_mesh(app,canvas,request,current):
     for edge in (0,height-self_px(app,34)):
         canvas.create_rectangle(0,edge,width,edge+self_px(app,34),fill="#f8fbff",outline="")
     canvas.create_text(self_px(app,13),self_px(app,12),text=caption,anchor="nw",fill=MUTED,width=width-self_px(app,130),font=(FACE,9))
-    canvas.create_text(width-self_px(app,14),self_px(app,12),text=f"{app.model_zoom:.0%}  ·  {('自由视角' if request['orbit'] else str(request['angle']*90)+'°')}",anchor="ne",fill=INK,font=(FACE,9,"bold"))
+    canvas.create_text(width-self_px(app,14),self_px(app,12),text=f"{request['zoom']:.0%}  ·  {('自由视角' if request['orbit'] else str(request['angle']*90)+'°')}",anchor="ne",fill=INK,font=(FACE,9,"bold"))
     options=app.stl_options
     canvas.create_text(width/2,height-self_px(app,18),text=f'蓝色虚线为 {options["axis"].upper()} = {options["level_mm"]:g} mm 截面，旋转视图不改变装配角度。',
                        fill=BLUE,width=width-self_px(app,34),font=(FACE,9),justify="center")

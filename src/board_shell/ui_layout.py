@@ -17,7 +17,7 @@ from .module_library import catalog, val, vec
 from .module_store import Shelf
 from .ui_layout_actions import Actions
 from .ui_layout_plot import paint, overlay
-from .ui_layout_form import build
+from .ui_layout_form import build_steps
 from .ui_navigation import choice
 from .ui_module_editor import numbers, fmt, choose
 from .orbit import orbit_angles
@@ -52,7 +52,6 @@ def enable(b,ok):
 
 
 class LayoutPage(Actions):
-    paint=paint
     def __init__(self,app,joint):
         self.app,self.top,self.px,self.joint=app,app.root,app._px,joint
         self.samples=app.project_root/"samples"/"layout"
@@ -66,6 +65,7 @@ class LayoutPage(Actions):
         self.rows,self.parts,self.history,self.future,self.options=[],{},[],[],[]
         self.yaw,self.pitch=32,27
         self.iso_zoom=1.
+        self._view_job=None
         def s(text=""):
             return tk.StringVar(self.top,text)
         self.status,self.scene_label,self.part_label,self.count,self.pick_part=s(),s(),s(),s(),s()
@@ -80,8 +80,9 @@ class LayoutPage(Actions):
         self.v["require_reuse"]=tk.BooleanVar(self.top,False)
         self.v.update(locked=tk.BooleanVar(self.top),rotate=tk.BooleanVar(self.top))
         self.v["thickness"].set("2.4")
-        build(self)
         self._trial_part=""
+
+    def _bind_controls(self):
         watch(self.page, self.print_mode, self.update_trial)
         for k,v in self.v.items():
             if k!="thickness":
@@ -95,8 +96,40 @@ class LayoutPage(Actions):
         for w,_ in self.layout:
             w.pack_forget()
         self.top.title("设计工程　·　"+self.title)
-        self.page.pack(fill="both",expand=True)
         self.active=True
+        steps=build_steps(self)
+        if sample=="empty":
+            # Editing an existing project calls read_design immediately.
+            for _ in steps:
+                pass
+            self._ready(sample)
+            return
+        self.busy=True
+        self.status.set("正在准备元件排布与散热视图…")
+        loading=ttk.Frame(self.top,style="Ground.TFrame")
+        loading.pack(fill="both",expand=True)
+        ttk.Label(loading,textvariable=self.status,style="Section.TLabel").place(
+            relx=.5,rely=.5,anchor="center")
+
+        def advance():
+            if not self.active:
+                return
+            try:
+                next(steps)
+            except StopIteration:
+                loading.destroy()
+                self.busy=False
+                self._ready(sample)
+                if not self.busy:
+                    finish_exit(self, True)
+                return
+            self.top.after(3,advance)
+
+        self.top.after(3,advance)
+
+    def _ready(self,sample):
+        self._bind_controls()
+        self.page.pack(fill="both",expand=True)
         self.refresh_library("F40")
         if sample=="empty":
             self.load(manual_scene([160,100,60]),None,"未命名工程")
@@ -124,9 +157,10 @@ class LayoutPage(Actions):
             return False
         if self.editor:
             self.cancel_editor()
+        self._cancel_view_job()
         self.active=False
         self.release_project()
-        self.app.destroy_page(self.page)
+        self.app.destroy_page(self.page,bulk=True)
         # Do not let the next mesh worker collect Tk variables through a cycle.
         self.review.w=None
         self.app.layout_page=None
@@ -193,11 +227,14 @@ class LayoutPage(Actions):
                 self.warn(exc)
             # Record any changes before the usual unsaved-edits prompt.
             finish_exit(self, ok)
-        try:
-            threading.Thread(target=task,daemon=True).start()
-        except RuntimeError as exc:
-            q.put((False,str(exc)))
-        self.top.after(24,poll)
+        def launch():
+            try:
+                threading.Thread(target=task,daemon=True).start()
+            except RuntimeError as exc:
+                q.put((False,str(exc)))
+            self.top.after(24,poll)
+        # Finish the first paint before the geometry thread competes for the GIL.
+        self.top.after_idle(lambda:self.top.after(1,launch))
 
     def load(self,scene,plan,label,document=None,path=None):
         shared=(self.document and scene.get("kind")=="dual" and self.document.scene.get("kind")=="dual"
@@ -729,6 +766,28 @@ class LayoutPage(Actions):
             msg+=f'　Z 向 {i["dz"]:+.3f} mm'
         self.note(msg,RED if i["reserve"]<-1e-7 else INK)
 
+    def _cancel_view_job(self):
+        if self._view_job is not None:
+            self.canvas.after_cancel(self._view_job)
+            self._view_job=None
+
+    def paint(self,evt=None):
+        self._cancel_view_job()
+        paint(self,evt)
+
+    def _flush_view(self):
+        self._view_job=None
+        if self.active and self.iso:
+            self.paint()
+
+    def navigate(self):
+        # Plan hit tests need the new inverse transform immediately. In 3D the
+        # camera already contains every input delta, so draw the latest pose once.
+        if not self.iso:
+            self.paint()
+        elif self.active and self._view_job is None:
+            self._view_job=self.canvas.after_idle(self._flush_view)
+
     def switch_view(self):
         self.selection_drag=None
         self.iso=not self.iso
@@ -772,7 +831,7 @@ class LayoutPage(Actions):
         x,y,u,v=self.selection_drag
         if self.iso:
             self.yaw,self.pitch=orbit_angles(u,v,e.x-x,e.y-y,slop=self.px(3))
-            self.paint()
+            self.navigate()
             return
         if self.to_uv:
             a,b=self.to_uv(e.x,e.y)

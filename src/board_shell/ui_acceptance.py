@@ -18,7 +18,7 @@ import sys
 import time
 import traceback
 
-from . import __version__
+from . import APP_NAME, __version__
 from .core import check_geometry
 
 
@@ -348,12 +348,12 @@ class AcceptanceDriver:
         self.summary.update(status="failed", passed=False, ended_utc=utc_now(), error=str(exc),
                             live_read=False, completed_case_count=len(self.completed))
         self._event("acceptance_failed", error=str(exc), traceback=traceback.format_exc())
-        self.root.title("钣金协同工作台 · 板壳校核 · 自动验收失败")
+        self.root.title(APP_NAME + " · 自动验收失败")
         # Keep the owned window and any in-flight EDA worker alive for diagnosis.
         # No background client or user engineering session is stopped here.
 
     def start(self):
-        self.root.title("钣金协同工作台 · 板壳校核 · 自动验收·原生重读")
+        self.root.title(APP_NAME + " · 自动验收·原生重读")
         self._event("acceptance_started")
         self._mapped_deadline = self._active_time() + 15
         self.root.after(250, lambda: self._safe(self._visibility_tick))

@@ -7,7 +7,7 @@ from pathlib import Path
 import struct
 
 from .core import ValidationError
-from .stl import (MAX_BYTES, MAX_TRIANGLES, UNIT_SCALES, _finite, _parse_ascii, _quality,
+from .stl import (MAX_BYTES, MAX_TRIANGLES, UNIT_SCALES, _finite, _parse_ascii, _quality, _closed_quality,
                   mesh_issue)
 from .tray import _binary, _decoded
 from .trial_output import bounds, volume, READBACK_MM
@@ -20,7 +20,7 @@ INDEX_LIMIT = 600_000
 class PartIndex:
     """Keep binary records compact. Components are connected by exact shared edges."""
 
-    def __init__(self, path, units):
+    def __init__(self, path, units, *, _require_single=False):
         self.path = Path(path)
         if not isinstance(units, str) or units not in UNIT_SCALES:
             raise ValidationError("请先确认 STL 单位（mm / cm / m / inch）。")
@@ -43,19 +43,26 @@ class PartIndex:
         if not count:
             raise ValidationError("STL 没有三角面。")
         self.count = count
-        self.groups = self._connected()
-        self.rows = [self._row(group) for group in self.groups]
+        # A generated gauge must already be one shell. The full quality test
+        # in choose() verifies connectivity, winding and manifold topology.
+        # Only the assembly picker needs a second pass to label components.
+        self._index(_require_single)
+
+    def _index(self, single):
+        self.groups = [range(self.count)] if single else self._connected()
+        self.rows = [self._row(group, check=single) for group in self.groups]
         # Stable IDs: larger parts first, then position, then original record order.
         order = sorted(range(len(self.rows)), key=lambda i: (-self.rows[i]["triangles"],
                                                              self.rows[i]["bounds_mm"]["min"]))
         self.groups = [self.groups[i] for i in order]
         self.rows = [dict(self.rows[i], id=j) for j, i in enumerate(order, 1)]
 
-    def _records(self, i):
+    def _records(self, i, *, check=False):
         if self.raw is None:
             return self.facets[i], self.normals[i]
         f = struct.unpack_from("<12fH", self.raw, 84+i*50)
-        _finite(f[:12])
+        if check:
+            _finite(f[:12])
         return (f[3:6], f[6:9], f[9:12]), f[:3]
 
     def _connected(self):
@@ -69,7 +76,7 @@ class PartIndex:
 
         points, edges = {}, {}
         for i in range(self.count):
-            tri, _ = self._records(i)
+            tri, _ = self._records(i, check=True)
             ids = [points.setdefault(tuple(p), len(points)) for p in tri]
             for a, b in zip(ids, ids[1:]+ids[:1]):
                 key = (a << 24)+b if a < b else (b << 24)+a
@@ -86,10 +93,10 @@ class PartIndex:
             groups[root].append(i)
         return list(groups.values())
 
-    def _row(self, group):
+    def _row(self, group, *, check):
         lo, hi = [float("inf")]*3, [-float("inf")]*3
         for i in group:
-            for p in self._records(i)[0]:
+            for p in self._records(i, check=check)[0]:
                 for k, val in enumerate(p):
                     if val < lo[k]:
                         lo[k] = val
@@ -105,7 +112,10 @@ class PartIndex:
                     triangles=self.count, parts=self.rows, scope="edge-connected-surfaces",
                     note="按共边列出曲面壳。数量不等同于零件数，单选后再验拓扑。请核对内腔和嵌套关系。")
 
-    def choose(self, part=None):
+    def choose(self, part=None, *, _probe=False):
+        if _probe and self.count > MAX_TRIANGLES:
+            self._index(False)
+            return self.choose(part)
         if part is None and len(self.groups) == 1:
             part = 1
         if type(part) is not int or not 1 <= part <= len(self.groups):
@@ -114,12 +124,27 @@ class PartIndex:
         if len(group) > MAX_TRIANGLES:
             raise ValidationError(f"该单壳有 {len(group)} 面，超过 {MAX_TRIANGLES} 面，请从原设计适当简化后重试。")
         tris, normals = [], []
-        for i in group:
-            t, normal = self._records(i)
-            tris.append([tuple(x*self.scale for x in p) for p in t])
-            normals.append(normal)
+        if self.raw is not None and self.scale == 1.:
+            # Vertices are already tuples of finite floats in mm.
+            for i in group:
+                t, normal = self._records(i)
+                tris.append(list(t))
+                normals.append(normal)
+        else:
+            for i in group:
+                t, normal = self._records(i)
+                tris.append([tuple(x*self.scale for x in p) for p in t])
+                normals.append(normal)
         box = self.rows[part-1]["bounds_mm"]
-        q = _quality(tris, normals, box)
+        if _probe:
+            q = _closed_quality(tris, normals, box)
+            if q is None or q["connected_surface_shells"] != 1:
+                # Reuse the same input bytes even if the file changed on disk.
+                del tris, normals
+                self._index(False)
+                return self.choose()
+        else:
+            q = _quality(tris, normals, box)
         issue = mesh_issue(q)
         if issue:
             raise ValidationError(f"第 {part} 件 · "+issue)
@@ -139,11 +164,17 @@ def inventory(path, units):
     return PartIndex(path, units).summary()
 
 
+def read_single(path):
+    """Reopen internal mm output. Reject disconnected geometry, never select a subset."""
+    return PartIndex(path, "mm", _require_single=True).choose()
+
+
 def select_part(path, units, part=None, expected_sha=None):
-    index = PartIndex(path, units)
+    # With no part selected, a clean single shell needs no assembly labels.
+    index = PartIndex(path, units, _require_single=part is None)
     if expected_sha and index.sha != expected_sha:
         raise ValidationError("原 STL 已变化，请刷新分件清单。")
-    return index.choose(part)
+    return index.choose(part, _probe=part is None)
 
 
 def export_part(mesh, destination):

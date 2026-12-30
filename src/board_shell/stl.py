@@ -23,13 +23,13 @@ BASES = {"x": {"normal": "X", "u": "Y", "v": "Z"},
 
 
 def _cross3(a, b, c):
-    u = [b[i] - a[i] for i in range(3)]
-    v = [c[i] - a[i] for i in range(3)]
-    return [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]]
+    ux,uy,uz = b[0]-a[0], b[1]-a[1], b[2]-a[2]
+    vx,vy,vz = c[0]-a[0], c[1]-a[1], c[2]-a[2]
+    return [uy*vz - uz*vy, uz*vx - ux*vz, ux*vy - uy*vx]
 
 
 def _finite(values):
-    if not all(math.isfinite(v) for v in values):
+    if not all(map(math.isfinite, values)):
         raise ValidationError("STL 含 NaN 或 Infinity。请重新导出有限坐标网格。")
 
 
@@ -69,6 +69,87 @@ def _parse_ascii(raw):
 
 
 def _quality(triangles, normals, bounds):
+    # Preserve the complete diagnostic for any surface that does not prove
+    # itself a closed, consistently oriented two-manifold.
+    if triangles and isinstance(normals, (tuple, list)) and len(normals) == len(triangles):
+        fast = _closed_quality(triangles, normals, bounds)
+        if fast is not None:
+            return fast
+    return _full_quality(triangles, normals, bounds)
+
+
+def _closed_quality(triangles, normals, bounds):
+    """One oriented link per vertex, no edge/face/adjacency copies.
+
+    A triangle (a,b,c) contributes b -> c to a's link. Each link must
+    form ONE simple cycle of length >= 3. This proves every directed edge
+    has exactly one reverse edge, excludes duplicate and opposite pairs
+    and rejects closed components joined only at a vertex.
+    """
+    verts, links = {}, []
+    def index(point):
+        key = tuple(point)
+        v = verts.get(key)
+        if v is None:
+            v = len(links)
+            verts[key] = v
+            links.append({})
+        return v
+
+    span = max(b-a for a,b in zip(bounds["min"], bounds["max"]))
+    area_eps = max(1e-20, span*span*1e-14)
+    mismatch = 0
+    for tri,supplied in zip(triangles,normals):
+        a,b,c = index(tri[0]),index(tri[1]),index(tri[2])
+        if a==b or b==c or a==c or b in links[a] or c in links[b] or a in links[c]:
+            return None
+        links[a][b],links[b][c],links[c][a] = c,a,b
+        nx, ny, nz = _cross3(*tri)
+        norm = math.sqrt(sum((nx*nx, ny*ny, nz*nz)))
+        if norm <= area_eps:
+            return None
+        if any(supplied):
+            u, v, w = supplied
+            declared = math.sqrt(sum((u*u, v*v, w*w)))
+            if declared and sum((nx*u, ny*v, nz*w))/(declared*norm) < .999:
+                mismatch += 1
+
+    for fan in links:
+        if len(fan) < 3:
+            return None
+        start = next(iter(fan))
+        current = start
+        for j in range(len(fan)):
+            current = fan.get(current)
+            if current is None or (current == start and j+1 < len(fan)):
+                return None
+        if current != start:
+            return None
+
+    # Vertex and face connectivity coincide only after the ring checks.
+    seen = bytearray(len(links))
+    count = 0
+    for v in range(len(links)):
+        if seen[v]:
+            continue
+        count += 1
+        stack = [v]
+        seen[v] = 1
+        while stack:
+            for target in links[stack.pop()]:
+                if not seen[target]:
+                    seen[target] = 1
+                    stack.append(target)
+    return {"status":"topology-clean", "boundary_edges":0, "nonmanifold_edges":0,
+            "nonmanifold_vertices":0, "inconsistent_winding_edges":0,
+            "degenerate_triangles":0, "duplicate_triangles":0,
+            "stored_normal_mismatches":mismatch, "connected_surface_shells":count,
+            "vertex_count":len(links), "edge_count":3*len(triangles)//2,
+            "welding":"none", "self_intersection_check":"not-performed",
+            "solid_validity":"not-claimed", "area_epsilon_mm2":area_eps}
+
+
+def _full_quality(triangles, normals, bounds):
     edges, faces, vertex_faces = defaultdict(list), Counter(), defaultdict(list)
     degenerate = mismatch = 0
     parents = list(range(len(triangles)))
@@ -184,7 +265,8 @@ def read_stl(path, units):
     if not triangles:
         raise ValidationError("STL 没有三角面。请导出实际零件网格。")
     scale = UNIT_SCALES[units]
-    triangles = [[[v*scale for v in p] for p in tri] for tri in triangles]
+    if scale != 1.:
+        triangles = [[[v*scale for v in p] for p in tri] for tri in triangles]
     if any(abs(v) > 1e7 for tri in triangles for p in tri for v in p):
         raise ValidationError("STL 换算后坐标超过 10000000 mm。请核对导出单位和坐标。")
     bounds = {"min": [min(p[i] for t in triangles for p in t) for i in range(3)],

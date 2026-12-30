@@ -6,6 +6,7 @@ not a Euclidean distance, overlap volume, or a required movement. No sampling.
 from __future__ import annotations
 
 from collections import Counter
+from itertools import chain
 import math
 
 from .core import ValidationError
@@ -69,10 +70,21 @@ def _axis_gap(tri, center, half, base, bound):
     return base
 
 
+class _Facets(tuple):
+    """Keep scan order for ties, but bound small runs of neighbouring faces."""
+
+    def __init__(self, records):
+        self.blocks = []
+        for start in range(0, len(self), 48):
+            run = self[start:start+48]
+            x,y,z,X,Y,Z,_ = zip(*run)
+            self.blocks.append(((min(x),min(y),min(z),max(X),max(Y),max(Z)), run))
+
+
 def _facets(mesh):
-    return [(min(a[0],b[0],c[0]), min(a[1],b[1],c[1]), min(a[2],b[2],c[2]),
+    return _Facets((min(a[0],b[0],c[0]), min(a[1],b[1],c[1]), min(a[2],b[2],c[2]),
              max(a[0],b[0],c[0]), max(a[1],b[1],c[1]), max(a[2],b[2],c[2]), (a,b,c))
-            for a,b,c in mesh["triangles_mm"]]
+            for a,b,c in mesh["triangles_mm"])
 
 
 def _distance(facets, box):
@@ -81,18 +93,27 @@ def _distance(facets, box):
     half = ((X-x)/2, (Y-y)/2, (Z-z)/2)
     best = roof = math.inf
     closest = None
-    for a,b,c,A,B,C,tri in facets:
-        # Minimum overhead surface over the FULL footprint, not one ray through its center.
-        if C >= z and c < roof and a <= X and A >= x and b <= Y and B >= y:
-            top = _clip(_trim(tri,box,(0,1)),2,z,1)
-            if top:
-                roof = min(roof, min(p[2] for p in top))
-        if a-X >= best or b-Y >= best or c-Z >= best or x-A >= best or y-B >= best or z-C >= best:
-            continue
-        lower = max(a-X,b-Y,c-Z,x-A,y-B,z-C)
-        distance = _axis_gap(tri, center, half, lower, best)
-        if distance < best:
-            best, closest = distance, tri
+    for bounds, run in getattr(facets, "blocks", ((None, facets),)):
+        if bounds is not None:
+            a,b,c,A,B,C = bounds
+            # A distant face can still set the roof. Skip a run only when it
+            # cannot improve EITHER quantity, using the same strict ties below.
+            overhead = C >= z and c < roof and a <= X and A >= x and b <= Y and B >= y
+            if not overhead and (a-X >= best or b-Y >= best or c-Z >= best or
+                                 x-A >= best or y-B >= best or z-C >= best):
+                continue
+        for a,b,c,A,B,C,tri in run:
+            # Minimum overhead surface over the FULL footprint, not one ray through its center.
+            if C >= z and c < roof and a <= X and A >= x and b <= Y and B >= y:
+                top = _clip(_trim(tri,box,(0,1)),2,z,1)
+                if top:
+                    roof = min(roof, min(p[2] for p in top))
+            if a-X >= best or b-Y >= best or c-Z >= best or x-A >= best or y-B >= best or z-C >= best:
+                continue
+            lower = max(a-X,b-Y,c-Z,x-A,y-B,z-C)
+            distance = _axis_gap(tri, center, half, lower, best)
+            if distance < best:
+                best, closest = distance, tri
     # For intersections, choose an interior point of an actual clipped triangle.
     region = _trim(closest, box, (0,1,2), max(0.,best)+EPS)
     witness = [sum(p[k] for p in region)/len(region) for k in range(3)] if region else None
@@ -111,7 +132,12 @@ def _inside(facets, box):
         u,v = (k+1)%3, (k+2)%3
         x,y,z = point[u],point[v],point[k]
         count = 0
-        for rec in facets:
+        candidates = facets
+        if isinstance(facets, _Facets):
+            candidates = chain.from_iterable(
+                run for b, run in facets.blocks
+                if b[u] <= x <= b[u+3] and b[v] <= y <= b[v+3] and b[k+3] >= z)
+        for rec in candidates:
             if rec[u] > x or rec[u+3] < x or rec[v] > y or rec[v+3] < y or rec[k+3] < z:
                 continue
             a,b,c = rec[-1]
@@ -173,14 +199,15 @@ def _row(facets, bounds, box, gap, rim=None):
                 roof_delta_mm=roof-box[5] if roof is not None else None)
 
 
-def fit(mesh, items, gap=.3):
+def fit(mesh, items, gap=.3, *, facets=None):
     issue = mesh_issue(mesh["quality"])
     if issue:
         raise ValidationError(issue)
     gap = val(gap,"每面预留",0.,100.)
     if not isinstance(items,(list,tuple)) or not 1 <= len(items) <= 150:
         raise ValidationError("请指定 1 至 150 项待验包络。")
-    facets = _facets(mesh)
+    if facets is None:
+        facets = _facets(mesh)
     rows, seen, cache = [], set(), {}
     for item in items:
         if not isinstance(item,dict):

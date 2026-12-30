@@ -80,7 +80,7 @@ def replay(source,folder,progress=None):
     if doc.get("schema")!="board-shell/retrofit-1" or not isinstance(doc.get("options"),dict):
         raise ValidationError("请选择由旧壳换板生成的 retrofit.json。")
     options=doc["options"]
-    if set(options)-{"drop","frame","avoid","sink_size","pad"}!={"part","units","mode","gap","wall","allow","module","power","rise","flow","hot"}:
+    if set(options)-{"drop","frame","avoid","sink_size","pad","sink_rotation"}!={"part","units","mode","gap","wall","allow","module","power","rise","flow","hot"}:
         raise ValidationError("输入参数不完整，请恢复原换板记录。")
     if not isinstance(doc.get("before"),dict) or _digest(source)!=doc["before"].get("source_sha256"):
         raise ValidationError("请选择当时使用的原壳 STL。")

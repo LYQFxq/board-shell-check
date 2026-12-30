@@ -113,11 +113,14 @@ class CloseWhileBusy(unittest.TestCase):
         page = open_retro(self.app, "jlc-b")
         self.wait(page)
         self.assertIsNotNone(page.result)
-        q = dict(guard=page.guard, report=page.result.report, cover=page.cover, params={}, dest=None)
+        # Run the real comparison so a failure before the write cannot masquerade as a save error.
+        params = dict(spacers=[4.], floor_z=0., max_edits=1, power=8., rise=12., flow=2.4)
+        q = dict(guard=page.guard, report=page.result.report, cover=page.cover, params=params, dest=None)
         queue = SimpleQueue()
-        with patch("board_shell.spacer_compare.compare", return_value=None), \
-             patch("board_shell.spacer_compare.export_comparison", side_effect=OSError("另存失败")):
+        with patch("board_shell.spacer_compare.export_comparison", side_effect=OSError("另存失败")) as write:
             _job("compare", q, queue, Event())
+        write.assert_called_once()
+        self.assertEqual(write.call_args.args[0].report["rows"][0]["spacer_mm"], 4.)
         page.busy = True
         page.action = "compare"
         page.events = queue
@@ -127,6 +130,28 @@ class CloseWhileBusy(unittest.TestCase):
         self.assertIs(self.app.retro_page, page)
         self.assertIn("另存失败", page.status.cget("text"))
         self.assertFalse(page.pending_close or page.pending_exit)
+
+    def test_failed_compare_after_edit_keeps_error_without_restoring_stale_result(self):
+        from board_shell.ui_retrofit import open_retro
+        page = open_retro(self.app, "tolerance")
+        self.wait(page)
+        self.assertIsNotNone(page.result)
+        with patch("board_shell.ui_retrofit.Thread") as worker:
+            page.start("compare", dest=None, guard=page.guard, report=page.result.report, params={})
+        worker.return_value.start.assert_called_once()
+        self.root.after_cancel(page.poll_id)
+        page.vars["flow"].set("2.1")
+        self.app.close()
+        self.assertTrue(page.pending_exit)
+        page.events.put(("write_error", "另存失败，空间不足"))
+        page.poll()
+        self.assertFalse(self.app._closing)
+        self.assertFalse(page.pending_exit or page.pending_close or page.busy)
+        self.assertIn("空间不足", page.status.cget("text"))
+        self.assertIsNone(page.result)
+        self.assertNotIn("满足", page.head.cget("text"))
+        self.assertTrue(page.save_btn.instate(["disabled"]))
+        self.assertTrue(page.run_btn.instate(["!disabled"]))
 
     def test_close_curve_during_import_skips_the_second_automatic_analysis(self):
         from board_shell.ui_curve import open_curve

@@ -21,6 +21,7 @@ from .ui_lifetime import finish_exit, watch
 from .ui_navigation import back_link, choice
 from .ui_theme import (WHITE, MUTED, INK, RED, AMBER, GREEN, BLUE, FACE, MONO,
                        auto_scrollbar)
+from . import APP_NAME
 from . import ui_u_shell_plot as plot
 
 
@@ -68,7 +69,7 @@ class ShellPage:
         header.pack(fill="x")
         back_link(self, header, self.close, p)
         ttk.Label(header, text="U 形底壳", style="Title.TLabel").pack(side="left")
-        ttk.Label(header, text="板壳校核  /  结构试算", style="Version.TLabel").pack(side="left", padx=p(12))
+        ttk.Label(header, text=APP_NAME+"  /  结构试算", style="Version.TLabel").pack(side="left", padx=p(12))
         self.open_btn = self.button(header, "打开 .eprj3", self.choose, "Nav")
         self.open_btn.pack(side="right")
         self.reload_btn = self.button(header, "重新读取", self.reload, "Nav")

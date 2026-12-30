@@ -7,7 +7,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
-from . import DESKTOP_BUILD
+from . import APP_NAME, DESKTOP_BUILD
 from .ui_theme import GREEN, MUTED, RED
 from .windows_update import (home_for,automatic,configure,rollback,check,remember,due,REPOSITORY)
 
@@ -52,14 +52,14 @@ class Updates:
             return
         p=self.app._px
         w=self.dialog=tk.Toplevel(self.root)
-        w.title("板壳校核 · 软件更新")
+        w.title(APP_NAME+" · 软件更新")
         w.transient(self.root)
         w.resizable(False,False)
         w.protocol("WM_DELETE_WINDOW",self.close)
         w.bind("<Escape>",lambda e:self.close())
         box=ttk.Frame(w,padding=p(20))
         box.pack(fill="both",expand=True)
-        ttk.Label(box,text="板壳校核  "+DESKTOP_BUILD,style="Subhead.TLabel").pack(anchor="w")
+        ttk.Label(box,text=APP_NAME+"  "+DESKTOP_BUILD,style="Subhead.TLabel").pack(anchor="w")
         ttk.Label(box,text="GitHub   /   "+REPOSITORY,style="Muted.TLabel").pack(anchor="w",pady=(p(4),p(16)))
         self.switch=ttk.Checkbutton(box,variable=self.enabled,text="启动后自动检查并下载新版",command=self.toggle)
         self.switch.pack(anchor="w")

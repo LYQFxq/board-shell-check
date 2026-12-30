@@ -21,6 +21,27 @@ class ImpactTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.work = Path(tmp.name)
 
+    def test_auto_window_reuses_only_its_verified_copy_and_successful_crops(self):
+        from unittest.mock import patch
+        from board_shell import service_project as service
+        s = analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
+        with (patch.object(service,"inspect_part",wraps=inspect_part) as read,
+              patch.object(service,"_crop",wraps=service._crop) as cut):
+            job = plan(s,"J1",self.work,zones=None,open_copy=True)
+        zone = job.report["zones"][0]
+        # Keep the original source validation. The new window was just decoded
+        # and checked from exactly these bytes in open_window.
+        self.assertEqual([c.args[0].name for c in read.call_args_list],["before.stl"])
+        chosen = [c for c in cut.call_args_list if c.args[1] == zone["box"]]
+        self.assertEqual(len(chosen),2)
+        # Re-read independently and require identical bytes and report fields.
+        saved = self.work/"shell.stl"
+        saved.write_bytes(job.shell)
+        info, trial = service._crop(inspect_part(saved,"mm"),zone["box"])
+        self.assertEqual(info,zone["current"])
+        self.assertEqual(trial.report,job.trials["Z01"].report)
+        self.assertEqual(trial.data,job.trials["Z01"].data)
+
     def test_from_closed_to_open_only_one_of_five_prints_is_different(self):
         s = analyse(MODELS/"dome-clear.stl","mm",review=DUAL)
         job = plan(s,"J1",self.work,open_copy=True,zones=demo_zones(MODELS))

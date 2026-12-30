@@ -22,9 +22,12 @@ class Trial:
 
 
 def volume(triangles):
-    origin = triangles[0][0]
-    return math.fsum(sum((a[k]-origin[k])*n for k, n in enumerate(_cross3(a, b, c)))
-                     for a, b, c in triangles)/6
+    x,y,z = triangles[0][0]
+    def terms():
+        for a,b,c in triangles:
+            u,v,w = _cross3(a,b,c)
+            yield sum(((a[0]-x)*u, (a[1]-y)*v, (a[2]-z)*w))
+    return math.fsum(terms())/6
 
 
 def bounds(triangles):

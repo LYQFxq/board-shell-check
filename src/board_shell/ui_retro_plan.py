@@ -97,7 +97,9 @@ def draw(page):
             c.create_line(points(line),fill="#92a8bc",width=max(1,p(1)))
     else:
         c.create_rectangle(*xy(*lo[:2]),*xy(*hi[:2]),outline=MUTED,dash=(4,4))
-    selected=page.table.selection()
+    from .ui_spacer import current_row
+    stock=current_row(page)
+    selected=() if stock else page.table.selection()
     index=int(selected[0]) if selected else -1
     c.create_polygon(points(b.rim),fill="#d6ebfa",outline=BLUE,width=p(2 if index else 3))
     for a,d,e,f in r.get("frame",{}).get("strips_mm",[]):
@@ -115,7 +117,10 @@ def draw(page):
         cx,cy=xy(a,d)
         rad=max(2,k*diam/2)
         c.create_oval(cx-rad,cy-rad,cx+rad,cy+rad,fill=WHITE,outline=INK)
-    for i,row in enumerate(r["before"]["rows"][1:],1):
+    examining=page.scenes and page.tabs.index("current")==0
+    current=page.active_scene if stock or examining else None
+    display_rows=current["rows"] if current else r["before"]["rows"]
+    for i,row in enumerate(display_rows[1:],1):
         a,d,_,e,f,_=row["box"]
         color=RED if row["state"]!="clear" else "#26658d"
         c.create_rectangle(*xy(a,d),*xy(e,f),fill=color,outline=INK if i==index else color,
@@ -123,7 +128,10 @@ def draw(page):
         ref=row["ref"]
         if i!=index and _inside_label(c,p,ref,(e-a)*k,(f-d)*k):
             c.create_text(*xy((a+e)/2,(d+f)/2),text=ref,fill=WHITE,font=(FACE,9,"bold"),tags=(f"row{i}",))
-    t=r["sink"]
+    t=current["sink"] if current else r["sink"]
+    if stock and stock.get("profile"):
+        from .tolerance_report import section_data
+        t=section_data(page.stock_report,stock)["sink"]
     if t.get("requested_mm") and t.get("box"):
         a,d,_,e,f,_=t["box"]
         c.create_rectangle(*xy(a,d),*xy(e,f),outline=GREEN if t["status"]=="fits" else RED,width=p(2),dash=(5,2))
@@ -146,9 +154,34 @@ def draw(page):
         else:
             a,d,_,e,f,_=hit["box"]
             cx,cy=xy((a+e)/2,(d+f)/2)
-        selected_label(c,p,w,h,k,xb-xa,cx,cy,hit,r["after"]["rows"][index],index)
+        alt=display_rows[index] if current else r["after"]["rows"][index]
+        selected_label(c,p,w,h,k,xb-xa,cx,cy,hit,alt,index)
+    if stock:
+        if "worst" in stock:
+            from .tolerance_report import limiting_point
+            ref,point,gap=limiting_point(stock)
+        else:
+            ref=(stock.get("closest") or {}).get("ref")
+            hit=next((v for v in current["rows"] if v["ref"]==ref),{})
+            point=hit.get("witness_mm") if hit.get("state") not in ("unknown","inside") else None
+            gap=hit.get("margin_mm")
+        hint="壳面点待核"
+        if point:
+            tint=RED if gap is None or gap<page.stock_report["required_mm"]-1e-7 else GREEN
+            cx,cy=xy(*point[:2])
+            radius=p(8)
+            c.create_oval(cx-radius,cy-radius,cx+radius,cy+radius,outline=tint,
+                          width=p(2),tags=("stock-witness",))
+            c.create_line(cx-p(12),cy,cx+p(12),cy,fill=tint,width=p(2))
+            c.create_line(cx,cy-p(12),cx,cy+p(12),fill=tint,width=p(2))
+            hint=f'{ref} 壳面点  /  X {point[0]:.3f}　Y {point[1]:.3f} mm'
+        fixed_label(c,p,p(10),p(8),anchor="nw",fill=INK,font=(FACE,9),
+                    text=f'隔套 {stock["spacer_mm"]:g} mm　·　{hint}')
+        fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=MUTED,font=(FACE,9),text="上 +Y    右 +X")
+        return
     fixed_label(c,p,p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
-                  text=f"原壳俯视   /   板框 {mm(u-x)} × {mm(v-y)} mm")
+                  text=(f'本档 {current["spacer_mm"]:g} mm' if current else "原壳俯视")+
+                       f"   /   板框 {mm(u-x)} × {mm(v-y)} mm")
     fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=MUTED,font=(FACE,9),text="上 +Y    右 +X")
 
 
@@ -159,7 +192,20 @@ def section(page):
     w,h=c.winfo_width(),c.winfo_height()
     if not page.result or h<p(74) or w<p(180):
         return
-    r=page.result.report
+    from .ui_spacer import current_row
+    stock=current_row(page)
+    if stock and stock.get("profile"):
+        from .tolerance_report import section_data
+        r=section_data(page.stock_report,stock)
+    elif stock:
+        shape=page.active_scene
+        if not shape["section"].get("shell") or not shape["sink"].get("box"):
+            fixed_label(c,p,w/2,h/2,anchor="center",fill=MUTED,font=(FACE,10),
+                        text=f'隔套 {stock["spacer_mm"]:g} mm · 此档无有效散热片截面，请切换到当前装配')
+            return
+        r={"thermal_section":shape["section"],"sink":shape["sink"]}
+    else:
+        r=page.result.report
     t=r["sink"]
     contact=r.get("contact")
     if contact:
@@ -221,6 +267,18 @@ def section(page):
         c.create_text(left,ty+p(8),anchor=side,text=label,fill=color,font=(FACE,11,"bold"))
         c.create_line(left+(p(76) if side=="w" else -p(76)),ty,tx,y+(v-y)/2,
                       fill=color,width=p(1))
+    if stock:
+        i=page.stock_table.selection()[0]
+        sink=page.stock_table.set(i,"sink")
+        bottom=page.stock_table.set(i,"bottom")
+        angle=stock.get("sink_rotation")
+        direction=f"　·　散热片 {angle}°" if angle is not None else ""
+        fixed_label(c,p,p(10),p(8),anchor="nw",fill=INK,font=(FACE,9),
+                    text=f'隔套 {stock["spacer_mm"]:g} mm　/　热源剖面{direction}')
+        kind="计入偏差　散热片间隙" if "worst" in stock else "标称　可用高度"
+        fixed_label(c,p,w-p(10),h-p(8),anchor="se",fill=RED if stock["blocked"] else GREEN,
+                    font=(FACE,9,"bold"),text=f'{kind} {sink}　·　底隙 {bottom} mm')
+        return
     fixed_label(c,p,p(10),p(8),anchor="nw",fill=MUTED,font=(FACE,9),
                   text=f'热源剖面   /   X = {mm(r["thermal_section"]["x"])} mm')
     if t.get("height_mm") is not None:

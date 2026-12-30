@@ -46,7 +46,44 @@ class SettingsTests(unittest.TestCase):
             self.assertIsNotNone(app._load_sample_cases()[1])
 
 
+class HomeToolbarTests(unittest.TestCase):
+    def test_brand_and_all_actions_fit_when_toggling_minimum_width(self):
+        metric = dict(left=0, top=0, width=1366, height=728, dpi=96.)
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest("Tk display unavailable: "+str(exc))
+        root.withdraw()
+        root.attributes("-alpha", 0.)
+        with patch("board_shell.display.display_metrics", return_value=metric):
+            app = App(root, Path(__file__).resolve().parents[1])
+        self.addCleanup(app.close)
+        root.deiconify()
+        bar = app.update_btn.master
+        minimum, height = root.minsize()
+        for width in (minimum, 1300, minimum, 1300):
+            root.geometry(f"{width}x{height}+0+0")
+            root.update()
+            for w in bar.winfo_children():
+                if w.winfo_class() in ("TButton", "TLabel"):
+                    self.assertTrue(w.winfo_ismapped(), w.cget("text"))
+                    self.assertGreaterEqual(w.winfo_width(), w.winfo_reqwidth(), w.cget("text"))
+            self.assertEqual(len(app.module_buttons), 8)
+            if width == 1300:
+                self.assertEqual(str(app.service_button.cget("compound")), "left")
+                self.assertTrue(app.service_button.cget("image"))
+
+
 class HiddenStateTests(unittest.TestCase):
+    def test_only_product_name_and_version_are_shown_in_the_window_and_home(self):
+        from board_shell import DESKTOP_BUILD
+        self.assertEqual(self.root.title(), "合榫 " + DESKTOP_BUILD)
+        bar = self.app.update_btn.master
+        labels = {w.cget("style"): w.cget("text") for w in bar.winfo_children()
+                  if w.winfo_class() == "TLabel"}
+        self.assertEqual(labels["Title.TLabel"], "合榫")
+        self.assertNotIn("Subtitle.TLabel", labels)
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

@@ -106,6 +106,12 @@ def install_theme(app):
                   relief=[("pressed","flat")], foreground=[("disabled","#718398" if not disabled else "#a8bbd0")])
     button("",WASH,INK,WASH,"#e6edf6","#dbe7f4",10,4)
     button("Compact.",WHITE,INK,WHITE,WASH,"#dce8f6",8,4,SMALL)
+    # Keep size, font and padding stable while the selected stock/view moves.
+    button("Choice.",WHITE,INK,WHITE,WASH,"#dce8f6",8,4,SMALL)
+    choice=[("disabled", WASH), ("pressed","#dbe8f8"), ("selected",BLUE_BG), ("active",WASH)]
+    style.map("Choice.TButton", background=choice, lightcolor=choice, darkcolor=choice,
+              bordercolor=[("disabled",WASH),("focus",BLUE),("selected",BLUE),("active",BORDER)],
+              foreground=[("disabled","#718398"),("selected",BLUE)])
     button("Ghost.",WHITE,MUTED,WHITE,WASH,"#dce8f6",8,4)
     button("Tint.",WASH,BLUE,WASH,"#e7eef6","#dbe8f8",10,4,BOLD)
     button("Nav.",NAVY,WHITE,NAVY,"#263c55","#0d1e32",12,6,BODY,NAVY)

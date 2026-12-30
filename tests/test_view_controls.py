@@ -233,6 +233,73 @@ class Gestures(unittest.TestCase):
         self.assertIs(p.trial,trial)
         self.assertEqual(len(p.trial.report["holes"]),4)
 
+    def test_layout_solid_keeps_every_box_edge_with_fewer_canvas_objects(self):
+        from board_shell.ui_layout import open_layout
+        p = open_layout(self.app)
+        self.wait(p)
+        # Identical bounds make the twelve dashed shell edges a geometric reference.
+        p.scene = dict(p.scene, fixed=[dict(board="A", ref="fixture", box=p.scene["box"])])
+        p.report = None
+        p.show_fixed.set(True)
+        p.switch_view()
+        lines = [i for i in p.canvas.find_all() if p.canvas.type(i) == "line"]
+        def edges(ids):
+            result = []
+            for i in ids:
+                xy = p.canvas.coords(i)
+                points = list(zip(xy[::2], xy[1::2]))
+                result.extend(sorted(pair) for pair in zip(points, points[1:]))
+            return sorted(result)
+        wall = [i for i in lines if p.canvas.itemcget(i, "dash")]
+        solid = [i for i in lines if i not in wall]
+        self.assertEqual(len(edges(wall)), 12)
+        self.assertEqual(edges(solid), edges(wall))
+        self.assertLessEqual(len(solid), 4)
+
+    def test_iso_navigation_combines_a_burst_and_flushes_the_correct_view(self):
+        from unittest.mock import patch
+        from board_shell.ui_layout import open_layout
+        p = open_layout(self.app)
+        self.wait(p)
+        p.switch_view()
+        self.root.update()
+        c = p.canvas
+        def snapshot():
+            return [(c.type(i), c.coords(i), c.itemcget(i, "text") if c.type(i) == "text" else "")
+                    for i in c.find_all()]
+        first = snapshot()
+        with patch.object(c, "delete", wraps=c.delete) as clear:
+            for _ in range(12):
+                c.event_generate("<MouseWheel>", delta=-30, x=164, y=131)
+            c.event_generate("<ButtonPress-2>", x=150, y=125)
+            for i in range(15):
+                c.event_generate("<B2-Motion>", x=150+i*3, y=125+i)
+            c.event_generate("<ButtonRelease-2>", x=195, y=140)
+            self.assertGreater(p.iso_zoom, 1.)
+            self.assertNotEqual(p.yaw, 32.)
+            self.assertLessEqual(clear.call_count, 1)
+            limit = time.monotonic() + 2
+            while not clear.call_count and time.monotonic() < limit:
+                self.root.update()
+                time.sleep(.005)
+            self.assertEqual(clear.call_count, 1)
+        last = snapshot()
+        self.assertNotEqual(first, last)
+        p.paint()
+        self.assertEqual(snapshot(), last)
+        c.event_generate("<MouseWheel>", delta=-120, x=175, y=158)
+        p.switch_view()
+        plan = snapshot()
+        self.assertTrue(p.to_uv)
+        time.sleep(.04)
+        self.root.update()
+        self.assertEqual(snapshot(), plan)
+        p.switch_view()
+        c.event_generate("<MouseWheel>", delta=-120, x=175, y=158)
+        self.assertTrue(p.close())
+        time.sleep(.04)
+        self.root.update()
+
     def test_layout_plan_tracks_world_coordinates_and_iso_fits(self):
         from board_shell.ui_layout import open_layout
         p=open_layout(self.app)
@@ -415,3 +482,40 @@ class Gestures(unittest.TestCase):
         a.section_button.invoke()
         self.root.update()
         self.assertFalse(cv.find_withtag("mesh-solid"))
+
+    def test_drag_then_quick_pan_never_counts_as_fit_on_the_main_drawing(self):
+        a=self.app
+        cv=a.canvas
+        a.pcb={"outline":[(0.,0.),(80.,0.),(80.,60.),(0.,60.)],"holes":[]}
+        a._draw()
+        self.root.update()
+        self.assertTrue(cv.winfo_ismapped())
+        a._zoom_view(2,120,99)
+        for at in (1000,1230):
+            cv.event_generate("<ButtonPress-2>",x=120,y=99,time=at)
+            cv.event_generate("<B2-Motion>",x=147,y=118,time=at+30)
+            cv.event_generate("<ButtonRelease-2>",x=147,y=118,time=at+60)
+        self.assertFalse(a.viewport.auto_fit)
+        for at in (2000,2180):
+            cv.event_generate("<ButtonPress-2>",x=120,y=99,time=at)
+            cv.event_generate("<ButtonRelease-2>",x=120,y=99,time=at+40)
+        self.assertTrue(a.viewport.auto_fit)
+
+    def test_ctrl_pan_after_projection_change_does_not_fit_the_solid(self):
+        from board_shell.ui_layout import open_layout
+        p=open_layout(self.app)
+        self.wait(p)
+        c=p.canvas
+        c.event_generate("<ButtonPress-2>",x=100,y=120,time=1000)
+        c.event_generate("<ButtonRelease-2>",x=100,y=120,time=1040)
+        p.switch_view()
+        c.event_generate("<MouseWheel>",delta=-120,x=100,y=120,time=1080)
+        z=p.iso_zoom
+        x,y=p.navigation.offset
+        self.assertGreater(z,1.)
+        c.event_generate("<Control-ButtonPress-2>",x=100,y=120,time=1220)
+        c.event_generate("<Control-B2-Motion>",x=137,y=97,time=1250)
+        c.event_generate("<Control-ButtonRelease-2>",x=137,y=97,time=1320)
+        self.assertAlmostEqual(p.iso_zoom,z)
+        self.assertAlmostEqual(p.navigation.offset[0],x+37)
+        self.assertAlmostEqual(p.navigation.offset[1],y-23)

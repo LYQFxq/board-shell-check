@@ -32,6 +32,34 @@ class StlTests(unittest.TestCase):
         write_stl(path,plate_triangles(**options))
         return read_stl(path,"mm")
 
+    def test_closed_fans_match_full_diagnostics_on_shells_and_damaged_meshes(self):
+        import random
+        from board_shell.stl import _quality, _full_quality, _closed_quality
+        rng = random.Random(1842)
+        def tetra(x, sign):
+            a,b,c,d = (x,0,0),(x+sign,0,0),(x,sign,0),(x,0,sign)
+            return [(a,c,b),(a,b,d),(a,d,c),(b,c,d)]
+        base = tetra(0,1)
+        cases = [base, base + tetra(5,1), base + tetra(0,-1), base[:-1],
+                 base + [base[0]], [base[0],base[0][::-1]], base + base,
+                 [base[0][::-1]]+base[1:], base + [((0,0,0),)*3],
+                 [((0,0,0),(1,0,0),(2,0,0))]]
+        for _ in range(48):
+            row = (base+tetra(0,-1)+tetra(4,1)).copy()
+            rng.shuffle(row)
+            row = row[:rng.randrange(1,len(row)+1)]
+            cases.append([t[::-1] if rng.random()<.3 else t for t in row])
+        bounds = dict(min=[-1.]*3,max=[6.]*3)
+        for j, data in enumerate(cases):
+            rng.shuffle(data)
+            normals = [(0.,0.,1.) if k%2 else (0.,0.,0.) for k in range(len(data))]
+            expected = _full_quality(data,normals,bounds)
+            self.assertEqual(_quality(data,normals,bounds), expected, j)
+            if j < 2:
+                self.assertEqual(_closed_quality(data,normals,bounds), expected)
+            if j == 2:
+                self.assertEqual(expected["nonmanifold_vertices"],1)
+
     def test_normal_closed_plate_and_holes(self):
         mesh=self.mesh()
         self.assertEqual(mesh["quality"]["status"],"topology-clean")

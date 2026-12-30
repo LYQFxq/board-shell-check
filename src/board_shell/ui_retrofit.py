@@ -66,7 +66,7 @@ def _reserves(value):
     return areas
 
 
-def _compute(q,progress):
+def _compute(q,progress,*,display=False,plans=False):
     v={**form.DEFAULTS,**q["values"]}
     kind,source=q["source"]
     guard=dict(files={})
@@ -109,14 +109,24 @@ def _compute(q,progress):
     size=[] if pad else [v[k] for k in ("sw","sd","sh")]
     if any(size) and not all(size):
         raise ValidationError("试装需填齐散热片长、宽、总高，或全部留空。")
-    out=study(q["cover"],pose(b,angle,*shift),part=int(v["part"]) if v["part"] else None,
+    part=int(v["part"]) if v["part"] else None
+    batch=None
+    if plans:
+        from .retrofit import _CoverBatch
+        progress("正在核对上盖与各档共用的网格…")
+        batch=_CoverBatch(q["cover"],"mm",part)
+    out=study(q["cover"],pose(b,angle,*shift),part=part,
               mode=mode,gap=v["gap"],wall=v["wall"],drop=v["drop"] or 0,allow=v["allow"],module=module if any(module) else None,
               pad=pad,power=None if pad else v["power"] or None,rise=10. if pad else v["rise"],
               flow=None if pad else v["flow"] or None,hot=v["hot"] or None,
               progress=progress,sink_size=size if any(size) else None,frame=v["frame"],
-              avoid=_reserves(v["avoid"]) if v["frame"] else None)
+              avoid=_reserves(v["avoid"]) if v["frame"] else None,_display=display,_batch=batch)
+    if batch is not None and out.report["changes"]:
+        # The unshifted trial is independently exportable from the plans page.
+        progress("正在裁切原方案的试打小件…")
+        batch.finish(out,batch.last_cover)
     _unchanged(guard)
-    return out,guard
+    return out,guard,batch
 
 
 def _job(action,q,events,cancel):
@@ -128,11 +138,13 @@ def _job(action,q,events,cancel):
         if action!="save" and cancel.is_set():
             raise ValidationError("已取消旧条件的计算。")
         if action=="compare":
-            from .spacer_compare import compare, export_comparison
+            from .fit_plans import review
+            from .spacer_compare import export_comparison
             from .retrofit import Result
             _unchanged(q["guard"])
             base=Result(q["report"],{},from_snapshot(q["report"]["board"]))
-            table=compare(q["cover"],base,progress=progress,**q["params"])
+            linked=review(q["cover"],base,progress=progress,**q["params"])
+            table=linked.table
             _unchanged(q["guard"])
             progress("正在另存并核对隔套对比…")
             try:
@@ -142,17 +154,43 @@ def _job(action,q,events,cancel):
                 # needs a visible error if the window is being closed.
                 events.put(("write_error",str(exc)))
                 return
-            value=path,table.report["selected_mm"],len(table.report["rows"])
+            detail=""
+            if "ranges" in table.report:
+                from .tolerance_report import selection_hint
+                detail=selection_hint(table.report)
+            value=dict(path=path,report=table.report,detail=detail,
+                       original=linked.original,scenes=linked.scenes,plans=linked.plans)
         elif action=="save":
             _unchanged(q["guard"])
-            value=publish(q["result"],q["cover"],q["dest"])
+            if "stock" in q:
+                from .trial_pack import save_selection
+                value=save_selection(q["cover"],q["result"],q["stock"],q["height"],q["dest"],
+                                     progress,lambda:_unchanged(q["guard"]))
+            else:
+                value=publish(q["result"],q["cover"],q["dest"])
         else:
+            if action=="plans":
+                from .fit_request import inspect_inputs, obstacles
+                from .fit_plans import review
+                issues, params = inspect_inputs(q)
+                if issues:
+                    raise ValidationError("请核对以下条件。"+"；".join(issues))
             if action=="review":
                 out,guard=replay(q["cover"],q["record"],progress),{}
             else:
-                out,guard=_compute(q,progress)
+                out,guard,batch=_compute(q,progress,display=action=="compute",plans=action=="plans")
             # Keep trial meshes binary across the process boundary. Decode only the visible part.
             value=out,guard,list(plot.paths(out.report["silhouette"])),out.files
+            if action=="plans":
+                issues = obstacles(out.report)
+                linked = None
+                if not issues:
+                    try:
+                        linked = review(q["cover"],out,progress=progress,_batch=batch,**params)
+                    except ValidationError as exc:
+                        issues = [str(exc)]
+                _unchanged(guard)
+                value += (linked if linked is not None else issues,)
         events.put(("done",value))
     except Exception as exc:
         events.put(("error",str(exc)))
@@ -177,8 +215,17 @@ class RetroPage:
         self.view=self.drag=None
         self.meshes={}
         self.zoom=1.
+        self.cameras={}
+        self.last_view=self.camera_key=None
         self.views=[None]
-        self.spacers=None
+        self.spacers=self._spacer_form=self.spacer_inputs=self.sink_offer=None
+        self.stock_origin=self.stock_panel=self.stock_report=None
+        self.scenes=self.plans=self.plan_buttons=[]
+        self.active_scene=self.original_scene=self.choice_button=self.fit_focus=None
+        self.auto_stock=False
+        self.inventory=None
+        self.plan_form=None
+        self.tolerance_demo=False
         self._cleared=False
         self.pending_exit=self.pending_close=False
         form.build(self)
@@ -205,7 +252,10 @@ class RetroPage:
         except ValidationError as exc:
             self.notice(str(exc),AMBER)
             return
-        self.spacers=SpacerDialog(self)
+        if self._spacer_form is None:
+            self._spacer_form=SpacerDialog(self)
+        self.spacers=self._spacer_form
+        self.spacers.show()
 
     def button(self,parent,text,fn,style="Tint"):
         widget=ttk.Button(parent,text=text,style=style+".TButton",command=fn,cursor="hand2")
@@ -219,6 +269,12 @@ class RetroPage:
             w.pack_forget()
         self.root.title("旧壳换板　·　"+self.title)
         self.page.pack(fill="both",expand=True)
+        if example=="guided":
+            self.names["board"].set("待导入")
+            self.names["shell"].set("待导入")
+            self._build_panel(0)
+            self.configure_plans(blank=True)
+            return
         if example:
             self.example(example)
         elif self.app.project_path:
@@ -240,8 +296,11 @@ class RetroPage:
         self._build_panel(index)
 
     def close(self,*,exit_app=False):
+        if self.plan_form:
+            self.plan_form.close(accepted=True)
         if self.spacers:
             self.spacers.close()
+        self._spacer_form=None  # The page owns and destroys its child windows.
         if self.busy:
             # A title-bar close supersedes Back. Never interrupt a file write.
             self.pending_exit |= exit_app
@@ -258,7 +317,7 @@ class RetroPage:
                 self.root.after_cancel(timer)
         self.pending_panels.clear()
         self.app.retro_page=None
-        self.app.destroy_page(self.page)
+        self.app.destroy_page(self.page,bulk=True)
         for w,options in self.layout:
             w.pack(**options)
         self.root.title(self.title)
@@ -269,12 +328,15 @@ class RetroPage:
         return True
 
     def shortcut(self,event):
-        if self.spacers:
+        if self.spacers or self.plan_form:
             return "break"
         if event.keysym in ("Escape","F2"):
             self.close()
         elif event.keysym=="s":
-            self.save_btn.invoke()
+            if self.scenes:
+                self.choice_button.invoke()
+            else:
+                self.save_btn.invoke()
         elif event.keysym=="Return":
             self.run_btn.invoke()
         return "break"
@@ -291,7 +353,7 @@ class RetroPage:
             "仅裸板，孔径在坐标页筛选" if kind=="blank" else
             "板厚随模型读取，孔径在坐标页填写" if kind=="model" else "尺寸随当前板读取"))
         self.names["shell"].set("示例监控壳 · dome.stl" if self.cover==self.demo_cover() else self.cover.name)
-        self.choose_case.set(SHAPES[source] if kind=="demo" else (
+        self.choose_case.set(form.EXAMPLES["tolerance"] if self.tolerance_demo else SHAPES[source] if kind=="demo" else (
             form.EXAMPLES["jlc-b"] if kind=="board" and source==self.b_example() else "自选板"))
 
     def _text(self,widget,lines):
@@ -303,10 +365,19 @@ class RetroPage:
     def invalidate(self,*unused):
         if self.setting:
             return
+        if (self.inventory and unused and unused[0]==str(self.vars["allow"])
+                and not self.vars["allow"].get()):
+            self.inventory["max_edits"]="0"
         if (self.vars["frame"].get() or self.vars["contact"].get()) and self.vars["allow"].get():
             self.setting=True
             self.vars["allow"].set(False)
             self.setting=False
+        if self._spacer_form is not None:
+            if self.spacers:
+                self.spacers.close()
+            self._spacer_form.window.destroy()
+            self._spacer_form=None
+        self.spacer_inputs=self.sink_offer=None
         self.token+=1
         queued=self.rerun_token is not None
         self.rerun_token=None
@@ -320,6 +391,16 @@ class RetroPage:
                 self._sync()
             return
         self._cleared=True
+        self.stock_origin=None
+        if self.stock_panel is not None:
+            from .ui_spacer import clear_results
+            clear_results(self)
+        if self.result:
+            self.remember_view()
+        self.active_scene=self.original_scene=self.fit_focus=None
+        self.fit_tools.pack_forget()
+        if not self.view_hint.winfo_manager():
+            self.view_hint.pack(side="left",fill="x",expand=True,padx=self.p(10))
         self.last=self.result=None
         self.view=self.drag=None
         self.navigation.clear()
@@ -342,6 +423,8 @@ class RetroPage:
         self._sync()
 
     def set_source(self,kind,value):
+        self.inventory=None
+        self.tolerance_demo=False
         self.source=(kind,value)
         self.profile=self.pcb=self.ident=self.selected=None
         self.setting=True
@@ -352,14 +435,40 @@ class RetroPage:
         self.setting=False
         self._label()
         self.invalidate()
+        self.cameras.clear()
 
     def example(self,key):
         if self.busy:
+            return
+        if key in ("plans","plans-b"):
+            self.cover=self.demo_cover()
+            if key=="plans":
+                self.set_source("demo","cool")
+                self._fill(allow=False,drop="3.6",hot="U2",power="8",rise="12",
+                           flow="2.4",sw="18",sd="12",sh="16")
+                self.inventory=dict(spacers="3.5 4 4.5 5 5.5",floor_z="2.7",max_edits="0")
+            else:
+                self.set_source("board",self.b_example())
+                self._fill(hot="C4",power="8",rise="12",flow="2.4")
+                self.inventory=dict(spacers="2 3.5 4 4.5",floor_z="0",max_edits="1")
+            self.choose_case.set(form.EXAMPLES[key])
+            self._show_panel(1)
+            self.analyse()
             return
         if key=="jlc-b":
             self.cover=self.demo_cover()
             self.set_source("board",self.b_example())
             self._fill(hot="C4",power="8",rise="12",flow="2.4")
+            self._show_panel(1)
+            self.compute()
+            return
+        if key=="tolerance":
+            self.cover=self.demo_cover()
+            self.set_source("demo","cool")
+            self.tolerance_demo=True
+            self._label()
+            self._fill(allow=False,drop="3.1",hot="U2",power="8",rise="12",
+                       flow="2.4",sw="18",sd="12",sh="16")
             self._show_panel(1)
             self.compute()
             return
@@ -386,6 +495,12 @@ class RetroPage:
 
     def use_height(self):
         if self.busy or not self.result:
+            return
+        if self.sink_offer:
+            keep=self.spacer_inputs
+            self._fill(sh=f'{self.sink_offer["height_mm"]:g}')
+            self.compute()
+            self.spacer_inputs=keep
             return
         sink=self.result.report["sink"]
         if sink.get("status")=="short" and .1<=sink["height_mm"]<=1000:
@@ -474,6 +589,8 @@ class RetroPage:
             self.reset_cover(path)
 
     def reset_cover(self,path=None):
+        self.inventory=None
+        self.tolerance_demo=False
         self.cover=path or self.demo_cover()
         self.vars["part"].set("")
         self._label()
@@ -485,6 +602,9 @@ class RetroPage:
         if self._can_queue() and self.rerun_token is None:
             self.run_btn.state(["!disabled"])
         self.choose_case.configure(state="disabled" if self.busy else "readonly")
+        self.run_btn.configure(text=("重新分析" if self.inventory and not (
+            self.vars["frame"].get() or self.vars["contact"].get()) else "重新试装")+"    Ctrl + Enter")
+        self.auto_btn.configure(text="修改装配条件" if self.inventory else "装配条件与一键分析")
         saving=self.busy and self.action in ("save","compare")
         kind=self.source[0]
         frame=self.vars["frame"].get()
@@ -514,10 +634,14 @@ class RetroPage:
             elif not self.air_mode.winfo_manager():
                 parent=self.air_mode.master
                 self.air_mode.pack(anchor="w",before=parent.pack_slaves()[0])
-            sink=self.result.report["sink"] if self.result else {}
+            sink=self.result.report["sink"] if self.result and not self.scenes else {}
             cap=sink.get("height_mm")
             valid=sink.get("status")=="short" and cap is not None and .1<=cap<=1000
-            self.fit_height.configure(text=f"按可用高度 {cap:g} mm 重算" if valid else "按可用高度重算")
+            title=f"按可用高度 {cap:g} mm 重算" if valid else "按可用高度重算"
+            if self.sink_offer:
+                title=f'按公差建议试 {self.sink_offer["height_mm"]:g} mm'
+                valid=True
+            self.fit_height.configure(text=title)
             enable(self.fit_height,not self.busy and valid)
             for button in self.cooling_cases:
                 enable(button,not self.busy and not contact and self.source==("demo","cool"))
@@ -537,6 +661,10 @@ class RetroPage:
         if not self.result:
             self.compare_btn.state(["disabled"])
             self.save_btn.state(["disabled"])
+        if self.stock_panel is not None:
+            self.save_btn.state(["disabled"])
+            from .ui_fit_controls import refresh_access
+            refresh_access(self)
         if not self.last:
             self.open_btn.state(["disabled"])
 
@@ -557,6 +685,39 @@ class RetroPage:
                    cli=self.app.exe_var.get(),id=self.ident,selected=self.selected,
                    work=self.app.runtime_dir/"eda")
 
+    def configure_plans(self, *, blank=False):
+        if self.busy:
+            return
+        if self.plan_form:
+            self.plan_form.window.lift()
+            return
+        if not blank and (self.vars["frame"].get() or self.vars["contact"].get()):
+            self.notice("支架与贴壳模式请用单次试装。取消相应选项后可以比较等高隔套。",AMBER)
+            return
+        from .ui_fit_request import PlanDialog
+        self.plan_form=PlanDialog(self,blank)
+
+    def recalculate(self):
+        if self.inventory and not self.vars["frame"].get() and not self.vars["contact"].get():
+            if self._can_queue():
+                self.rerun_token=self.token
+                self.run_btn.state(["disabled"])
+                self.notice("已排队，上一轮结束后按更新的条件计算。",AMBER)
+            else:
+                self.analyse()
+        else:
+            self.compute()
+
+    def analyse(self):
+        if self.busy:
+            return
+        self.invalidate()
+        values={k:(v.get() if k in ("allow","frame","contact") else v.get().strip())
+                for k,v in self.vars.items()}
+        self.start("plans",values=values,source=self.source,profile=self.profile,pcb=self.pcb,
+                   cli=self.app.exe_var.get(),id=self.ident,selected=self.selected,
+                   work=self.app.runtime_dir/"eda",inventory=self.inventory)
+
     def recheck(self,record=None):
         if self.busy:
             return
@@ -565,8 +726,22 @@ class RetroPage:
             self.invalidate()
             self.start("review",record=Path(path))
 
+    def return_to_trial(self):
+        if self.busy or self.stock_panel is None:
+            return
+        from .ui_spacer import clear_results
+        clear_results(self)
+        title,color,self.last,tab=self.stock_origin
+        self.stock_origin=self.sink_offer=None
+        self.head.configure(text=title,foreground=color)
+        self.tabs.select(tab)
+        if self.view in (None,"section"):
+            self.repaint()
+        self.notice("已返回原板位。当前导出仅对应原方案。")
+        self._sync()
+
     def save(self,place=None):
-        if self.busy or not self.result:
+        if self.busy or not self.result or self.stock_panel is not None:
             return
         if not place:
             folder=filedialog.askdirectory(parent=self.root,title="选择保存位置，将在下面创建新的换板方案文件夹")
@@ -574,6 +749,28 @@ class RetroPage:
                 return
             place=Path(folder)/time.strftime("换板方案_%Y%m%d_%H%M%S")
         self.start("save",result=self.result,dest=place,guard=self.guard)
+
+    def export_choice(self,place=None):
+        if self.busy or not self.scenes or not self.active_scene:
+            return
+        if self.active_scene["blocked"]:
+            self.notice("所选档位还受阻，先处理表中的问题。",RED)
+            return
+        height=self.active_scene["spacer_mm"]
+        if not place:
+            folder=filedialog.askdirectory(parent=self.root,title=f"另存 {height:g} mm 试件与复测资料")
+            if not folder:
+                return
+            place=Path(folder)/time.strftime(f"合榫_{height:g}mm_%Y%m%d_%H%M%S")
+        try:
+            from .input_guard import check_destination
+            check_destination(place,[self.cover,*self.guard.get("files",{}),
+                                     self.guard.get("project",(None,))[0]])
+        except (ValidationError,OSError) as exc:
+            self.notice(str(exc),RED)
+            return
+        self.start("save",result=self.result,dest=place,guard=self.guard,
+                   stock=self.stock_report,height=height)
 
     def open_report(self):
         if self.last and self.last.is_file():
@@ -593,14 +790,19 @@ class RetroPage:
         self.busy=True
         self.args=dict(args,cover=self.cover)
         self._sync()
-        if action not in ("save","compare"):
+        if action=="compare":
+            self.previous_title=self.head.cget("text"),str(self.head.cget("foreground"))
+            if self.stock_panel is None:
+                self.stock_origin=(*self.previous_title,self.last,self.tabs.select())
+            self.head.configure(text="正在逐档复核隔套…",foreground=INK)
+        elif action!="save":
             self.head.configure(text="正在复查" if action=="review" else "正在试装",foreground=INK)
         self.notice("正在写入并校对试件…" if action=="save" else "正在读取输入…")
         try:
             from .retro_worker import isolated
             arguments=(action,self.args,self.events,self.cancel)
-            target=_job if action=="save" else isolated
-            if action!="save":
+            target=_job if action=="save" and "stock" not in args else isolated
+            if target is isolated:
                 arguments=(_job,*arguments)
             Thread(target=target,args=arguments,daemon=True,name="retrofit").start()
         except RuntimeError as exc:
@@ -621,8 +823,18 @@ class RetroPage:
                 continue
             self.busy=False
             if tag=="write_error":
+                # Even if the inputs changed, a failed write needs an explicit
+                # outcome. Never restore the previous verdict over newer data.
                 self.pending_close=self.pending_exit=False
-                tag="error"
+                self.args={}
+                if self.job_token==self.token:
+                    label="本次对比未保存"
+                    if self.stock_panel is not None:
+                        label+=" · 仍显示上次结果"
+                    self.head.configure(text=label,foreground=RED)
+                self._sync()
+                self.notice("隔套对比未保存。"+str(value),RED)
+                return
             if self.pending_exit:
                 self.pending_exit=False
                 if self.action!="save" or tag=="done":
@@ -636,24 +848,44 @@ class RetroPage:
             if self.job_token!=self.token:
                 self.args={}
                 if self.rerun_token==self.token:
-                    self.compute()
+                    self.recalculate()
                 else:
                     self._sync()
                 return
             if tag=="error":
-                if self.action not in ("save","compare"):
+                if self.action=="compare":
+                    self.head.configure(text=self.previous_title[0],foreground=self.previous_title[1])
+                elif self.action!="save":
                     self.head.configure(text="需要检查输入",foreground=RED)
                 self.notice(value,RED)
             elif self.action=="compare":
-                self.last,height,count=value
+                from .ui_spacer import show_results
+                self.last=value["path"]
+                report=value["report"]
+                detail=value["detail"]
+                height,count=report["selected_mm"],len(report["rows"])
+                self.sink_offer=report.get("alternative")
+                show_results(self,report,value)
                 text=f"建议试装 {height:g} mm" if height is not None else "没有满足全部条件的档位，未生成试件"
-                self.notice(f"已比较 {count} 档，{text}。点“打开报告”看对比，当前板位不变。",
-                            GREEN if height is not None else AMBER)
+                if detail:
+                    text+="。"+detail
+                if self.sink_offer:
+                    text+=f'。在风冷页试 {self.sink_offer["height_mm"]:g} mm 散热片'
+                name="公差复核" if "ranges" in report else "隔套对比"
+                verdict=f"建议试装 {height:g} mm" if height is not None else f"{count} 档均未通过"
+                color=GREEN if height is not None else RED
+                self.head.configure(text=f"{name} · {verdict}",foreground=color)
+                self.notice(f"已比较 {count} 档，{text}。点“对比报告”看详情。",color)
             elif self.action=="save":
                 self.last=value
+                if "stock" in self.args:
+                    if self.active_scene and self.active_scene["spacer_mm"]==self.args["height"]:
+                        self.open_btn.configure(text="试装与复测")
+                    else:
+                        self.last=self.stock_file
                 self.notice("已保存并核对文件。"+str(value.parent),GREEN)
             else:
-                result,guard,lines,meshes=value
+                result,guard,lines,meshes=value[:4]
                 if self.action=="review":
                     self.load_values(result.report)
                     self.last=self.args["record"].parent/REPORT
@@ -662,9 +894,32 @@ class RetroPage:
                 self.result,self.guard,self.lines=result,guard,lines
                 self.meshes=meshes
                 self.populate()
+                if self.action=="plans":
+                    self.display_plans(value[4])
             self._sync()
             self.args={}
             return
+
+    def display_plans(self,verified):
+        if isinstance(verified,list):
+            self.head.configure(text="已检查板与壳 · 有待补项",foreground=AMBER)
+            self.notice("。".join(verified),AMBER)
+            return
+        from .ui_spacer import show_results
+        report=verified.table.report
+        self.stock_origin=self.head.cget("text"),str(self.head.cget("foreground")),self.last,self.tabs.select()
+        linked=dict(original=verified.original,scenes=verified.scenes,plans=verified.plans)
+        show_results(self,report,linked,automatic=True)
+        rows=report["rows"]
+        count=sum(not row["blocked"] for row in rows)
+        air=report["air"]
+        self.head.configure(text=f"装配分析　{count} / {len(rows)} 档可试",foreground=GREEN if count else AMBER)
+        required=air["minimum_rounded_up_m3h"]
+        flow=air.get("measured_m3h")
+        hint="请补装壳有效风量" if flow is None else f"输入 {flow:g} m³/h"
+        note=f"每面预留 {report['required_mm']:g} mm　·　需风量 ≥ {required:g} m³/h，{hint}"
+        note+="　·　可切换方案查看装配" if count else "　·　请核对下表受阻原因"
+        self.notice(note,MUTED if count else AMBER)
 
     def load_values(self,r):
         self.set_source("snapshot",r["input"])
@@ -693,8 +948,22 @@ class RetroPage:
         section=bool(r.get("thermal_section",{}).get("shell"))
         self.views=[None,*(["section"] if section else []),*self.meshes]
         labels=["原壳俯视",*(["热源剖面"] if section else []),*["3D · "+NAMES[k] for k in self.meshes]]
+        if self.result.display:
+            from .ui_fit_controls import attach_pair
+            from .ui_fit_view import VIEWS
+            attach_pair(self)
+            self.views.extend(VIEWS)
+            labels.extend(VIEWS.values())
         self.view_box.configure(state="readonly",values=labels)
-        self.show_view("section" if section else None)
+        key=(r["before"]["source_sha256"],r["before"]["part"],r["input"],
+             r["options"].get("pad") is not None,
+             r["options"].get("frame"),r["options"].get("avoid"),r["method"])
+        if self.camera_key!=key:
+            self.cameras.clear()
+        self.camera_key=key
+        default="section" if section else None
+        view=self.last_view if self.last_view in self.views and self.last_view in self.cameras else default
+        self.show_view(view,restoring=True)
         d=r["decision"]
         warning=d not in ("retain","relieve")
         color=RED if d in ("blocked","conflict","noframe") else AMBER if warning else GREEN
@@ -784,12 +1053,39 @@ class RetroPage:
         self.head.configure(text=pending_title(r,self.head.cget("text")),foreground=color)
         if self.action=="review":
             summary="复查一致。"+summary
+        elif self.tolerance_demo and d=="retain":
+            summary="点“隔套对比”，切换只看实高与组合偏差，核对原壳和散热片。"+summary
         elif self.source==("board",self.b_example()) and self.cover==self.demo_cover() and color==GREEN:
             summary=f"当前改动 {len(r['changes'])} 处。点“隔套对比”，核对底盖间隙和风量，再选试件。"
         self.notice(summary,color)
         self.repaint()
 
+    def tab_changed(self,event=None):
+        if not self.scenes or self.stock_panel is None:
+            return
+        if self.tabs.index("current")==0:
+            from .ui_fit_controls import sync_margins
+            sync_margins(self,self.active_scene)
+        if self.view in (None,"section"):
+            self.repaint()
+
+    def identify_part(self,event=None):
+        if self.active_scene and self.table.selection() and self.tabs.index("current")==0:
+            i=int(self.table.selection()[0])
+            self.fit_focus=self.result.report["before"]["rows"][i]["ref"]
+        self.repaint()
+
     def select_map(self,event):
+        if self.view in self.link_buttons and getattr(event,"num",None)==1:
+            for tag in self.canvas.gettags("current"):
+                if tag.startswith("fit-ref-"):
+                    token=tag.removeprefix("fit-ref-")
+                    self.fit_focus=self.result.report["before"]["rows"][int(token)]["ref"]
+                    self.table.selection_set(token)
+                    self.table.see(token)
+                    self.tabs.select(0)
+                    self.repaint()
+                    break
         if self.view=="section":
             return
         if self.view:
@@ -805,22 +1101,42 @@ class RetroPage:
 
     def repaint(self,event=None):
         if self.paint_id is None:
-            self.paint_id=self.root.after(24,self.render)
+            self.paint_id=self.root.after(12 if self.view in self.link_buttons else 24,self.render)
 
-    def show_view(self,name):
+    def remember_view(self):
+        self.last_view=self.view
+        key="assembly" if self.view in self.link_buttons else self.view
+        self.cameras[key]=(self.yaw,self.pitch,self.zoom,self.navigation.offset)
+
+    def show_view(self,name,*,restoring=False):
         if name not in self.views:
             return
-        self.preview.clear()
-        self.canvas.delete("all")
+        key="assembly" if name in self.link_buttons else name
+        if not restoring and self.result:
+            if name==self.view:
+                self.cameras.pop(key,None)
+            else:
+                self.remember_view()
+        if self.view not in self.link_buttons or name not in self.link_buttons:
+            self.preview.clear()
+            self.canvas.delete("all")
         self.drag=None
         self.yaw,self.pitch,self.zoom=24,(-42 if name=="cover.stl" else 42),1.
         self.view=name
-        self.navigation.clear()
+        if name in self.link_buttons:
+            self.pitch=22
+        for code,button in self.link_buttons.items():
+            button.state(["selected"] if name==code else ["!selected"])
+        if key in self.cameras:
+            self.yaw,self.pitch,zoom,position=self.cameras[key]
+            self.navigation.restore(zoom,position)
+        else:
+            self.navigation.clear()
         self.view_box.current(self.views.index(name))
         hint="滚轮向前放大 · 中键平移 · 双击中键回全图"
         if name=="section":
             hint=("橙色为垫片 · 中键平移 · 滚轮向前放大" if self.result.report.get("contact")
-                  else "虚线为高度上限 · 中键平移 · 滚轮向前放大")
+                  else "标称剖面 · 中键平移 · 滚轮向前放大")
         elif name:
             hint="滚轮向后放大 · 中键旋转 · Ctrl+中键平移"
         elif self.result and self.result.report.get("frame"):
@@ -840,6 +1156,10 @@ class RetroPage:
 
     def render(self):
         self.paint_id=None
+        if self.view in self.link_buttons:
+            from .ui_fit_view import draw
+            draw(self)
+            return
         if self.view=="section":
             plot.section(self)
             return

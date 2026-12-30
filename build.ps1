@@ -47,26 +47,42 @@ Copy-Item -LiteralPath 'docs/v0.6.1-散热与共壳.md' -Destination $runtimeDoc
 Copy-Item -LiteralPath 'docs/v0.7.0-曲面试装.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.8.0-联动验证.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.8.1-异形板与曲面壳.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.13.0-装配分析.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.14.0-装配预检.md' -Destination $runtimeDocs -Force
+$secondaryLaunchers = Join-Path $runtimeTarget '更多工具'
+New-Item -ItemType Directory -Force -Path $secondaryLaunchers | Out-Null
+
+function Write-HesunLauncher {
+    param([string]$FileName, [string[]]$Content)
+    $target = $runtimeTarget
+    if ($FileName -ne '启动合榫.cmd') {
+        $target = $secondaryLaunchers
+        $Content = @($Content | ForEach-Object { $_.Replace('%~dp0', '%~dp0..\') })
+    }
+    [IO.File]::WriteAllLines((Join-Path $target $FileName),$Content,[Text.UTF8Encoding]::new($false))
+}
+
 $startCurvedPcb = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --irregular-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动异形板案例.cmd'),$startCurvedPcb,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动异形板案例.cmd' -Content $startCurvedPcb
 Get-ChildItem -LiteralPath 'docs' -File -Filter 'v0.4.0-*.md' | ForEach-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $runtimeDocs -Force
 }
 $start = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --cohousing-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动共壳设计.cmd'),$start,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动共壳设计.cmd' -Content $start
 $startPrint = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --trial-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动局部试打.cmd'),$startPrint,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动局部试打.cmd' -Content $startPrint
 $startLayout = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --layout-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动元件排布.cmd'),$startLayout,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动元件排布.cmd' -Content $startLayout
 $startAir = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --thermal-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动散热案例.cmd'),$startAir,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动散热案例.cmd' -Content $startAir
 $startService = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --service-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动联动验证.cmd'),$startService,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动联动验证.cmd' -Content $startService
 $startCurve = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"','start "" "%~dp0板壳校核.exe" --curve-ui')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动曲面试装.cmd'),$startCurve,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动曲面试装.cmd' -Content $startCurve
 # Build a checked offline reference and editable copies. Never write into a user's project.
 Copy-Item -LiteralPath 'docs/v0.9.0-设计复核.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.9.1-改版复核.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.12.0-隔套公差与散热.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.11.1-操控与隔套试装.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/隔套与散热对比.html' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.11.0-外壳与散热.md' -Destination $runtimeDocs -Force
@@ -90,11 +106,14 @@ New-Item -ItemType Directory -Force -Path $wireTarget | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Offline wire calculation differs from the source' }
 Copy-Item -LiteralPath (Join-Path $gen 'index.html') -Destination $wireTarget -Force
 Copy-Item -LiteralPath 'experiments/wiring/README.md' -Destination $wireTarget -Force
+Copy-Item -LiteralPath 'docs/查看卡顿记录.html' -Destination $runtimeTarget -Force
 $traceLauncher = @('@echo off','setlocal','chcp 65001 >nul','cd /d "%~dp0"','set "BOARD_SHELL_UI_TRACE=1"','start "" "%~dp0板壳校核.exe"','endlocal')
-[IO.File]::WriteAllLines((Join-Path $runtimeTarget '启动并记录卡顿.cmd'),$traceLauncher,[Text.UTF8Encoding]::new($false))
+Write-HesunLauncher -FileName '启动并记录卡顿.cmd' -Content $traceLauncher
 $commands = [ordered]@{
+    '启动合榫.cmd' = 'start "" "%~dp0板壳校核.exe"'
     '回退到内置版本.cmd' = '"%~dp0BoardShellCLI.exe" update rollback && echo 下次请从原目录启动。 && pause'
     '试用外壳与散热.cmd' = 'start "" "%~dp0板壳校核.exe" --cooling-ui'
+    '试用隔套公差.cmd' = 'start "" "%~dp0板壳校核.exe" --tolerance-ui'
     '试用隔套对比.cmd' = 'start "" "%~dp0板壳校核.exe" --spacer-ui'
     '试用贴壳导热.cmd' = 'start "" "%~dp0板壳校核.exe" --contact-ui'
     '试用免改壳支架.cmd' = 'start "" "%~dp0板壳校核.exe" --frame-ui'
@@ -109,7 +128,7 @@ $commands = [ordered]@{
 }
 foreach ($item in $commands.GetEnumerator()) {
     $lines = @('@echo off','chcp 65001 >nul','cd /d "%~dp0"',$item.Value)
-    [IO.File]::WriteAllLines((Join-Path $runtimeTarget $item.Key),$lines,[Text.UTF8Encoding]::new($false))
+    Write-HesunLauncher -FileName $item.Key -Content $lines
 }
 Write-Output "Built $runtimeTarget. 嘉立创 EDA 专业版须单独安装；不随包再分发。"
 } finally {

@@ -46,6 +46,86 @@ class RasterTests(TestCase):
         self.assertEqual(turn(p,4),p)
 
 
+class MotionQueueTests(TestCase):
+    """Inject a completed frame while the user has already turned the wheel."""
+    def setUp(self):
+        from unittest.mock import Mock
+        from board_shell.ui import App
+        from board_shell.ui_async_preview import PreviewResult
+        from board_shell.ui_mesh import preview_request
+        a=self.app=App.__new__(App)
+        a.root=Mock()
+        a._closing=False
+        a._mesh_timer=None
+        a._mesh_preview_error=None
+        a.model_mode=Mock()
+        a.model_mode.get.return_value="mesh"
+        a.model_canvas=Mock()
+        a.wireframe=Mock()
+        a.wireframe.get.return_value=False
+        a._px=lambda n:n
+        a.stl_model={"triangles_mm":[[(0,0,0),(1,0,0),(1,1,1)]],
+                     "bounds_mm":{"min":(0,0,0),"max":(1,1,1)}}
+        a.stl_options={"axis":"z","level_mm":.3}
+        a.model_turn=0
+        a.model_zoom=1.
+        self.original=preview_request(a,720,400)
+        a.model_zoom=1.25
+        self.ready=preview_request(a,720,400)
+        a.model_zoom=1.5
+        self.newest=preview_request(a,720,400)
+        a.mesh_cache=(self.original["key"],object(),{"face_count":1,"native":True})
+        a._mesh_motion=self.ready
+        a._next_motion=self.newest
+        a._mesh_preview_current_key=a._mesh_preview_requested_key=key=self.ready["key"]
+        a._mesh_preview_worker=Mock()
+        a._mesh_preview_worker.poll.return_value=PreviewResult(2,key,
+            {"key":key,"ppm":b"image","native":True,"face_count":1})
+        self.log=[]
+        a._mesh_preview_worker.submit.side_effect=lambda key,p:self.log.append("submit")
+        helper=patch("board_shell.ui.tk.PhotoImage",side_effect=lambda **kw:self.log.append("copy") or object())
+        helper.start()
+        self.addCleanup(helper.stop)
+
+    def test_motion_uses_the_visible_zoom_until_next_image_arrives(self):
+        a=self.app
+        a._poll_mesh_preview()
+        labels=[call.kwargs.get("text","") for call in a.model_canvas.create_text.call_args_list]
+        self.assertTrue(any(s.startswith("125%") for s in labels),labels)
+        self.assertEqual(a.mesh_cache[0],self.ready["key"])
+        self.assertEqual(a._mesh_preview_current_key,self.newest["key"])
+        self.assertIsNone(a._next_motion)
+        self.assertIs(a._mesh_motion,self.newest)
+
+    def test_motion_starts_the_next_render_before_copying_the_raster(self):
+        self.app._poll_mesh_preview()
+        self.assertEqual(self.log,["submit","copy"])
+
+    def test_reversing_scroll_to_visible_pose_skips_stale_frame(self):
+        a=self.app
+        visible=a.mesh_cache
+        a._next_motion=self.original
+        a.model_zoom=1.
+        a._poll_mesh_preview()
+        self.assertIs(a.mesh_cache,visible)
+        self.assertIsNone(a._mesh_motion)
+        self.assertIsNone(a._next_motion)
+        self.assertEqual(a._mesh_preview_current_key,self.original["key"])
+        self.assertEqual(a._mesh_preview_requested_key,self.original["key"])
+        a.model_canvas.delete.assert_not_called()
+        self.assertEqual(self.log,[])
+
+    def test_repeated_final_pose_renders_just_once(self):
+        a=self.app
+        a._next_motion=self.ready
+        a.model_zoom=1.25
+        a._poll_mesh_preview()
+        self.assertEqual(self.log,["copy"])
+        self.assertEqual(a.mesh_cache[0],self.ready["key"])
+        self.assertIsNone(a._mesh_motion)
+        self.assertIsNone(a._next_motion)
+
+
 class ModelTests(TestCase):
     setUp=hidden.HiddenStateTests.setUp
     install=hidden.HiddenStateTests.install

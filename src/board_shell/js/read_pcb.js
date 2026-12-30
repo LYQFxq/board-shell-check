@@ -296,6 +296,27 @@ for (const component of components) {
                 close(width, extracted.diameter, ref + ' 圆孔直径');
             }
         }
+        // Optional rear-side preflight. Keep the ordinary project report byte compatible.
+        // Unknown rotations and off-centre holes use an outer bound about the actual drill.
+        if (__CLI__.args?.rear_envelopes && extracted.diameter !== null && body.plated &&
+            Array.isArray(body.specialPad) && !body.specialPad.length) {
+            const copper = body.defaultPad;
+            const a = copper?.width / 2, b = copper?.height / 2;
+            if (['RECT', 'ELLIPSE', 'OVAL', 'OBLONG'].includes(copper?.padType) &&
+                Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0) {
+                const hx = a * 0.0254, hy = b * 0.0254;
+                const drift = Math.hypot(...offset) * 0.0254;
+                const drill = extracted.pin.diameter / 2;
+                const angle = rotation + padAngle;
+                if (copper.padType === 'RECT' && drift === 0 && angle % 90 === 0 &&
+                    Math.min(hx, hy) >= drill) {
+                    extracted.pin.rear_bound = angle % 180 === 0 ? [0, hx, hy] : [0, hy, hx];
+                } else {
+                    const radius = copper.padType === 'ELLIPSE' ? Math.max(hx,hy) : Math.hypot(hx,hy);
+                    extracted.pin.rear_bound = [Math.max(radius + drift,drill), 0, 0];
+                }
+            }
+        }
         pinRows.push({...extracted.pin, local_id: record.id});
         componentPadCount++;
     }

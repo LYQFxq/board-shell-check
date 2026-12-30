@@ -3,7 +3,7 @@ from datetime import datetime
 from time import monotonic
 from tkinter import ttk
 
-from . import DESKTOP_BUILD
+from . import APP_NAME, DESKTOP_BUILD
 
 
 PAGES = (("retro_page", "旧壳换板"), ("shell_page", "生成底壳"), ("print_page", "局部试打"), ("bench_page", "装配复核"),
@@ -15,7 +15,8 @@ def location(app):
         page = getattr(app, name, None)
         if page:
             if name == "retro_page":
-                label += (" / 热源剖面" if page.view=="section" else " / 立体" if page.view else " / 俯视")
+                views={"section":"热源剖面","assembly":"当前装配","before":"改前原壳","cutaway":"三维剖开"}
+                label += " / "+views.get(page.view,"立体" if page.view else "俯视")
             elif name == "shell_page":
                 label += " / " + {"solid":"立体", "plan":"对位", "flat":"展开"}.get(page.mode, "切换")
             elif name == "service_page" and page.tab == "zones":
@@ -23,6 +24,8 @@ def location(app):
             return label, getattr(page, "busy", False)
     if app.joint_window and app.joint_window.active:
         return "共壳设计", app.joint_window.busy
+    if getattr(app,"launch_panel",None) and app.launch_panel.winfo_manager():
+        return "首页", app.busy
     tab = app.tabs.select()
     if tab == str(app.model_tab):
         return "模型与截面", app.busy
@@ -34,21 +37,25 @@ def location(app):
 
 
 class LocalTrace:
-    """Sample the existing Tk heartbeat, so normal launches have no extra timer."""
+    """Only diagnostic launches probe short gaps. Page/busy polling remains at 80 ms."""
+    PERIOD_MS = 20
+    GAP_MS = 100
+
     def __init__(self, app):
         self.app = app
         folder = app.runtime_dir / "交互记录"
         folder.mkdir(exist_ok=True)
         self.path = folder / (datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".txt")
         with self.path.open("x", encoding="utf-8-sig") as f:
-            f.write(f"板壳校核 {DESKTOP_BUILD}    本机交互记录\n时间\t页面\t事件\t毫秒\n")
-        self.last = monotonic()
+            f.write(f"{APP_NAME} {DESKTOP_BUILD}    本机交互记录    {self.PERIOD_MS}/{self.GAP_MS} ms\n时间\t页面\t事件\t毫秒\n")
         self.busy_since = self.tip_id = None
         self.page, _ = location(app)
         self.tip = ttk.Label(app.root, style="Status.TLabel", padding=8)
         self.failed = False
         self.note("启动")
         app.root.bind("<F12>", self.mark, add="+")
+        self.last = monotonic()
+        self.probe_id = app.root.after(self.PERIOD_MS, self._probe)
 
     def note(self, event, elapsed=None):
         if self.failed:
@@ -61,13 +68,25 @@ class LocalTrace:
         except OSError:
             self.failed = True
 
+    def _gap(self, now, *, pulse=False):
+        # F12 or the normal queue can run before an overdue timer fires.
+        # Count the gap once; a regular UI poll must not mask a short stall.
+        if now >= self.last + self.GAP_MS / 1000:
+            self.note("界面延迟", now - self.last - self.PERIOD_MS / 1000)
+            self.last = now
+        elif pulse:
+            self.last = now
+
+    def _probe(self):
+        self.probe_id = None
+        self._gap(monotonic(), pulse=True)
+        if not self.failed:
+            self.probe_id = self.app.root.after(self.PERIOD_MS, self._probe)
+
     def tick(self):
         now = monotonic()
+        self._gap(now)
         page, busy = location(self.app)
-        # The main queue polls at 80 ms. Report excess time, not the normal wait.
-        if now - self.last >= .28:
-            self.note("界面延迟", now - self.last - .08)
-        self.last = now
         if self.busy_since is not None and (not busy or page != self.page):
             self.note("后台结束" if not busy else "离开处理中页面", now - self.busy_since)
             self.busy_since = None
@@ -94,6 +113,9 @@ class LocalTrace:
         self.tip_id = None
 
     def close(self):
-        if self.tip_id:
-            self.app.root.after_cancel(self.tip_id)
+        for timer in (self.probe_id, self.tip_id):
+            if timer:
+                self.app.root.after_cancel(timer)
+        self.probe_id = self.tip_id = None
+        self._gap(monotonic())
         self.note("退出")

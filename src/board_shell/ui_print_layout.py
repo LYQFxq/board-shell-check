@@ -4,7 +4,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 
-from . import DESKTOP_BUILD
+from . import APP_NAME, DESKTOP_BUILD
 from .ui_icons import decorate
 from .ui_theme import DIGITS, UNIT, BLUE_BG
 from .trial_wall import SIDE_NAMES
@@ -180,7 +180,7 @@ def _source(w):
     back_link(w,bar,w.close,px)
     if getattr(w.app,"brand",None) is not None:
         ttk.Label(bar,image=w.app.brand,style="Nav.TLabel").pack(side="left",padx=(0,px(10)))
-    ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
+    ttk.Label(bar,text=APP_NAME,style="Title.TLabel").pack(side="left")
     ttk.Label(bar,text="  /  局部试打",style="Subtitle.TLabel").pack(side="left")
     ttk.Label(bar,text="v"+DESKTOP_BUILD,style="Version.TLabel").pack(side="left",padx=px(12))
     for label,action in (("立孔样件",w.wall_sample),("示例外壳",w.demo),

@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-from . import DESKTOP_BUILD
+from . import APP_NAME, DESKTOP_BUILD
 from .ui_theme import WHITE, INK, MUTED, WASH, FACE, BLUE, GUTTER, INSET, MARGIN, brand_image
 from .ui_icons import decorate
 
@@ -18,30 +18,31 @@ def command_bar(app):
     app.brand=brand_image(app.root,app.project_root/"assets"/"workbench.ico",app._px(32))
     if app.brand is not None:
         ttk.Label(bar, image=app.brand,style="Nav.TLabel").pack(side="left",padx=(0,INSET))
-    ttk.Label(bar,text="钣金协同工作台",style="Title.TLabel").pack(side="left")
-    tk.Frame(bar,bg="#527292",width=app._px(1),height=app._px(19)).pack(side="left",padx=MARGIN)
-    ttk.Label(bar,text="板壳校核",style="Subtitle.TLabel").pack(side="left")
+    ttk.Label(bar,text=APP_NAME,style="Title.TLabel").pack(side="left")
     from .ui_updates import controller
     app.update_btn=app._button(bar,"v"+DESKTOP_BUILD+" 更新",lambda:controller(app).open(),
                                style="Nav.TButton",takefocus=False,padding=(app._px(5),app._px(3)))
     app.update_btn.pack(side="left",padx=GUTTER)
     glyphs={"设计工程":"layout","联动验证":"link","曲面试装":"curve","局部试打":"print","共壳设计":"joint"}
     app.module_buttons={}
+    commands=ttk.Frame(bar)
     for text,fn in (("路径与容差",app._settings),("装配尺寸",app.choose_assembly),
                     ("复查旧报告",app._choose_reference),("局部试打",lambda:open_print(app)),
                     ("曲面试装",lambda:open_curve(app)),("设计工程",lambda:open_layout(app,sample="empty")),("共壳设计",lambda:open_study(app)),("联动验证",lambda:open_service(app))):
-        btn=app._button(bar,text,fn,style="Nav.TButton")
+        btn=app._button(commands,text,fn,style="Nav.TButton")
         btn.configure(padding=(6,6),cursor="hand2")
         if text in glyphs:
             decorate(btn,glyphs[text],app._px,WHITE)
         app.module_buttons[text]=btn
-        btn.pack(side="right",padx=(4,0))
         if text=="联动验证":
             app.service_button=btn
         if text=="曲面试装":
             app.curve_button=btn
         if text=="设计工程":
             app.layout_button=btn
+
+    from .ui_landing import navigation
+    navigation(app,bar)
 
 
 def section(parent,index,caption):

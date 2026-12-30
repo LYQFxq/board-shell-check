@@ -16,9 +16,10 @@ from .retro_board import pose, posts
 from .retro_export import KNOWN_FILES, _digest, _files, _json, publish, replay
 from .retro_input import from_snapshot, snapshot
 from .retro_options import air
-from .retrofit import Result, study
+from .retrofit import Result, _CoverBatch, study
 
 SCHEMA = "board-shell/spacers-1"
+LOCKED_SCHEMA = "board-shell/spacers-2"
 PARAMS = {"spacers", "floor_z", "max_edits", "reserve", "power", "rise", "flow"}
 
 
@@ -28,7 +29,7 @@ class Comparison:
     best: Result | None
 
 
-def parameters(*, spacers, floor_z, max_edits, power, rise, flow=None, reserve=0.):
+def parameters(*, spacers, floor_z, max_edits, power, rise, flow=None, reserve=0., tolerance=None):
     if not isinstance(spacers, (list, tuple)) or not 1 <= len(spacers) <= 12:
         raise ValidationError("请给出 1 至 12 个隔套高度。")
     sizes = sorted(val(h, "隔套高度", .3, 10.) for h in spacers)
@@ -39,9 +40,15 @@ def parameters(*, spacers, floor_z, max_edits, power, rise, flow=None, reserve=0
     if power is None:
         raise ValidationError("请填写整机发热功率。")
     heat = air(power, rise, flow)
-    return dict(spacers=sizes, floor_z=val(floor_z, "底盖内表面 Z"),
+    output = dict(spacers=sizes, floor_z=val(floor_z, "底盖内表面 Z"),
                 max_edits=max_edits, reserve=val(reserve, "附加预留", 0., 20.),
                 power=heat["power_w"], rise=heat["rise_k"], flow=heat.get("measured_m3h"))
+    if tolerance is not None:
+        from .tolerance_fit import validate
+        if max_edits:
+            raise ValidationError("偏差复核须锁定上盖，请把最多改动处数设为 0。")
+        output["tolerance"] = validate(tolerance)
+    return output
 
 
 def seating(r):
@@ -80,7 +87,9 @@ def _row(result, h, p):
     bottom = min(result.board.items, key=lambda x: x["box"][2])
     clearance = bottom["box"][2]-p["floor_z"]
     blocked = []
-    if clearance < r["required_mm"]:
+    # LockedFit checks the worst floor with the same round-off allowance as
+    # its interval endpoints. Keep the nominal v1 comparison byte-compatible.
+    if "tolerance" not in p and clearance < r["required_mm"]:
         blocked.append("floor")
     if len(changes) > p["max_edits"]:
         blocked.append("budget")
@@ -110,6 +119,27 @@ def _row(result, h, p):
                 sink_rotation=sink.get("rotation"), blocked=blocked)
 
 
+def _alternative(locked, batch, source, options, params, post_z, progress):
+    """Run the ordinary selection checks again. Do not publish substituted parts."""
+    from .tolerance_fit import LockedFit
+    tried = set()
+    for height, spacer, board in locked.lower_sinks(progress):
+        if (height, spacer) in tried:
+            continue
+        tried.add((height, spacer))
+        revised = dict(options, sink_size=[*options["sink_size"][:2], height])
+        fresh = LockedFit(batch, board, post_z, revised, params)
+        test = study(source, board, **fresh.for_stock(revised, spacer), _batch=batch)
+        row = _row(test, spacer, params)
+        if row["blocked"]:
+            continue
+        fresh.screen(test, row)
+        if not row["blocked"]:
+            return dict(spacer_mm=spacer, height_mm=height, rotation=row["sink_rotation"],
+                        clearance_mm=row["worst"]["sink_mm"], bottom_mm=row["bottom_mm"])
+    return None
+
+
 def _named(result, name, digest):
     # Display-only basename, exactly as in the original analysis. Never used as a path.
     if (not isinstance(name, str) or not name or len(name) > 255 or Path(name).name != name
@@ -124,9 +154,9 @@ def _named(result, name, digest):
 
 
 def compare(source, base, *, spacers, floor_z, max_edits, power, rise, flow=None,
-            reserve=0., progress=None):
+            reserve=0., tolerance=None, progress=None, collect=None, _batch=None):
     p = parameters(spacers=spacers, floor_z=floor_z, max_edits=max_edits,
-                   power=power, rise=rise, flow=flow, reserve=reserve)
+                   power=power, rise=rise, flow=flow, reserve=reserve, tolerance=tolerance)
     r = base.report
     digest = _digest(source)
     if digest != r["before"]["source_sha256"] or r["board"] != snapshot(base.board):
@@ -134,22 +164,50 @@ def compare(source, base, *, spacers, floor_z, max_edits, power, rise, flow=None
     z = seating(r)
     options = dict(r["options"], mode="fixed", drop=0., gap=r["required_mm"]+p["reserve"],
                    power=p["power"], rise=p["rise"], flow=p["flow"])
+    # The UI may already have decoded this cover while computing the baseline.
+    # Always check the disk digest above and again after the last candidate.
+    batch = _batch
+    if batch is None:
+        if progress:
+            progress("正在准备上盖和各档共用的三角网格…")
+        batch = _CoverBatch(source, options["units"], options["part"])
+    if batch.mesh["source_sha256"] != digest:
+        raise ValidationError("上盖已变化，请重新载入。")
+    locked = None
+    if tolerance is not None:
+        from .tolerance_fit import LockedFit
+        options["allow"] = False
+        locked = LockedFit(batch, base.board, z, options, p)
     heat = air(p["power"], p["rise"], p["flow"])
     heat["minimum_rounded_up_m3h"] = math.ceil(heat["required_m3h"]*100)/100
-    best = rank = None
+    best = rank = chosen_cover = None
     rows = []
     for n, h in enumerate(p["spacers"], 1):
         if progress:
             progress(f"隔套 {h:g} mm · 正在复核第 {n}/{len(p['spacers'])} 个板位…")
         actual = pose(base.board, z=z-base.board.pcb["box"][5]-h)
-        candidate = _named(study(source, actual, **options), r["before"]["source"], digest)
+        trial_options = locked.for_stock(options, h) if locked else options
+        candidate = _named(study(source, actual, **trial_options, _batch=batch), r["before"]["source"], digest)
         row = _row(candidate, h, p)
+        if locked:
+            locked.screen(candidate, row)
+        if collect is not None:
+            collect(candidate, row, batch.mesh, batch.last_cover)
         rows.append(row)
         if row["blocked"]:
             continue
         key = row["edits"], row["removed_mm3"], -row["bottom_mm"], h
         if rank is None or key < rank:
-            best, rank = candidate, key
+            best, rank, chosen_cover = candidate, key, batch.last_cover
+    alternate = None
+    if locked and not best and locked.retained:
+        alternate = _alternative(locked, batch, source, options, p, z, progress)
+    if best and best.report["changes"]:
+        if progress:
+            progress("正在生成选定档位改前、改后的局部试件…")
+        batch.finish(best, chosen_cover)
+    if _digest(source) != digest:
+        raise ValidationError("对比过程中原壳内容已变化，已停止选型。")
     baseline = dict(label=base.board.label, source=r["before"]["source"],
                     input=r["input"], options=r["options"], board=r["board"],
                     changes=r["changes"], edits=len(r["changes"]), removed_mm3=r["removed_mm3"],
@@ -158,6 +216,9 @@ def compare(source, base, *, spacers, floor_z, max_edits, power, rise, flow=None
                     required_mm=options["gap"], air=heat, rows=rows,
                     selected_mm=rank[-1] if rank is not None else None,
                     status="trial" if best else "blocked", physical="pending")
+    if locked:
+        document.update(schema=LOCKED_SCHEMA, ranges=locked.ranges, notes=locked.notes,
+                        alternative=alternate, section=locked.section)
     return Comparison(json.loads(_json(document)), best)
 
 
@@ -204,7 +265,14 @@ def verify_comparison(source, original, folder, progress=None):
         dest = dest.parent
     doc = _read(dest/"compare.json", "隔套对比记录")
     p, baseline = doc.get("parameters"), doc.get("baseline")
-    if (doc.get("schema") != SCHEMA or not isinstance(p, dict) or set(p) != PARAMS
+    schema = doc.get("schema")
+    if schema == LOCKED_SCHEMA:
+        if not isinstance(p, dict) or not isinstance(p.get("tolerance"), dict):
+            raise ValidationError("缺失隔套偏差记录。")
+        keys = PARAMS | {"tolerance"}
+    else:
+        keys = PARAMS
+    if (schema not in (SCHEMA, LOCKED_SCHEMA) or not isinstance(p, dict) or set(p) != keys
             or not isinstance(baseline, dict) or _digest(source) != doc.get("source_sha256")):
         raise ValidationError("请核对原壳与隔套对比记录。")
     if original is not None:
@@ -212,7 +280,7 @@ def verify_comparison(source, original, folder, progress=None):
     else:
         opts = baseline.get("options")
         keys = {"part", "units", "mode", "gap", "wall", "allow", "module", "power", "rise", "flow", "hot"}
-        if not isinstance(opts, dict) or set(opts)-{"drop", "sink_size"} != keys:
+        if not isinstance(opts, dict) or set(opts)-{"drop", "sink_size", "sink_rotation"} != keys:
             raise ValidationError("缺失原始换板条件。")
         base = study(source, from_snapshot(baseline.get("input")), **opts, progress=progress)
         _named(base, baseline.get("source"), doc["source_sha256"])

@@ -26,6 +26,12 @@ class LocalTraceTests(TestCase):
         self.root.update_idletasks()
         return app
 
+    def test_diagnostic_header_uses_the_new_display_name(self):
+        self.app(True)
+        log, = self.logs.glob("*.txt")
+        header = log.read_text(encoding="utf-8-sig").splitlines()[0]
+        self.assertRegex(header, r"^合榫 \d+\.\d+\.\d+\s+本机交互记录\s+20/100 ms$")
+
     def test_normal_launch_does_not_write_a_diagnostic_log(self):
         app = self.app(False)
         self.root.update()
@@ -100,3 +106,45 @@ class LocalTraceTests(TestCase):
             self.assertIn(token, text)
         for token in ("秘密文件名", "987654", str(self.project), ".eprj3"):
             self.assertNotIn(token, text)
+
+    def test_a_short_stall_before_f12_is_recorded_once_without_the_sampling_period(self):
+        app = self.app(True)
+        trace = app.ui_trace
+        with patch("board_shell.ui_trace.monotonic", return_value=trace.last + .168):
+            trace.mark()
+            trace.tick()
+        events = trace.path.read_text("utf-8-sig").splitlines()
+        gaps = [line.split("\t")[-1] for line in events if "\t界面延迟\t" in line]
+        self.assertEqual(gaps, ["148"])
+        self.assertIn("20/100 ms", events[0])
+        self.assertIn("手动标记", events[-1])
+
+    def test_short_polls_do_not_mask_one_long_interval(self):
+        trace = self.app(True).ui_trace
+        start = trace.last = 0.
+        with patch("board_shell.ui_trace.monotonic", side_effect=[
+                start + .079, start + .099, start + .100, start + .101, start + .201]):
+            for _ in range(5):
+                trace.tick()
+        events = trace.path.read_text("utf-8-sig").splitlines()
+        self.assertEqual([row.split("\t")[-1] for row in events if "\t界面延迟\t" in row], ["80", "81"])
+
+    def test_timer_tick_and_f12_do_not_log_the_same_stall_twice(self):
+        trace = self.app(True).ui_trace
+        trace.last = 10.
+        self.root.after_cancel(trace.probe_id)
+        with patch("board_shell.ui_trace.monotonic", return_value=10.232):
+            trace._probe()
+            trace.mark()
+        self.assertTrue(trace.probe_id)
+        elapsed = [row.split("\t")[-1] for row in trace.path.read_text("utf-8-sig").splitlines()
+                   if "\t界面延迟\t" in row]
+        self.assertEqual(elapsed, ["212"])
+
+    def test_opt_in_probe_releases_timers_when_closing(self):
+        trace = self.app(True).ui_trace
+        trace.mark()
+        ids = {trace.probe_id, trace.tip_id}
+        self.assertTrue(ids.issubset(set(self.root.tk.call("after", "info"))))
+        trace.close()
+        self.assertFalse(ids.intersection(self.root.tk.call("after", "info")))

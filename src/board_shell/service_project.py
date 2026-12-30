@@ -16,7 +16,7 @@ from .module_library import block,caption,fields
 from .service import assess
 from .service_opening import open_window
 from .tray import _binary
-from .trial import inspect_part
+from .trial import _inspect_mesh, inspect_part
 from .trial_link import design
 
 
@@ -123,7 +123,7 @@ def _auto_area(study,before,proposal):
     yield zone
 
 
-def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
+def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None,*,checked_window=None):
     old = folder/"before.stl"
     new = folder/"shell.stl"
     original = None
@@ -131,7 +131,13 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
         old.write_bytes(old_bytes)
         original = inspect_part(old,"mm")
     new.write_bytes(new_bytes)
-    current = inspect_part(new,"mm")
+    # Only open_window's private, float32 round-tripped mesh may be reused.
+    # The original and any external baseline are independently validated.
+    if checked_window is not None and checked_window["source_sha256"] == digest(new_bytes):
+        current = _inspect_mesh(new, checked_window)
+    else:
+        current = inspect_part(new,"mm")
+    selected = None
     if auto is not None:
         # Probe auto candidates only. Never widen or shift a human-specified box.
         fallback=None
@@ -140,11 +146,12 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
             if fallback is None:
                 fallback=test
             try:
-                _crop(current,test[0]["box"])
-                if original:
-                    _crop(original,test[0]["box"])
+                box = test[0]["box"]
+                new_crop = _crop(current,box)
+                previous = _crop(original,box)[0] if original else None
             except ValidationError:
                 continue
+            selected = (new_crop, previous)
             zone_list=test
             break
         else:
@@ -155,7 +162,7 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
         row = dict(**zone,key=key,action="review",previous=None,current=None,reason="")
         rows.append(row)
         try:
-            b,trial = _crop(current,zone["box"])
+            b,trial = selected[0] if selected else _crop(current,zone["box"])
         except ValidationError as exc:
             row["reason"] = "当前件裁切失败。"+str(exc)
             continue
@@ -165,7 +172,7 @@ def _measure_regions(folder, old_bytes, new_bytes, zone_list,auto=None):
             row.update(action="new",reason="无基准，首次生成")
             continue
         try:
-            a,_ = _crop(original,zone["box"])
+            a = selected[1] if selected else _crop(original,zone["box"])[0]
         except ValidationError as exc:
             row["reason"] = "基准件无法比较。"+str(exc)
             continue
@@ -212,7 +219,8 @@ def plan(study,ref,workspace,*,zones,open_copy=False,baseline=None,**options):
     workspace.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=workspace,prefix=".service-") as root:
         auto=_auto_area(study,before,proposal) if zones is None else None
-        rows,trials = _measure_regions(Path(root),old_bytes,shell,zone_list,auto)
+        rows,trials = _measure_regions(Path(root),old_bytes,shell,zone_list,auto,
+                                       checked_window=proposal.window.mesh if proposal else None)
     report.update(zones=rows,counts=dict(Counter(r["action"] for r in rows)))
     job = Plan(study,report,shell,trials,proposal,fingerprint(report),baseline)
     job.verify()

@@ -138,7 +138,11 @@ def inspect_part(path, units, axis="z", level=None):
     """Read a single reference mesh. Automatic scan always names its chosen plane."""
     if not isinstance(axis, str) or axis not in BASES:
         raise ValidationError("识别轴应为 x、y 或 z。")
-    mesh = read_stl(path, units)
+    return _inspect_mesh(path, read_stl(path, units), axis, level)
+
+
+def _inspect_mesh(path, mesh, axis="z", level=None):
+    """Run the same section scan on an already decoded, verified STL."""
     problem = mesh_issue(mesh["quality"])
     if problem:
         raise ValidationError(problem)
