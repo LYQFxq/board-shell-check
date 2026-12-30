@@ -1,11 +1,17 @@
 """Guard the default desktop route as well as both offline command families."""
 from contextlib import redirect_stdout, redirect_stderr
+from importlib.util import module_from_spec, spec_from_file_location
 import io
+from pathlib import Path
 import sys
 import unittest
 from unittest.mock import patch
 
-import run
+# Exercise this checkout's own launcher even when the project root is not on sys.path.
+spec = spec_from_file_location("hesun_desktop_test", Path(__file__).resolve().parents[1]/"run.py")
+run = module_from_spec(spec)
+with patch.object(sys, "path", sys.path.copy()):
+    spec.loader.exec_module(run)
 
 
 class DesktopDispatch(unittest.TestCase):
