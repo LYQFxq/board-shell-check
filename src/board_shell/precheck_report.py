@@ -23,9 +23,10 @@ def _num(x):
     return "待量" if x is None else f"{x:g}"
 
 
-def _table(labels,rows):
+def _table(labels,rows,*,selected=None):
     head="".join(f"<th>{_e(s)}</th>" for s in labels)
-    cells="".join("<tr>"+"".join(f"<td>{_e(s)}</td>" for s in group)+"</tr>" for group in rows)
+    cells="".join(('<tr class="chosen">' if i == selected else "<tr>")+
+                  "".join(f"<td>{_e(s)}</td>" for s in group)+"</tr>" for i,group in enumerate(rows))
     return f'<div class="wrap"><table><thead><tr>{head}</tr></thead><tbody>{cells}</tbody></table></div>'
 
 

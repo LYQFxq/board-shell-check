@@ -16,6 +16,7 @@ from .retro_print import circle, solid
 from .reuse_sheet import job_bytes, load_job
 from .input_guard import read_object
 from .joint_plan import Travel
+from .plan_guard import audit_changes
 from .plan_report import page
 from .trial_pack import template
 from .stl import mesh_issue, read_stl, slice_stl
@@ -61,13 +62,24 @@ def _gauges(trial, choice, parent):
 def _build(job, travels, parent, *, goal, other_height, sealed):
     if goal not in GOALS:
         raise ValidationError("请选择少改动、留余量或散热片空间。")
-    result = plan_job(job, travels, other_height=other_height, sealed=sealed)
     files = {"原始预检.json": job_bytes(job)}
+    result = plan_job(job, travels, other_height=other_height, sealed=sealed)
     choice = next((r for r in result["choices"] if r["goal"] == goal), None)
-    result.update(selected=goal, gauge_note="", physical="pending")
+    result.update(selected=goal, gauge_note="", physical="pending", changes_review=None)
     if choice and result["can_export_gauge"]:
-        trial = changed_job(job, choice)
-        files["试装预检.json"] = job_bytes(trial)
+        if sealed or result["blockers"] or result["missing"]:
+            raise ValidationError("改动复核未通过。工况不支持导出试件。")
+        files["试装预检.json"] = job_bytes(changed_job(job, choice))
+        with TemporaryDirectory(dir=parent) as folder:
+            # Re-read the exact bytes that will go to the operator, including
+            # their individual record checksums. A failed review publishes nothing.
+            for filename, blob in files.items():
+                (Path(folder)/filename).write_bytes(blob)
+            original = load_job(Path(folder)/"原始预检.json")
+            trial = load_job(Path(folder)/"试装预检.json")
+        if original != job:
+            raise ValidationError("改动复核未通过。原始预检在计算期间发生变化。")
+        result["changes_review"] = audit_changes(original, trial, choice, travels, other_height)
         paper = _paper(trial)
         if paper:
             files["支点纸样.html"] = paper

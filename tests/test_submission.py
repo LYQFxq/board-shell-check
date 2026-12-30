@@ -67,3 +67,20 @@ class Submission(unittest.TestCase):
             self.assertTrue(any("plan-closed" in s for s in m["materials"](root)))
             self.assertTrue(list(m["check_plan"]("plan-hot", 3, root)))
             self.assertTrue(list(m["check_plan"]("plan-fit", 0, root)))
+
+    def test_plan_verification_expects_an_independent_readback(self):
+        from board_shell.assembly_choices import demo_job
+        from board_shell.plan_pack import export_plan
+        import json
+        m = runpy.run_path(str(CHECK))
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d)/"one"
+            job, moves, other = demo_job()
+            export_plan(job, moves, dest, other_height=other)
+            check = lambda: list(m["check_plan"]("plan-fit", 0, dest))
+            self.assertFalse(check())
+            path = dest/"plan.json"
+            info = json.loads(path.read_bytes())
+            info["result"]["changes_review"]["fixed"] = []
+            path.write_text(json.dumps(info), encoding="utf8")
+            self.assertTrue(any("复核" in p for p in check()))

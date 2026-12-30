@@ -105,7 +105,16 @@ def check_plan(name, code, out):
                     or round(margin["weakest_mm"], 3) != 1.413 or tall["sink_mm"] != 16
                     or data["heat"]["doubled"]["status"] != "short"):
                 yield "plan-fit 选件或打印资料不符"
-        elif pieces or (out/"试装预检.json").exists():
+            review = data["changes_review"]
+            if (review["fixed"] != ["S1"] or review["board"]["holes"] != 4
+                    or review["board"]["marks"] != 20 or review["reset"] != ["flow"]
+                    or len(review["moved"]) != 1 or review["moved"][0]["ref"] != "S2"
+                    or review["moved"][0]["from_mm"] != [49, 34]
+                    or review["moved"][0]["to_mm"] != [49, 30]
+                    or review["moved"][0]["before_nearest"] != "JP2.2"
+                    or review["moved"][0]["after_nearest"] != "J2.1"):
+                yield "plan-fit 改动复核证据与示例不符"
+        elif pieces or (out/"试装预检.json").exists() or data.get("changes_review") is not None:
             yield f"{name} 受阻或缺条件时不得夹带试件"
         elif name == "plan-hot" and (data["blockers"] != ["airflow"] or
                                    round(data["heat"]["nominal"]["margin_m3h"], 3) != -4.725):
