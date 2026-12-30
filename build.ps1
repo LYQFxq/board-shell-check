@@ -52,6 +52,9 @@ Copy-Item -LiteralPath 'docs/v0.14.0-装配预检.md' -Destination $runtimeDocs 
 Copy-Item -LiteralPath 'docs/v0.15.0-方案对比.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.15.0-发布验证.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/v0.15.1-视图缩放.md' -Destination $runtimeDocs -Force
+Copy-Item -LiteralPath 'docs/v0.16.0-装入与温升.md' -Destination $runtimeDocs -Force
+& $Python -I -B -X utf8 'scripts/build_trial_examples.py' --field-dir (Join-Path $sampleTarget '装入与温升')
+if ($LASTEXITCODE -ne 0) { throw 'Field exercises failed' }
 Copy-Item -LiteralPath 'docs/合榫-MCP.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'docs/演示视频.md' -Destination $runtimeDocs -Force
 Copy-Item -LiteralPath 'CONTRIBUTING.md' -Destination $runtimeTarget -Force

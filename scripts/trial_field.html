@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>合榫 · 装入与温升练习</title>
+<style>
+:root{--ink:#142c35;--muted:#48626a;--line:#ccdada;--green:#006655;--bad:#a7301d;--paper:#f5f7f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main,header>div,footer{width:min(1136px,92vw);margin:auto}
+header{background:#14343d;color:#eff9f6}
+header>div,nav,.row,.tools,.options{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header>div{min-height:56px;justify-content:space-between;padding:10px 0}
+header b{font-size:19px}header small{margin-left:9px;color:#c2e1dd}
+header a{color:inherit;text-decoration:none}
+a{color:var(--green);text-underline-offset:4px}
+button,input{font:inherit;accent-color:var(--green);cursor:pointer}
+button{padding:7px 14px;background:#fff;color:var(--ink);border:1px solid #9eb6b7;border-radius:5px;min-height:40px}
+button:hover{border-color:var(--green);color:var(--green)}
+button[aria-pressed="true"],button.current{background:var(--green);border-color:var(--green);color:white}
+:focus-visible{outline:3px solid #c57916;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(1.6rem,3.1vw,2.25rem);letter-spacing:-.03em;line-height:1.35;margin-bottom:10px}
+h2{font-size:23px;line-height:1.4}h3{font-size:17px}
+p{color:var(--muted)}
+section{padding:30px 0;border-bottom:1px solid var(--line)}
+#path>.row{justify-content:space-between;margin:21px 0 13px}
+.options{gap:6px}
+.work{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(294px,1fr);background:white;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figure{margin:0;min-width:0;padding:18px 20px}
+aside{padding:20px;border-left:1px solid var(--line)}
+aside p{margin:9px 0 16px}aside .row{margin-top:16px}
+#sign{color:var(--bad);font-size:19px}
+#sign[data-state="ok"]{color:var(--green)}
+#span{font-size:14px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;margin:12px 0 20px}
+dt{color:var(--muted)}dd{text-align:right;margin:0;font-weight:600}
+svg{display:block;width:100%;background:#f0f6f5;border-radius:5px;max-height:292px}
+svg text{font-size:15px;fill:var(--ink)}
+figcaption{font-size:13px;color:var(--muted);margin:6px 0}
+.tools{gap:7px}.tools output{margin-left:auto}
+input[type=range]{width:100%;margin:8px 0 12px}
+#heat h2,#field h2{margin-bottom:8px}
+.temps{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin:19px 0}
+table{font-size:15px;width:100%;border-collapse:collapse;text-align:right}
+td,th{padding:6px;border-bottom:1px solid var(--line)}
+tr>:first-child{text-align:left;padding-left:0}
+th{font-size:14px;color:var(--muted);font-weight:500}
+td.warn{color:var(--bad);font-weight:bold;background:#ffede4}
+tbody tr:last-child{font-weight:bold}
+#heat .row,#field .row{margin-top:14px}
+ol{padding-left:1.5em}li{margin-bottom:7px}
+footer{font-size:13px;color:var(--muted);padding:22px 0 40px}
+@media(max-width:810px){.work,.temps{grid-template-columns:1fr}aside{border-top:1px solid var(--line);border-left:none}.temps{gap:20px}figure,aside{padding:14px}.tools output{width:100%}section{padding:22px 0}.tools button{padding:6px 10px}header>div{gap:6px}nav{font-size:14px}}
+@media print{body{background:white;font-size:11pt}header{background:white;color:var(--ink)}header small{color:inherit}
+main,header>div,footer{width:auto}nav,.tools,button,input,#field .row,#heat .row,aside .row{display:none}
+.work{grid-template-columns:1fr}aside{border:none;padding:8px 14px}.temps{grid-template-columns:1fr 1fr}
+#heat{break-before:page}section{padding:12px 0}a{color:var(--ink)}table,svg{break-inside:avoid}}
+</style></head>
+<body><header><div><div><b>合榫</b><small>@@VERSION@@　离线练习 · 模拟数据</small></div>
+<nav><a href="#path">装入</a><a href="#heat">温升对照</a><a href="#field">实测空表</a></nav></div></header>
+<main>
+<section id="path">
+<h1>装好有间隙，为什么还会卡住？</h1>
+<p>点「就位」看终点，再点「首触」找阻挡。保持当前位置切换原状和试改，观察让开了多少。</p>
+<div class="row"><div class="options" role="group" aria-label="操作">
+<button id="board" aria-pressed="true">装板碰左筋</button><button id="lid" aria-pressed="false">合盖碰接口</button></div>
+<div class="options" role="group" aria-label="对照"><button id="before" aria-pressed="true">原状</button><button id="after" aria-pressed="false">试改</button></div></div>
+<div class="work">
+<figure>
+<svg id="plot" viewBox="0 0 620 275" role="img" aria-label="相遇位置的正视局部剖面"></svg>
+<figcaption>局部 XZ 投影 · 绿色为板或接口，蓝色为壳件。虚线标记退让前的边界。仅显示这一对接触面。</figcaption>
+<input type="range" aria-label="已下降行程（毫米）" id="stroke" min="0" max="32" step=".001" value="21">
+<div class="tools"><button id="start">起点</button><button id="hit">首触</button><button id="exit">离开</button><button id="end">就位</button><output id="travel" for="stroke"></output></div>
+</figure>
+<aside><h2 id="sign" aria-live="polite"></h2><p id="span"></p><dl id="stats"></dl>
+<h3>只动一处</h3><p id="fix"></p>
+<div class="row" id="boardLinks"><a href="01-装板受阻/装入复查.html">原状报告</a><a href="02-左筋退让/装入复查.html">试改报告</a><a href="02-左筋退让/局部退让.dxf" download>局部 DXF</a></div>
+<div class="row" id="lidLinks"><a href="03-合盖受阻/装入复查.html">原状报告</a><a href="04-折边退让/装入复查.html">试改报告</a><a href="04-折边退让/局部退让.dxf" download>局部 DXF</a></div></aside>
+</div>
+</section>
+<section id="heat">
+<h2>平均降了，三轮都达标吗？</h2>
+<p>六组模拟读数均按同一条件配对。表面温升取表面减机外环境，空气温升取出风减进风。变化按 B 减 A 计算，负值表示温升降低。</p>
+<div class="temps"><div><h3>表面温升 · K</h3><table id="surface" aria-label="表面温升"></table></div><div><h3>空气温升 · K</h3><table id="air" aria-label="空气温升"></table></div></div>
+<p id="heatNote"></p>
+<div class="row"><a href="05-通风温升/温升对照.html">通风盒逐轮报告</a><a href="06-密闭温升/温升对照.html">密闭盒表面温升</a></div>
+</section>
+<section id="field"><h2>拿到实物后怎么测</h2>
+<ol><li>先断电试装。按最终就位姿态量筋位、接口和折边，核对板上、板背和盖内障碍。遇阻先停，记录接触位置，复量后再决定是否改壳。</li>
+<li>选择同一台样机和同一块板。固定测温点、安装方向、通电时长和负载，每轮恢复相近初始条件。改前 A 和改后 B 各做三次独立测试，稳定后记录原始温度。密闭盒只对照表面。</li>
+<li>从对应方案另存 CSV。单独练习也可复制下方空表，填好后在「温升对照 → 新建空表 → 导入 CSV」打开。填写允许环境跨度和已知仪表误差，核对工况，最后勾选确认。</li></ol>
+<div class="row"><a href="07-通风空表/温升记录.csv" download="通风盒-空表.csv">通风盒空表 · CSV</a><a href="08-密闭空表/温升记录.csv" download="密闭盒-空表.csv">密闭盒空表 · CSV</a></div>
+</section></main>
+<footer>合榫 · 练习使用假设几何和温度。路径按竖直刚性装入，仅复核登记的包络。DXF 用于复查局部尺寸。加工、强度、热安全和真实装配需单独验证。</footer>
+<script>
+const data=@@DATA@@;
+const $=id=>document.getElementById(id), slider=$('stroke'), fmt=x=>Number(x).toFixed(3);
+for (const link of document.querySelectorAll('a[download]')) {
+  const key=link.getAttribute('href'), body=data.downloads[key];
+  if (body) link.addEventListener('click',event=>{
+    event.preventDefault();
+    const local=document.createElement('a');
+    local.href='data:application/octet-stream;base64,'+body;
+    local.download=link.download || key.replace('/','-');
+    document.body.append(local);local.click();local.remove();
+  });
+}
+let phase='board',trial=false;
+function draw() {
+  const d=data[phase], h=d.hit, s=Number(slider.value), lid=phase==='lid';
+  const z=d.stroke-s, old=d.base[d.moving_face], shell=trial?d.changed:old;
+  const board=lid?d.base.J1:{x:0,z:d.plate[0],dx:8,dz:d.plate[1]};
+  const pcb={...board,z:board.z+(lid?0:z)}, piece={...shell,z:shell.z+(lid?z:0)};
+  const ghost={...old,z:old.z+(lid?z:0)};
+  const clearance=Math.hypot(Math.max(pcb.x-piece.x-piece.dx,piece.x-pcb.x-pcb.dx,0),
+                  Math.max(pcb.z-piece.z-piece.dz,piece.z-pcb.z-pcb.dz,0));
+  const touch=clearance<1e-8, ok=clearance+1e-8>=d.clearance;
+  const low=Math.min(pcb.z,piece.z), high=Math.max(pcb.z+pcb.dz,piece.z+piece.dz);
+  const midX=lid?69.5:1.5, midZ=(low+high)/2;
+  const k=Math.min(lid?50:37,176/Math.max(.01,high-low));
+  const X=x=>310+(x-midX)*k,Y=y=>142-(y-midZ)*k;
+  function rect(r,fill,line,dash=false) {
+    return '<rect x="'+X(r.x)+'" y="'+Y(r.z+r.dz)+'" width="'+r.dx*k+'" height="'+r.dz*k+
+      '" fill="'+fill+'" stroke="'+line+'" stroke-width="1.6" '+(dash?'stroke-dasharray="5 4"':'')+'/>';
+  }
+  function tag(r, name, left) {
+    const edge=X(r.x+(left?0:r.dx)), y=Y(r.z+r.dz/2);
+    const a=left?12:608, b=left?61:559, c=edge+(left?-7:7);
+    const offset=left?-11:14, lineY=Math.min(224,Math.max(62,y+offset));
+    return '<path d="M'+b+' '+lineY+'H'+c+'L'+edge+' '+y+'" stroke="#526d75" fill="none"/>'+
+      '<text x="'+a+'" y="'+(lineY+5)+'" text-anchor="'+(left?'start':'end')+'">'+name+'</text>';
+  }
+  const x0=Math.max(pcb.x,piece.x), x1=Math.min(pcb.x+pcb.dx,piece.x+piece.dx);
+  const y0=Math.max(pcb.z,piece.z), y1=Math.min(pcb.z+pcb.dz,piece.z+piece.dz);
+  const dot=touch?'<circle r="10" stroke-width="2.4" fill="none" stroke="#ba371c" cx="'+X((x0+x1)/2)+'" cy="'+Y((y0+y1)/2)+'"/>':'';
+  let dim='';
+  if (trial && y0<=y1+1e-7) {
+    const a=X(x1),b=X(x0);
+    dim='<path d="M'+a+' 155V223 M'+b+' 155V223 M'+a+' 216H'+b+'" fill="none" stroke="#006655" stroke-width="1.5"/>'+
+        '<text x="'+(a+b)/2+'" y="244" text-anchor="middle">'+fmt(clearance)+' mm</text>';
+  }
+  $('plot').innerHTML='<text x="16" y="26">'+(lid?'合盖 · 折边向下':'装板 · PCB 向下')+'</text>'+
+    '<text x="603" y="26" text-anchor="end">'+(trial?'试改':'原状')+'　剩余 '+fmt(z)+' mm</text>'+
+    (trial?rect(ghost,'none','#805620',true):'')+rect(pcb,'#b7e2d6','#076857')+
+    rect(piece,'#bfdafa','#2361a7')+dot+dim+
+    tag(pcb,lid?'J1':'PCB',lid)+tag(piece,d.moving_face,!lid);
+  $('travel').textContent='已下降 '+fmt(s)+' mm';
+  $('sign').textContent=(touch?'接触或重叠':ok?'当前位置净距足够':'进入预留区')+' · '+fmt(clearance)+' mm';
+  $('sign').dataset.state=ok?'ok':'bad';
+  $('span').textContent='原状下，'+h.moving+' 与 '+h.fixed+' 在行程 '+fmt(h.contact_mm)+' 至 '+fmt(h.exit_mm)+' mm 之间接触。';
+  const stats=[['原状终点净距',h.end_gap_mm],['预留要求',d.clearance],['试改全程最小净距',d.gap]];
+  $('stats').innerHTML=stats.map(([key,n])=>'<dt>'+key+'</dt><dd>'+fmt(n)+' mm</dd>').join('');
+  $('fix').textContent=(lid?'折边的 X 小端':'左筋的 X 大端')+'可退让，达到预留至少要退 '+d.minimum+' mm。本次试退 '+d.cut+' mm，长度从 '+old.dx+' 变为 '+d.changed.dx+' mm。';
+  for (const id of ['board','lid']) {
+    $(id).setAttribute('aria-pressed',String(phase===id));
+    $(id+'Links').style.display=phase===id?'flex':'none';
+  }
+  for (const id of ['before','after']) $(id).setAttribute('aria-pressed',String((id==='after')===trial));
+  for (const [id,n] of Object.entries(poses())) $(id).classList.toggle('current',Math.abs(s-n)<1e-6);
+  $('hit').textContent=trial?'原首触':'首触';
+  $('exit').textContent=trial?'原离开':'离开';
+}
+function poses() {
+  const d=data[phase];
+  return {start:0,hit:d.hit.contact_mm,exit:d.hit.exit_mm,end:d.stroke};
+}
+function move(id){slider.value=fmt(poses()[id]);draw()}
+function choose(id){phase=id; trial=false; slider.max=data[id].stroke; move('hit')}
+for (const id of ['board','lid']) $(id).onclick=()=>choose(id);
+for (const id of ['before','after']) $(id).onclick=()=>{trial=id==='after';draw()};
+for (const id of Object.keys(poses())) $(id).onclick=()=>move(id);
+slider.oninput=draw;
+choose('board');
+for (const id of ['air','surface']) {
+  const r=data.heat[id], rows=[0,1,2].map(i=>[r.values_k[i],r.values_k[i+3],r.differences_k[i]]);
+  rows.push([r.mean_a_k,r.mean_b_k,r.mean_delta_k]);
+  $(id).innerHTML='<thead><tr><th>轮次</th><th>改前 A</th><th>改后 B</th><th>B − A</th></tr></thead><tbody>'+
+    rows.map((row,i)=>'<tr><td>'+(i===3?'平均':i+1)+'</td>'+row.map((n,j)=>'<td'+
+      (i<3 && j<2 && r.above_limit?.includes('AB'[j]+(i+1))?' class="warn"':'')+'>'+n.toFixed(2)+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+const r=data.heat.air;
+$('heatNote').textContent='空气温升目标 '+r.limit_k+' K。改后平均 '+r.mean_b_k.toFixed(2)+' K，但 B2 仍有 '+r.values_k[4]+
+ ' K。单次读数误差按 ±0.5 ℃ 练习，四个读数相减的保守误差界限为 ±'+r.error_bound_k+
+ ' K。空气温升第二轮只下降 2 K，尚不能排除读数误差。';
+</script></body></html>

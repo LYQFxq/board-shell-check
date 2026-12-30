@@ -119,6 +119,59 @@ class TrialExamples(unittest.TestCase):
             self.assertIs(actual[i+5]["thermal_verified"], False)
             self.assertIs(actual[i+5]["production_ready"], False)
 
+    def verify_field_examples(self, folder):
+        from board_shell.field_pack import replay
+        from board_shell.temperature_compare import read_sheet, blank_rows
+        names = ("01-装板受阻", "02-左筋退让", "03-合盖受阻", "04-折边退让",
+                 "05-通风温升", "06-密闭温升", "07-通风空表", "08-密闭空表")
+        page = (folder/"练习.html").read_text(encoding="utf8")
+        self.assertNotIn("@@", page)
+        self.assertNotIn("fetch(", page)
+        self.assertNotIn("file:", page)
+        guide = json.loads(page.split("const data=", 1)[1].split(";\n", 1)[0])
+        self.assertEqual(set(guide["downloads"]), {"02-左筋退让/局部退让.dxf", "04-折边退让/局部退让.dxf",
+                                                 "07-通风空表/温升记录.csv", "08-密闭空表/温升记录.csv"})
+        for name, body in guide["downloads"].items():
+            self.assertEqual(b64decode(body, validate=True), (folder/name).read_bytes())
+        results = []
+        for i, name in enumerate(names):
+            root = folder/name
+            self.assertIn(name+"/", page)
+            data = replay(root)
+            results.append(data)
+            self.assertEqual(data["sample"], i < 6)
+            self.assertFalse(data["production_ready"])
+            self.assertEqual((root/"局部退让.dxf").is_file(), i in (1, 3))
+            if i < 4:
+                self.assertTrue(data["before"]["final_clear"])
+                self.assertEqual(data["before"]["status"], "blocked")
+                self.assertEqual(data["after"]["status"], "clear")
+            elif i < 6:
+                self.assertEqual(data["surface"]["differences_k"], [-5,-6,-7])
+            else:
+                p, rows = read_sheet((root/"温升记录.csv").read_bytes())
+                self.assertFalse(p.sample or p.confirmed)
+                self.assertEqual((p.sealed, rows), (i == 7, blank_rows()))
+        self.assertAlmostEqual(results[2]["before"]["stages"]["lid"]["first_contact"]["contact_mm"], 25.698)
+        self.assertIn("B2", results[4]["air"]["above_limit"])
+        self.assertIsNone(results[5]["air"])
+        self.assertNotEqual(results[6]["identity"], results[7]["identity"])
+
+    def test_portable_exercises_replay_and_refuse_to_overwrite(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root/"装入与温升"
+            def run():
+                return subprocess.run([sys.executable, "-I", "-B", "-X", "utf8",
+                                       ROOT/"scripts/build_trial_examples.py", "--field-dir", target],
+                                      cwd=root, capture_output=True, timeout=100)
+            p = run()
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.verify_field_examples(target)
+            original = (target/"练习.html").read_bytes()
+            self.assertNotEqual(run().returncode, 0)
+            self.assertEqual((target/"练习.html").read_bytes(), original)
+
     def test_repeatable_safe_package_with_nine_independent_reports(self):
         from board_shell.plan_pack import replay_plan
         with tempfile.TemporaryDirectory() as tmp:
@@ -139,14 +192,16 @@ class TrialExamples(unittest.TestCase):
                 self.assertIsNone(z.testzip())
                 names = z.namelist()
                 self.assertEqual(len(names), len(set(n.casefold() for n in names)))
-                self.assertEqual(len(names), 51)
+                self.assertEqual(len(names), 80)
                 self.assertEqual(sum(n.endswith(".stl") for n in names), 9)
-                self.assertEqual(sum(n.endswith(".csv") for n in names), 3)
+                self.assertEqual(sum(n.endswith(".csv") for n in names), 7)
+                self.assertEqual(sum(n.endswith(".dxf") for n in names), 2)
                 self.assertEqual(sum(n.endswith("/plan.json") for n in names), 9)
                 for n in names:
                     self.assertFalse(n.startswith("/") or ":" in n or "\\" in n or ".." in n.split("/"))
-                    self.assertIn(Path(n).suffix, {".html", ".json", ".stl", ".csv"})
+                    self.assertIn(Path(n).suffix, {".html", ".json", ".stl", ".csv", ".dxf"})
                 home = z.read("先看这里.html").decode("utf-8")
+                self.assertIn("装入与温升/练习.html", home)
                 self.assertNotIn("@@", home)
                 self.assertNotIn("file:", home)
                 self.assertNotIn("http://localhost", home)
@@ -159,6 +214,7 @@ class TrialExamples(unittest.TestCase):
                 self.assertEqual(round(data["hot"]["margin_m3h"], 3), -4.725)
                 z.extractall(base/"copy")
             self.verify_clearance_example(base / "copy")
+            self.verify_field_examples(base/"copy"/"装入与温升")
             root = base/"copy"/"试装样例"
             seen = set()
             for goal, label in (("minimal", "少改动"), ("margin", "留余量"), ("cooling", "散热片空间")):

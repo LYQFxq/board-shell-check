@@ -97,6 +97,55 @@ def clearance_files(base, job):
     return {f"{folder.name}/{name}": content for name, content in records.items()}
 
 
+def field_exercises(target):
+    """The portable app and the public sample ZIP use the same self-checked records."""
+    from board_shell.field_check import demo_case, demo_lid_case, demo_readings, read_case
+    from board_shell.field_pack import export_path, export_temperatures, replay
+    from board_shell.plan_pack import plan_id
+    from board_shell.temperature_compare import blank_rows, Protocol
+
+    target.mkdir()
+    guide = {}
+    for phase, case, original, trial, cut in (
+            ("board", demo_case()[0], "01-装板受阻", "02-左筋退让", 2.),
+            ("lid", demo_lid_case(), "03-合盖受阻", "04-折边退让", 2.7)):
+        before = export_path(case, target/original)
+        after = export_path(case, target/trial, adopt=cut)
+        if (before != replay(target/original) or after != replay(target/trial)
+                or after["before"] != before["before"] or not before["sample"] or before["production_ready"]
+                or not before["before"]["final_clear"] or after["after"]["status"] != "clear"):
+            raise ValueError("复查练习的原状和试改不对应")
+        end = read_case((target/trial/"试改输入.json").read_bytes())
+        hit = before["before"]["stages"][phase]["first_contact"]
+        def boxes(scene):
+            return {part.name: asdict(part) for part in scene.boxes}
+        guide[phase] = dict(hit=hit, stroke=case.scene.stroke, clearance=case.scene.clearance,
+                            plate=[case.scene.height,case.scene.thickness], base=boxes(case.scene),
+                            changed=boxes(end.scene)[case.limit.name], moving_face=case.limit.name,
+                            cut=cut, minimum=before["suggested_mm"],
+                            gap=after["after"]["stages"][phase]["closest"]["min_gap_mm"])
+    for sealed, measured, blank in ((False, "05-通风温升", "07-通风空表"),
+                                    (True, "06-密闭温升", "08-密闭空表")):
+        p, rows = demo_readings(demo_case(sealed=sealed)[1])
+        hot = export_temperatures(p, rows, target/measured)
+        identity = plan_id(b"hesun-empty-form", dict(sealed=sealed))
+        empty = export_temperatures(Protocol(identity, sealed=sealed), blank_rows(), target/blank)
+        if (hot != replay(target/measured) or empty != replay(target/blank) or not hot["sample"]
+                or empty["sample"] or empty["status"] != "pending" or hot["production_ready"]
+                or hot["surface"]["differences_k"] != [-5, -6, -7]
+                or (hot["air"] is None) != sealed):
+            raise ValueError("测温练习、空表或复算内容有误")
+        if not sealed:
+            guide["heat"] = {k: hot[k] for k in ("surface", "air")}
+    # Use the verified bytes for downloads even if the browser ignores
+    # download attributes on file:// links. Keep relative links as fallback.
+    downloads = ("02-左筋退让/局部退让.dxf", "04-折边退让/局部退让.dxf",
+                 "07-通风空表/温升记录.csv", "08-密闭空表/温升记录.csv")
+    guide["downloads"] = {name: b64encode((target/name).read_bytes()).decode("ascii")
+                           for name in downloads}
+    (target/"练习.html").write_bytes(render("trial_field.html", guide))
+
+
 def assemble(base):
     job, moves, height = demo_job()
     hot = replace(job, thermal=dict(job.thermal, watts="36"))
@@ -146,6 +195,11 @@ def assemble(base):
         raise ValueError("不同工况不能混用同一个方案编号")
     files["先看这里.html"] = render("trial_examples.html", data)
     files.update(clearance_files(base, job))
+    exercises = base/"装入与温升"
+    field_exercises(exercises)
+    for file in exercises.rglob("*"):
+        if file.is_file():
+            files[file.relative_to(base).as_posix()] = file.read_bytes()
     return files
 
 
@@ -165,8 +219,18 @@ def build():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path, help="另存为新的 ZIP 文件")
-    path = parser.parse_args().output
+    outputs = parser.add_mutually_exclusive_group(required=True)
+    outputs.add_argument("--output", type=Path, help="另存为新的 ZIP 文件")
+    outputs.add_argument("--field-dir", type=Path, help="仅构建便携版装入与温升练习，指定新目录")
+    args = parser.parse_args()
+    if args.field_dir is not None:
+        try:
+            field_exercises(args.field_dir)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        print("合榫装入与温升练习已复算。")
+        return
+    path = args.output
     if path.suffix.lower() != ".zip" or path.exists() or path.is_symlink():
         parser.error("请使用尚不存在的 .zip 文件名。")
     try:
