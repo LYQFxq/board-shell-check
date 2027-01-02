@@ -767,7 +767,9 @@ class App:
         self.dxf_input_button=self._button(row,"选择 DXF",self.choose_panel,style="Compact.TButton")
         self.dxf_input_button.pack(side="right",padx=(0,5))
         self.shell_button=self._button(row,"生成底壳",lambda:open_shell(self),style="Compact.TButton")
-        self.shell_button.configure(padding=(self._px(4),self._px(4)))
+        # Keep all three labels visible when Windows rounds font sizes up.
+        for action in (self.shell_button, self.dxf_input_button, self.stl_input_button):
+            action.configure(padding=(self._px(4), self._px(4)))
         self.shell_button.pack(side="right")
         self.panel_caption=fitted_label(self,left,self.panel_label)
         self.panel_caption.grid(row=7,column=0,sticky="ew",pady=(0,4))

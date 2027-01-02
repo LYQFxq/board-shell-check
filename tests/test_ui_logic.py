@@ -47,6 +47,29 @@ class SettingsTests(unittest.TestCase):
 
 
 class HomeToolbarTests(unittest.TestCase):
+    def test_mechanical_actions_fit_at_small_work_areas_with_fractional_scaling(self):
+        for width, height, dpi in ((1280, 720, 144), (1440, 810, 120)):
+            with self.subTest(work_area=(width, height), dpi=dpi):
+                try:
+                    root = tk.Tk()
+                except tk.TclError as exc:
+                    self.skipTest("Tk display unavailable: "+str(exc))
+                root.withdraw()
+                root.attributes("-alpha", 0.)
+                metrics = dict(left=0, top=0, width=width, height=height, dpi=dpi)
+                with patch("board_shell.display.display_metrics", return_value=metrics):
+                    app = App(root, Path(__file__).resolve().parents[1])
+                try:
+                    root.geometry("%dx%d+0+0" % root.minsize())
+                    root.deiconify()
+                    root.update()
+                    for button in (app.shell_button, app.dxf_input_button, app.stl_input_button):
+                        self.assertTrue(button.winfo_ismapped(), button.cget("text"))
+                        self.assertGreaterEqual(button.winfo_width(), button.winfo_reqwidth(),
+                                                button.cget("text"))
+                finally:
+                    app.close()
+
     def test_brand_and_all_actions_fit_when_toggling_minimum_width(self):
         metric = dict(left=0, top=0, width=1366, height=728, dpi=96.)
         try:
