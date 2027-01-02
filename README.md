@@ -4,15 +4,13 @@
 
 **换一块 PCB，原来的盒子还用得上吗？** 合榫读取嘉立创板图和用户提供的壳体、装配尺寸，找出会撞的位置，比较可选隔套和散热空间，按选中方案另存验证试件。原板、原壳和计算记录分开保留。
 
-**0.16.2**　首页保留板卡与上盖的格式、导入和试跑入口。温升表可从缺项跳到输入框，输错数字时选「定位错误项」。修改读数后仍须重新确认工况。0.16.1 的装入与温升记录可直接打开，另存时请用新文件名。
+**合榫 0.16.2**　[下载合榫 Windows 便携版（23.8 MiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/c4da4a1a4ab733bdc6f7fe7f428d331d487d87c4/%E5%90%88%E6%A6%AB-0.16.2.zip) · [操作说明](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [界面截图与验证记录](docs/v0.16.2-发布验证.md)
 
-**0.16.1**　[下载合榫 Windows 便携版（23.8 MiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1.zip) · [免安装试装样例（223 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip) · [同壳换板练习（15 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E5%90%8C%E5%A3%B3%E6%8D%A2%E6%9D%BF.zip)
+首页可直接导入板与外壳，或试跑内置案例。温升表会合并同类缺项。填错数字时点「定位错误项」，改好后重新确认工况。另存时请用新文件名。
 
-[操作说明](docs/v0.16.0-装入与温升.md) · [七个可重算案例](#装入与温升验收表) · [0.16.1 验证记录](docs/v0.16.1-发布验证.md)
+**配套练习**　[免安装试装样例（223 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip) · [同壳换板练习（15 KiB）](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1-%E5%90%8C%E5%A3%B3%E6%8D%A2%E6%9D%BF.zip)。两份练习沿用 0.16.1，可在 0.16.2 中打开。
 
 **同一个盒子，四块板的长宽都一样，哪块能直接装？** 解压「同壳换板练习」，双击 **先看对照.html**。选 A 到 D，观察左筋与板边在下降途中相距多少。再看 E、F，只有一轮功率差了 0.1 W，温升还能直接比较吗？六份自编记录都能在桌面版重新计算。
-
-0.16.1 修正了反复另存、导入和导出后，已关闭的试装页面仍可能被后台任务引用的问题。保留 0.16.0 的计算方法和记录格式。
 
 **盖子就位时还剩 3.977 mm，为什么盖不上？** 打开「方案对比 → 试跑三种方案 → 检查装入 → 合盖练习」，点「定位首触」。折边会在下降到 25.698 mm 时碰到 J1，接触只持续 0.325 mm。点「看试改」，对比折边缩短 2.7 mm 后的间隙。只有人工确认才另存局部复查图。
 
@@ -24,7 +22,9 @@
 
 只想试一下，先解压免安装样例，打开 **先看这里.html → 装入与温升**。网页支持拖动行程、对比试改和下载两种空表。用自己的尺寸和读数时请打开桌面版。两项功能均可本地运行，MCP 保持只读。
 
-**0.16.0**　[首版装入与温升便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/69e272ef5bb14858e08fc68bd9af6cf596850ad1/%E5%90%88%E6%A6%AB-0.16.0.zip)。频繁保存、导出后再切换方案的用户请用 0.16.1。
+**0.16.1**　[历史便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/9d1f823ee8e7e5898f8749d486b6e5b6377f5381/%E5%90%88%E6%A6%AB-0.16.1.zip) · [连续读写与切页复查](docs/v0.16.1-发布验证.md)
+
+**0.16.0**　[首版装入与温升便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/69e272ef5bb14858e08fc68bd9af6cf596850ad1/%E5%90%88%E6%A6%AB-0.16.0.zip)。频繁保存、导出后再切换方案的用户请用 0.16.1 或更高版本。
 
 **0.15.1**　[缩放实测与发布验证](docs/v0.15.1-视图缩放.md) · [历史便携包](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1.zip) · [历史试装样例](https://raw.githubusercontent.com/LYQFxq/board-shell-check/a2155f90e62e51c1531bde24b096c33ca4f53b9d/%E5%90%88%E6%A6%AB-0.15.1-%E8%AF%95%E8%A3%85%E6%A0%B7%E4%BE%8B.zip)
 
