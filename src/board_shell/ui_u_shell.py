@@ -170,7 +170,7 @@ class ShellPage:
         ttk.Separator(form).pack(fill="x",pady=(p(15),p(10)))
         self.count=ttk.Label(form,style="Section.TLabel")
         self.count.pack(anchor="w")
-        ttk.Label(form,text="点首列选孔，点孔号定位。坐标来自 PCB。",style="Muted.TLabel").pack(anchor="w",pady=(p(3),p(6)))
+        ttk.Label(form,text="首列选孔，孔号定位。坐标取自 PCB。",style="Muted.TLabel").pack(anchor="w",pady=(p(3),p(6)))
         frame=ttk.Frame(form)
         frame.pack(fill="x")
         frame.columnconfigure(0,weight=1)
@@ -196,7 +196,7 @@ class ShellPage:
         self.confirm.pack(anchor="w",pady=(0,p(5)))
         self.controls.append(self.confirm)
         self.warning=ttk.Label(actions,style="Caption.TLabel",foreground=AMBER,wraplength=p(315),
-                               text="孔径沿用 PCB，未核对元件和铜柱。\n加工补偿待确认，不能直接下料。")
+                               text="孔径沿用 PCB，未核对元件和铜柱。\n加工补偿未确认，不能直接下料。")
         self.warning.pack(fill="x",pady=(0,p(9)))
         self.export_btn=self.button(actions,"导出 STL 与 DXF",self.save,"Primary")
         self.export_btn.pack(fill="x")
@@ -380,7 +380,7 @@ class ShellPage:
         self.reset_source(Path(project))
         exe=self.app.exe_var.get()
         if not exe:
-            self.error="请返回主界面，在“路径与容差”中指定嘉立创 EDA 专业版程序。"
+            self.error="在主界面「路径与容差」指定嘉立创 EDA 专业版程序。"
             self.message(self.error,RED)
             return
         work=self.app.runtime_dir/"eda"
@@ -483,7 +483,7 @@ class ShellPage:
             self.choices=data["pcbs"]
             self.switch.pack(fill="x",before=self.nav,pady=(0,self.p(10)))
             self.board_combo.configure(values=[self.app._pcb_title(b) for b in self.choices])
-            self.error="工程含多块 PCB，请在上方列表选择并读取。"
+            self.error="工程含多块 PCB，请选一块读取。"
             self.schedule()
             self.message(self.error,AMBER)
         else:
@@ -578,8 +578,8 @@ class ShellPage:
                 self.flat_label.configure(text="展开尺寸\n"+dims(self.shell.flat))
                 self.source.configure(text=self.source_name+
                                       "    |    板框 "+dims((self.shell.width,self.shell.depth))+" mm")
-                self.message(("可直接试调参数。点击“读取原板”可用本机 EDA 重读样件。" if self.demo else "导出时自动复核模型和展开图。") if self.confirmed.get()
-                             else "确认所选孔用于安装后即可导出。", MUTED if self.confirmed.get() else AMBER)
+                self.message(("「读取原板」用本机 EDA 重读样件。" if self.demo else "导出时自动复核模型和展开图。") if self.confirmed.get()
+                             else "核对安装孔后勾选确认。", MUTED if self.confirmed.get() else AMBER)
             except ValueError as exc:
                 self.error=str(exc)
                 self.source.configure(text=self.source_name)

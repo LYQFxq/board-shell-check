@@ -101,7 +101,7 @@ class PlanPanel:
         self.sealed = tk.BooleanVar(pg.root, False)
         swap = ttk.Frame(right)
         swap.grid(row=2, column=0, sticky="ew")
-        ttk.Checkbutton(swap, text="可换片", variable=self.can_swap).pack(side="left")
+        ttk.Checkbutton(swap, text="可换散热片", variable=self.can_swap).pack(side="left")
         self.other_entry = ttk.Entry(swap, textvariable=self.other, width=7)
         self.other_entry.pack(side="right")
         ttk.Label(swap, text="其他最高件 mm", style="Muted.TLabel").pack(side="right", padx=p(6))
@@ -183,12 +183,12 @@ class PlanPanel:
     def clear(self, reference=False):
         self.result = self.request = self.job = None
         self.grid.delete(*self.grid.get_children())
-        self.detail.configure(text="选择一行，查看支点位置与上下余量。")
+        self.detail.configure(text="选行查看支点和余量。")
         self.air.configure(text="等待工况数据", foreground=MUTED)
-        self.bounds.configure(text="仅选择确实允许移动的支点。位置按板正面判断。")
+        self.bounds.configure(text="方向按板正面。只选可移动的支点。")
         if reference and self.view.job:
             self.view.original()
-            self.detail.configure(text="当前仅显示原板，请检查输入。比较完成后才可导出。")
+            self.detail.configure(text="当前为原板。比较后可导出。")
         else:
             self.view.clear()
 
@@ -225,12 +225,12 @@ class PlanPanel:
         self.muted = False
         self._enable()
         if self.pg.stale:
-            self.notice.configure(text="读取失败，重新确认原数据", foreground=RED)
-            self.advice.configure(text="恢复原记录或重新打开，再比较。")
+            self.notice.configure(text="读取失败，保留原数据", foreground=RED)
+            self.advice.configure(text="恢复原记录或重选文件。")
             return
         if not self.pg.plate or not self.pg.spots:
-            self.notice.configure(text="还没有可比较的支点", foreground=INK)
-            self.advice.configure(text="从板背避让放置支点，或打开一份预检记录。")
+            self.notice.configure(text="未设置支点", foreground=INK)
+            self.advice.configure(text="到「板背避让」放置支点，或打开记录。")
             self.view.empty()
             return
         if self.result and self.request:
@@ -257,7 +257,7 @@ class PlanPanel:
             self.pg.say(str(exc), RED)
             return
         self.notice.configure(text="核对移动范围与库存…", foreground=BLUE)
-        self.advice.configure(text="可继续修改输入，结果只取最近一次。")
+        self.advice.configure(text="按最新输入计算。")
         self.pending = (self.revision, request)
         if not self.running:
             self._begin()
@@ -270,7 +270,7 @@ class PlanPanel:
             Thread(target=_calculate, args=(out, req), daemon=True, name="hesun-options").start()
         except RuntimeError:
             self.notice.configure(text="未启动计算，请重试", foreground=RED)
-            self.advice.configure(text="请稍后点「重新比较」，已有输入会保留。")
+            self.advice.configure(text="输入已保留。请点「重新比较」。")
             self.pg.say("后台计算未启动，未生成方案。", RED)
             return
         self.running = revision, req, out
@@ -328,15 +328,16 @@ class PlanPanel:
                     lines[-1] += f'　功耗翻倍{"缺" if gap < 0 else "余"} {abs(gap):.3f} m³/h'
             self.air.configure(text="\n".join(lines), foreground=RED if v["status"] == "short" else INK)
         else:
-            self.air.configure(text="密闭盒需实测热路径" if req[3] else "还未提供通风工况", foreground=AMBER)
+            self.air.configure(text="密闭盒须实测温升" if req[3] else "还未提供通风工况", foreground=AMBER)
         color = {"blocked": RED, "measure": AMBER, "trial_only": GREEN}[data["status"]]
         self.notice.configure(text=STATUS[data["status"]], foreground=color)
         notes = reasons(data)
         self.advice.configure(text="".join(notes[:3]) if notes else
-                              "导出后用纸样和量块试装。散热片高度只表示空间，换片后需复测风量与温升。")
-        title = "演示数据，工况为假设。" if self.pg.demo_mode else "仅预检已知投影与高度。"
-        self.pg.say(title + ("".join(notes) if notes else
-                    "选择方案后导出。原板与输入不变，改装件不沿用旧风量和测温记录。"), color)
+                              "纸样和量块仅供断电试装，限高仅指可用空间。")
+        title = "模拟数据，工况为假设。" if self.pg.demo_mode else "仅查已知投影和高度。"
+        # Details above already show the first three issues.
+        extra = "".join(notes[3:]) if notes else "原板不变。改装后须复测风量和温升。"
+        self.pg.say(title + extra, color)
         self.show_choice()
 
     def pick(self, _=None):
@@ -372,6 +373,6 @@ class PlanPanel:
     def exported(self, pair):
         self.pg.last, result = pair
         if result["can_export_gauge"]:
-            self.pg.say("本档试片、两种量块和空白复测表已导出。点「打开结果」核对尺寸。", GREEN)
+            self.pg.say("已导出本档试片、两种量块和空白复测表。", GREEN)
         else:
             self.pg.say("已保留对比报告，未生成打印件。" + "".join(reasons(result)), AMBER)

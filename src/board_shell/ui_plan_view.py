@@ -133,14 +133,14 @@ class PlanView:
         self.toggle.configure(text="看改后" if self.before and self.item else "看改前")
         ink = MUTED
         if not self.job:
-            caption = "仅预检支点与高度。完整壳面请从首页导入板与外壳。"
+            caption = "查壳面干涉请从首页「导入板与外壳」。"
         elif self.mode == "section":
-            caption = "竖向按尺寸，横向仅示意。间隙已扣偏差。"
+            caption = "横向示意，竖向按尺寸。间隙已扣偏差。"
             if not self.before and self.item and self.item["sink_mm"] is not None:
                 if self.item["sink_mm"] + float(self.job.dims["base"]) < self.item["stack_mm"] - .0001:
                     caption += "　棕色为更高的其他元件。"
         elif self.mode == "orbit":
-            caption = "支点投影与高度参考虚线。中键旋转，Ctrl 加中键平移，滚轮向后放大。"
+            caption = "虚线为投影与高度。中键旋转，Ctrl+中键平移，滚轮向后放大。"
         else:
             after = self.item and not self.before
             checks = self.updated if after else self.current
@@ -156,7 +156,7 @@ class PlanView:
             else:
                 ink = RED if not check.clear else AMBER if check.pending else INK
                 caption = f"{what}　最近 {check.nearest}　净距 {check.gap:+.3f} mm"
-                caption += "　有待核孔" if check.pending else "　滚轮放大，中键平移"
+                caption += "　有待核孔" if check.pending else "　滚轮缩放，中键平移"
         self.hint.configure(text=caption, foreground=ink)
 
     def clear(self):

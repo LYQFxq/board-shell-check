@@ -131,7 +131,7 @@ class TemperaturePanel(Panel):
         limits = ttk.Frame(left)
         limits.grid(row=4, column=0, sticky="ew")
         self.settings, self.controls = {}, {}
-        for key, label in (("ambient_band","环境允许跨度 ℃"), ("accuracy","读数误差 ±℃"), ("air_limit","空气目标 K")):
+        for key, label in (("ambient_band","环境允许跨度 ℃"), ("accuracy","读数误差 ±℃"), ("air_limit","空气温升目标 K")):
             v = self.settings[key] = tk.StringVar(self.root)
             ttk.Label(limits, text=label, style="Muted.TLabel").pack(side="left")
             entry = self.controls[key] = ttk.Entry(limits, textvariable=v, width=6, justify="right")
@@ -142,7 +142,7 @@ class TemperaturePanel(Panel):
         self.seal_btn.pack(side="right")
         watch(self.frame, self.sealed, self.seal_changed)
         self.confirmed = tk.BooleanVar(self.root, False)
-        self.confirm_btn = ttk.Checkbutton(left, text="已核对同一板壳、同负载与测量方法，各轮均独立复测",
+        self.confirm_btn = ttk.Checkbutton(left, text="已确认板壳、负载和测法相同，各轮独立复测",
                                            variable=self.confirmed)
         self.confirm_btn.grid(row=5, column=0, sticky="w", pady=(p(9), 0))
         watch(self.frame, self.confirmed, lambda *_: self.changed(approval=True))
@@ -163,7 +163,7 @@ class TemperaturePanel(Panel):
         self.prompt = note(right)
         self.prompt.grid(row=5, column=0, sticky="ew", pady=p(7))
         box = ttk.Frame(right)
-        box.grid(row=6, column=0, sticky="nsew")
+        box.grid(row=6, column=0, sticky="new")
         box.columnconfigure(0, weight=1)
         box.rowconfigure(0, weight=1)
         self.reasons = tk.Listbox(box, highlightthickness=0, relief="flat", exportselection=False,
@@ -172,8 +172,12 @@ class TemperaturePanel(Panel):
         self.reasons.grid(row=0, column=0, sticky="nsew")
         auto_scrollbar(box, self.reasons)
         auto_scrollbar(box, self.reasons, "horizontal", row=1, column=0)
-        self.reasons.bind("<<ListboxSelect>>", self.locate)
+        self.reasons.bind("<ButtonRelease-1>", self.locate, add="+")
         self.reasons.bind("<Return>", self.locate)
+        self.reasons.bind("<space>", self.locate)
+        self.marked = None
+        self.jump_error = button(right, "定位错误项", lambda: self.focus_issue(self.marked), "Tint")
+        self.jump_error.grid(row=6, column=0, sticky="nw", pady=(p(10), 0))
         self.restore((self.protocol, blank_rows()))
 
     def label(self):
@@ -235,14 +239,14 @@ class TemperaturePanel(Panel):
                 else:
                     control.grid_remove()
         if mode == "temp":
-            self.instructions.configure(text="每列一次独立测试。填原始温度，未知留空。回车填同一项的下一轮。")
+            self.instructions.configure(text="填原始温度，未知留空。回车移至下一轮。")
         else:
-            self.instructions.configure(text="保留原试装表的尺寸与检查结果。任一项为「否」，须复查后再比较。")
+            self.instructions.configure(text="任一项为「否」，须复查后再比较。")
         access(self.controls["air_limit"], not (sealed or self.expected or self.protocol.sample))
         access(self.copy_btn, mode=="temp")
-        tip = "密闭盒只对照表面温升。" if sealed else "空气温升 = 出风 − 进风。"
-        self.help.configure(text="表面温升 = 表面 − 环境。"+tip+
-                            " 环境跨度为六次最高与最低之差。仪表误差未知可留空。")
+        tip = "密闭盒仅比表面温升。" if sealed else "空气温升 = 出风 − 进风。"
+        formula = "表面温升 = 表面 − 环境。" + tip if mode == "temp" else ""
+        self.help.configure(text=formula + "环境跨度 = 最高环境温度 − 最低环境温度。误差未知留空。")
 
     def copy(self):
         self.muted = True
@@ -257,7 +261,7 @@ class TemperaturePanel(Panel):
         if filled:
             self.changed()
         else:
-            self.tell("请先填 A1 的样机、测点或负载条件。已有数据、温度和稳定性均保留。", AMBER)
+            self.tell("无可补项。只用 A1 填空白条件，不复制温度和稳定性。", AMBER)
 
     def advance(self, name, key):
         order = [k for k in (TEMP if self.mode=="temp" else MECH) if self.labels[k].winfo_manager()]
@@ -303,15 +307,43 @@ class TemperaturePanel(Panel):
 
     def clear(self):
         self.head.configure(text="正在核对…", foreground=MUTED)
-        self.legend.configure(text="")
-        self.caution.configure(text="")
-        self.prompt.configure(text="")
+        for label in (self.legend, self.caution, self.prompt):
+            label.configure(text="")
+            label.grid_remove()
+        self.jump_error.grid_remove()
+        self.reasons.master.grid_remove()
         self.reasons.delete(0, "end")
+        self.reason_keys = []
         for chart in self.charts.values():
             chart.update(None)
-        if getattr(self, "marked", None):
+        if self.marked:
             self.marked.state(["!invalid"])
             self.marked = None
+
+    def show_issues(self, reasons, empty):
+        """Shorten repeated labels without changing validation or navigation."""
+        self.reasons.master.grid()
+        self.prompt.configure(text="单击或按回车定位")
+        if empty:
+            self.reason_keys = ["A1 环境温度", "A1 负载工况", "A1 读数稳定"]
+            if not self.settings["ambient_band"].get().strip():
+                self.reason_keys.append("允许的环境跨度")
+            self.reasons.configure(height=len(self.reason_keys))
+            self.reasons.insert("end", *self.reason_keys)
+            return
+        stable = [s[:2] for s in reasons if re.fullmatch(r"[AB][123] 未确认稳定", s)]
+        for reason in reasons:
+            label = reason
+            if reason.endswith(" 未确认稳定") and stable:
+                if reason[:2] != stable[0]:
+                    continue
+                label = "、".join(stable) + " 未确认稳定"
+            if label.startswith("确认同一板壳"):
+                label = "核对并确认工况"
+            label = label.replace("A1、A2、A3、B1、B2、B3 ", "六轮均")
+            self.reason_keys.append(reason)
+            self.reasons.insert("end", label)
+        self.reasons.configure(height=min(10, len(self.reason_keys)))
 
     def target(self, reason):
         if "确认同一板壳" in reason:
@@ -340,16 +372,24 @@ class TemperaturePanel(Panel):
                 return self.entries[name][key]
         return None
 
-    def locate(self, *_):
-        if self.reasons.curselection():
-            target = self.target(self.reasons.get(self.reasons.curselection()[0]))
-            if target:
-                if not target.winfo_manager():
-                    self.page("mech" if self.mode=="temp" else "temp")
-                target.focus_set()
-                if hasattr(target, "selection_range"):
-                    target.selection_range(0, "end")
+    def locate(self, event=None):
+        # Let the listbox finish mouse selection, including releasing its grab.
+        if event and event.type == tk.EventType.ButtonRelease:
+            self.reasons.after_idle(self.locate)
+            return
+        selected = self.reasons.curselection()
+        if selected and selected[0] < len(self.reason_keys):
+            self.focus_issue(self.target(self.reason_keys[selected[0]]))
         return "break"
+
+    def focus_issue(self, target):
+        if target is None:
+            return
+        if not target.winfo_manager():
+            self.page("mech" if self.mode == "temp" else "temp")
+        target.focus_set()
+        if hasattr(target, "selection_range"):
+            target.selection_range(0, "end")
 
     def refresh(self):
         self.timer = None
@@ -359,47 +399,54 @@ class TemperaturePanel(Panel):
             result = self.result = compare_rises(p, rows)
         except (ValueError, ValidationError) as err:
             self.result = None
-            self.reasons.master.grid()
-            self.head.configure(text="请核对输入", foreground=RED)
-            self.caution.configure(text=str(err), foreground=RED)
-            self.reasons.insert("end", str(err))
-            self.marked = self.target(str(err))
+            self.head.configure(text="输入有误", foreground=RED)
+            message = str(err)
+            self.marked = self.target(message)
+            if self.sealed.get() and self.marked and (
+                self.marked is self.controls["air_limit"] or
+                any(self.marked in (row["inlet"], row["outlet"]) for row in self.entries.values())
+            ):
+                self.marked = self.seal_btn
+                message += " 取消「密闭盒」后可修改。"
+            self.caution.configure(text=message, foreground=RED)
+            self.caution.grid()
             if self.marked:
                 self.marked.state(["invalid"])
-            self.tell(str(err), RED)
+                self.jump_error.grid()
+            row = re.match(r"[AB][123]\b", message)
+            self.tell(f"修正 {row.group()} 后可保存或导出。" if row else "修正后可保存或导出。", RED)
             self.station.sync()
             return
         status, warnings = result["status"], result["warnings"]
         color = {"recheck": RED, "compared": INK}.get(status, AMBER)
-        self.head.configure(text=RISE_STATUS[status], foreground=color)
-        complete = sum(bool(r.ambient and (r.surface or (not p.sealed and r.inlet and r.outlet))) for r in rows)
-        if result["surface"] or result["air"]:
-            self.legend.configure(text="灰色为改前 A，蓝色为改后 B。右列为 B − A，负值表示温升下降。")
+        empty = status == "pending" and rows == blank_rows()
+        self.head.configure(text="待录入" if empty else ("待补录" if status == "pending" else RISE_STATUS[status]), foreground=color)
+        if empty:
+            self.legend.configure(text="从 A1 开始，改前、改后各测 3 轮。")
+        elif result["surface"] or result["air"]:
+            self.legend.configure(text="灰色为改前，蓝色为改后。负值表示温升下降。")
         else:
-            self.legend.configure(text=f"已录入 {complete} / 6 轮温度。缺项或工况不一致时，暂不计算平均变化。")
+            complete = sum(bool(r.ambient and (r.surface or (not p.sealed and r.inlet and r.outlet))) for r in rows)
+            self.legend.configure(text=f"温度填齐 {complete} / 6 轮")
         for key, chart in self.charts.items():
             chart.update(result[key])
-        self.reasons.delete(0, "end")
+        self.legend.grid()
+        self.prompt.grid()
         if result["reasons"]:
-            self.reasons.insert("end", *result["reasons"])
-            self.prompt.configure(text="选择下面一项，跳到对应输入位置。")
-            self.reasons.master.grid()
+            self.show_issues(result["reasons"], empty)
         else:
-            self.reasons.master.grid_remove()
             error = 4*float(p.accuracy) if p.accuracy else None
-            self.prompt.configure(text=("每一对温升差来自四个读数，保守误差界限为 ±" +
-                                        f"{error:g} K。未计测点复位与负载波动。" if error else
-                                        "未提供仪表误差，暂不判断变化是否超出误差范围。"))
+            self.prompt.configure(text=(f"四次读数的误差界限为 ±{error:g} K。未计测点偏移和负载波动。" if error else
+                                        "仪表误差未知，无法判断变化是否超出误差。"))
         if warnings:
-            self.caution.configure(text="".join(warnings), foreground=AMBER)
-        elif result["reasons"]:
-            self.caution.configure(text=result["reasons"][0], foreground=color)
-        elif result["ambient_span_c"] is not None:
+            self.caution.configure(text="\n".join(w.rstrip("。") for w in warnings), foreground=AMBER)
+        elif not result["reasons"] and result["ambient_span_c"] is not None:
             self.caution.configure(text=f'环境跨度 {result["ambient_span_c"]:g} ℃　允许 {p.ambient_band} ℃',
                                    foreground=INK)
+        if self.caution.cget("text"):
+            self.caution.grid()
         if p.sample:
-            self.tell("练习读数只演示计算。请新建空表或返回本档后填写实测数据。", AMBER)
+            self.tell("实测请用「新建空表」。", AMBER)
         else:
-            self.tell("另存 CSV 可以下次接着填。修改记录或重新导入后，需重新确认条件。"
-                      "温升对照不能证明芯片结温或整机可靠性。")
+            self.tell("修改或导入后须确认工况。温升对照不能验证结温或整机可靠性。")
         self.station.sync()

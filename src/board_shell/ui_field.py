@@ -23,10 +23,10 @@ def begin_field(plan, key):
     if pg.field or pg.busy:
         return
     if pg.stale or pg._draft:
-        pg.say("请先确认板图和支点的修改。", AMBER)
+        pg.say("先确认板图和支点修改。", AMBER)
         return
     if plan.pending or plan.timer or plan.running:
-        pg.say("等本次比较完成后即可检查。", BLUE)
+        pg.say("方案比较中，完成后可检查。", BLUE)
         return
     request, result, goal, demo = plan.request, plan.result, plan.goal, pg.demo_mode
     if result and any(c["goal"] == goal for c in result["choices"]):
@@ -44,7 +44,7 @@ def begin_field(plan, key):
                 if sample.identity == case.identity:
                     case = sample
             return case, protocol
-        pg.work("读取本档的板框、架高与工况…", snapshot, lambda data: Station(pg, key, *data))
+        pg.work("读取板框、架高和工况…", snapshot, lambda data: Station(pg, key, *data))
     else:
         Station(pg, key, None, new_protocol(plan.sealed.get()))
 
@@ -152,7 +152,7 @@ class Station:
         if not panel:
             return
         label, sample = panel.label()
-        self.origin.configure(text=("练习数据，非实测　" if sample else "") + label +
+        self.origin.configure(text=("模拟数据　" if sample else "") + label +
                               ("　未保存" if panel.dirty else ""), foreground=AMBER if sample else MUTED)
         access(self.open_btn, bool(panel.last))
         preview = self.active == "path" and panel.ready() and panel.view.after
@@ -166,7 +166,7 @@ class Station:
         labels = [TABS[k] for k, panel in self.panels.items()
                   if (all_tabs or self.active == k) and panel.dirty]
         return not labels or messagebox.askokcancel(
-            "保留修改", "、".join(labels) + "还有未保存的输入。确定放弃这些修改并" + action + "？",
+            "放弃未保存的修改？", "、".join(labels) + "的修改未保存。\n放弃并" + action + "？",
             default="cancel", parent=self.root)
 
     def leave(self, *, exiting=False):
@@ -220,7 +220,7 @@ class Station:
         if self.pg.busy or not panel.ready():
             return
         ext = ".json" if motion else ".csv"
-        path = path or filedialog.asksaveasfilename(parent=self.root, title="另存为新文件，保留原记录",
+        path = path or filedialog.asksaveasfilename(parent=self.root, title="另存为新文件，不能覆盖原记录", confirmoverwrite=False,
                     initialfile=("装入输入-" if motion else "温升记录-")+datetime.now().strftime("%H%M%S")+ext,
                     filetypes=[("合榫记录", "*"+ext)], defaultextension=ext)
         if not path:
@@ -234,13 +234,13 @@ class Station:
         def done(saved):
             if rev == panel.rev:
                 panel.dirty = False
-            panel.tell("已另存 "+saved.name+("。试改只在采用时另出图。" if motion else "。重新导入须再次确认工况。"), GREEN)
+            panel.tell("已另存 "+saved.name+("。未出图。" if motion else "。重新导入须确认工况。"), GREEN)
             self.sync()
         source = self.pg.source
         def writer():
             check_destination(dest.parent, [source], [dest.name])
             return _save(dest, case_bytes(data) if motion else sheet_bytes(*data))
-        self.pg.work("保存输入，保留原文件…", writer, done)
+        self.pg.work("另存输入…", writer, done)
 
     def export(self, parent=None, *, adopt=False):
         panel, motion = self.panel, self.active == "path"
@@ -262,11 +262,11 @@ class Station:
         def done(report):
             if rev == panel.rev:
                 panel.last, panel.dirty = report, False
-                msg = "另存了试改尺寸和局部复查图，原件不变。" if adopt else (
-                    "仅导出原状报告和输入，未采用试改。" if motion else "已另存六行记录和对照报告。")
-                panel.tell(msg+" 点「打开结果」查看。", GREEN)
+                msg = "已另存试改尺寸和局部 DXF，原件不变。" if adopt else (
+                    "已导出原状，未采用试改。" if motion else "已导出六轮记录和对照报告。")
+                panel.tell(msg, GREEN)
                 self.sync()
-        self.pg.work("导出并独立回读复算…", lambda: _report(folder, data, motion, amount), done)
+        self.pg.work("导出并复算…", lambda: _report(folder, data, motion, amount), done)
 
 
 class Panel:

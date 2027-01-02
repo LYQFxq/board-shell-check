@@ -55,7 +55,7 @@ class DesignActions(MoveActions):
             self.project_path, self.project_token = path, token
             self.changed = False
             self.show_identity()
-            self.note(f"已回读并保存 {path.name}。工程内含元件尺寸与复核依据，原始模型保持不变。", GREEN)
+            self.note(f"已回读并保存 {path.name}，含尺寸和复核依据。原模型未改。", GREEN)
         self.run(lambda: save_project(path, scene, plan, selected=key, face=face, expected=expected),
                  done, "正在回读工程与复核依据…")
 
@@ -83,7 +83,7 @@ class DesignActions(MoveActions):
                 self.notebook.select(self.inspector)
             self.paint()
             self.note("正在试用副本，保存会另建文件。已按工程内尺寸重新检查。" if as_copy else
-                      "已按工程内的尺寸快照重新检查。原模型和元件库后续的修改不会自动覆盖工程。", BLUE)
+                      "已按工程尺寸快照复查。原模型和元件库的改动不会自动同步。", BLUE)
         self.run(lambda: open_project(path,scratch=self.app.runtime_dir), done, "正在重算工程、元件与孔窗…")
 
     def compare_dialog(self):
@@ -112,7 +112,7 @@ class DesignActions(MoveActions):
     def clear_baseline(self):
         if self.editor or not self.apply() or not (self.plan or {}).get("reuse"):
             return
-        if not self.confirm("解除对比将同时取消沿用原孔窗要求。当前排布不变，可以撤销。"):
+        if not self.confirm("解除对比会取消沿用原孔窗的要求。排布不变，可撤销。"):
             return
         self.record()
         self.base = baseline(self.plan)
@@ -133,7 +133,7 @@ class DesignActions(MoveActions):
                                  edit, self.run, commit=self.commit_part)
         if edit:
             e.save_button.configure(text="应用到选中件")
-            e.note(f'正在修正 {row["id"]}。只更新选中件，其余元件、原始模型和元件库保持不变。')
+            e.note(f'仅修正 {row["id"]}，其余元件、原模型和元件库不变。')
         else:
             e.vars["id"].set(fresh_id("PART", set(self.shelf.all) | set(self.parts)))
             e.vars["name"].set("自建安装件")

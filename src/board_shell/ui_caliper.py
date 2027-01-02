@@ -52,7 +52,7 @@ class CaliperPanel:
             ttk.Label(entries,text=text).grid(row=i,column=0,sticky="w",pady=p(3),padx=(0,p(10)))
             box=self.inputs[k]=ttk.Entry(entries,textvariable=self.vars[k],width=15)
             box.grid(row=i,column=1,sticky="ew",pady=p(3))
-        self.hint=note(entries,"组件总高从板顶量起，留空可反算限高。\n库存用空格隔开，每处可另加一片平垫。")
+        self.hint=note(entries,"组件总高从板顶量，留空反算限高。\n库存用空格分隔，每处可加一片平垫。")
         self.hint.grid(row=12,column=0,columnspan=2,sticky="ew",pady=(p(10),0))
         self.trybar=ttk.Frame(entries)
         self.trybar.grid(row=13,column=0,columnspan=2,sticky="ew",pady=p(8))
@@ -108,12 +108,12 @@ class CaliperPanel:
             self.heat.frame.grid(row=0,column=2,sticky="nsew")
             self.heat.render()
             self.cool_btn.configure(text="返回选件")
-            self.pg.say("进排风与表面测温可单独填写。切回选件仍保留本次输入。")
+            self.pg.say("两项可分开填，返回选件会保留输入。")
         else:
             self.heat.frame.grid_remove()
             self.stock.grid()
             self.cool_btn.configure(text="散热核对")
-            self.pg.say("板背和上方都要留够余量。几何可放下的散热片仍需实测。")
+            self.pg.say("核对上下净距后，仍需实测温升。")
 
     def values(self):
         d={k:v.get().strip() for k,v in self.vars.items()}
@@ -143,7 +143,7 @@ class CaliperPanel:
     def clear(self):
         self.set_data({})
         self.pg.changed()
-        self.pg.say("已清空卡尺数据。可直接导出板图，或重新填写尺寸。")
+        self.pg.say("已清空尺寸，保留散热数据。")
 
     def change(self,*_):
         if self.mute or self.pg.changing:
@@ -192,7 +192,7 @@ class CaliperPanel:
         self.installed=f"{r.height:.3f}"
         self.render()
         self.pg.changed()
-        self.pg.say("已按该档可容纳的最高库存裸片与固定高度重算。请继续核对导热与温升。",BLUE)
+        self.pg.say("已按可用的最高库存裸片重算。仍需核对导热和温升。",BLUE)
 
     def render(self):
         data=self.values()
@@ -211,8 +211,8 @@ class CaliperPanel:
             self.trybar.grid()
         else:
             self.trybar.grid_remove()
-        self.title.configure(text="先量壳内高度，再试手头零件",foreground=INK)
-        self.desc.configure(text="从内底面向上架高，S 增大时，板背更宽裕，上方空间变小。",foreground=MUTED)
+        self.title.configure(text="先填壳内可用高度 H",foreground=INK)
+        self.desc.configure(text="架高 S 越大，板背净距越大，上方空间越小。",foreground=MUTED)
         self.why.configure(text="上方净距 = H − T − S − A − E　　板背净距 = S − P − B − E。两侧都要达到 M。")
         if not self.valid:
             self.title.configure(text="尺寸尚不完整",foreground=AMBER)
@@ -262,7 +262,7 @@ class CaliperPanel:
                 row.reason+(" · 选" if row==c else "")),tags=(mark,))
         self.grid.selection_set(str(focus))
         self.grid.see(str(focus))
-        self.why.configure(text="总架高为基础件或基础件加一片平垫。选行预览，点「选用此档」确认。裸片另扣固定高，仍需测温。")
+        self.why.configure(text="选行预览，用「选用此档」确认。裸片限高已扣除固定高，仍需测温。")
         self.selection()
 
     def draw(self):
@@ -351,7 +351,7 @@ class HeatPanel:
             frame.columnconfigure(k,weight=1,uniform="heat")
         title=ttk.Frame(frame)
         title.grid(row=0,column=0,columnspan=3,sticky="ew",pady=(0,p(6)))
-        ttk.Label(title,text="有进排风，先核风量",style="Subhead.TLabel").pack(side="left")
+        ttk.Label(title,text="通风盒风量",style="Subhead.TLabel").pack(side="left")
         button(title,"清空散热",self.clear).pack(side="right")
         for n,(k,text) in enumerate(HEAT_FIELDS.items()):
             row=1 if n<3 else 7
@@ -361,15 +361,15 @@ class HeatPanel:
             ttk.Entry(frame,width=8,textvariable=self.vars[k]).grid(row=row+1,column=n%3,sticky="ew",padx=space)
         self.result=note(frame,"","Strong.TLabel")
         self.result.grid(row=3,column=0,columnspan=3,sticky="ew",pady=(p(12),p(4)))
-        note(frame,"仅用于有明确进排风的机壳。可先不填风量，测量时用装机后的有效风量。"
-             "空气温升估算无法推断芯片温度。").grid(row=4,column=0,columnspan=3,sticky="ew")
+        note(frame,"仅适用有进排风的机壳。填装机后有效风量，未知留空。"
+             "空气温升不能推算芯片温度。").grid(row=4,column=0,columnspan=3,sticky="ew")
         ttk.Separator(frame).grid(row=5,column=0,columnspan=3,sticky="ew",pady=p(16))
-        ttk.Label(frame,text="表面测温，密闭盒也能记",style="Subhead.TLabel").grid(
+        ttk.Label(frame,text="表面温升（含密闭盒）",style="Subhead.TLabel").grid(
             row=6,column=0,columnspan=3,sticky="w",pady=(0,p(6)))
         self.measured=note(frame,"","Strong.TLabel")
         self.measured.grid(row=9,column=0,columnspan=3,sticky="ew",pady=(p(12),p(4)))
-        note(frame,"同一时刻记录环境与表面温度，如「上盖中心 8 W 30 分」。设为原版后再填当前值。"
-             "两版须同一测点、负载和时长，单次读数不能证明已热稳定。").grid(
+        note(frame,"同时测环境与表面温度。先设原版，再填当前值。"
+             "两版须同测点、负载和时长。单次读数不能证明热稳定。").grid(
                  row=10,column=0,columnspan=3,sticky="ew")
 
     def values(self):
@@ -402,8 +402,8 @@ class HeatPanel:
             self.valid=False
         if self.frame is None:
             return
-        self.result.configure(text="填发热量和允许空气温升，即可反算风量。",foreground=MUTED)
-        self.measured.configure(text="表面温升等于表面温度减环境温度。",foreground=MUTED)
+        self.result.configure(text="填发热量和允许温升，反算所需风量。",foreground=MUTED)
+        self.measured.configure(text="表面温升 = 表面温度 − 环境温度。",foreground=MUTED)
 
         def section(label,keys):
             try:

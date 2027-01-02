@@ -56,12 +56,12 @@ def _make(app):
     task=ttk.Frame(sheet,padding=(p(10),0,p(24),0))
     task.grid(row=0,column=0,sticky="ew")
     task.columnconfigure(0,weight=1)
-    ttk.Label(task,text="换一块板，原壳还能用吗？",font=(FACE,19,"bold"),
+    ttk.Label(task,text="旧壳换板",font=(FACE,19,"bold"),
               foreground=INK).grid(row=1,column=0,sticky="w",pady=(0,p(12)))
-    ttk.Label(task,text="检查板与筋柱的干涉，比较隔套和散热片空间。\n选定方案后，导出试件和复测表。",
+    ttk.Label(task,text="板卡　嘉立创专业版工程、装配模型或板位记录\n上盖　毫米 STL",
               justify="left",foreground=MUTED).grid(row=2,column=0,sticky="w")
     actions=ttk.Frame(task)
-    actions.grid(row=3,column=0,sticky="w",pady=(p(24),p(14)))
+    actions.grid(row=3,column=0,sticky="w",pady=(p(20),0))
     app.begin_fit=ttk.Button(actions,text="导入板与外壳",style="Primary.TButton",
                              command=lambda:open_retro(app,"guided"),cursor="hand2")
     app.begin_fit.pack(side="left")
@@ -70,35 +70,30 @@ def _make(app):
     app.quick_demo.pack(side="left",padx=(p(10),0))
     for b in (app.begin_fit,app.quick_demo):
         b.bind("<Return>",lambda e:(e.widget.invoke(),"break")[1])
-    ttk.Label(task,text="嘉立创专业版工程、装配模型或板位记录  +  上盖 STL",
-              style="Muted.TLabel").grid(row=4,column=0,sticky="w")
     art=tk.Canvas(sheet,highlightthickness=0,width=1,height=1,bg=WASH)
     art.grid(row=0,column=1,sticky="nsew")
     art.bind("<Configure>",lambda e:illustrate(art,e.width,e.height))
     steps=ttk.Frame(sheet)
     steps.grid(row=1,column=0,columnspan=2,sticky="ew",pady=(p(16),p(10)))
-    from .ui_precheck import open_precheck
+    from .ui_precheck import PRECHECK_TABS, open_precheck
     app.quick_tools=[]
-    ttk.Separator(steps).grid(row=0,column=0,columnspan=5,sticky="ew",pady=(0,p(10)))
-    for idx,(action,desc) in enumerate((("板背避让","用板图检查螺钉与焊盘"),("卡尺选件","选隔套与散热片"),
-                                      ("换板复用","对照原版支点与零件"),("试件复用","看哪些 STL 需要重打"),
-                                      ("方案对比","比支点、间隙和风量"))):
+    ttk.Separator(steps).grid(row=0,column=0,columnspan=len(PRECHECK_TABS),sticky="ew",pady=(0,p(14)))
+    for idx,action in enumerate(PRECHECK_TABS):
         steps.columnconfigure(idx,weight=1,uniform="flow")
         entry=ttk.Button(steps,text=action,command=lambda i=idx:open_precheck(app,i),
                          style="Tint.TButton",cursor="hand2")
-        entry.grid(row=1,column=idx,sticky="w",padx=p(10))
+        entry.grid(row=1,column=idx,sticky="ew",padx=(0,p(10)) if idx+1<len(PRECHECK_TABS) else 0)
+        entry.bind("<Return>",lambda e:(e.widget.invoke(),"break")[1])
         app.quick_tools.append(entry)
-        ttk.Label(steps,text=desc,style="Muted.TLabel").grid(row=2,column=idx,sticky="w",
-                  padx=p(20),pady=(p(4),0))
     tail=ttk.Frame(body,padding=(p(18),p(12)))
     tail.grid(row=1,column=0,sticky="ew",pady=(p(12),0))
-    ttk.Label(tail,text="专项操作",style="Section.TLabel").pack(side="left",padx=(0,p(12)))
     for title,command in (("旧壳避让案例",lambda:open_retro(app,"plans-b")),
                           ("生成底壳   F3",lambda:app.shell_button.invoke()),
                           ("公差复核",lambda:open_retro(app,"tolerance")),
                           ("鼠标与缩放   F1",app._mouse_settings)):
-        ttk.Button(tail,text=title,command=command,style="Compact.TButton",cursor="hand2").pack(
-            side="left",padx=p(7))
+        tool=ttk.Button(tail,text=title,command=command,style="Compact.TButton",cursor="hand2")
+        tool.pack(side="left",padx=p(7))
+        tool.bind("<Return>",lambda e:(e.widget.invoke(),"break")[1])
     return body
 
 

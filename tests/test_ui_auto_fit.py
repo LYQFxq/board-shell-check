@@ -183,6 +183,8 @@ class AutoEditor(unittest.TestCase):
         readable()
         dialog.accept()
         self.root.update()
+        self.assertIn("上盖",dialog.note.cget("text"))
+        self.assertEqual(dialog.note.cget("text").count("补填"),1)
         self.assertIn("底盖",dialog.note.cget("text"))
         self.assertIn("发热",dialog.note.cget("text"))
         self.assertNotIn("。。",dialog.note.cget("text"))

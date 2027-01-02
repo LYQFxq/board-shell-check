@@ -52,7 +52,7 @@ class BoardPanel:
         self.loadinfo=ttk.Label(bottom,style="Muted.TLabel")
         self.loadinfo.pack(side="right",padx=p(5))
         self.legend=ttk.Label(bottom,style="Muted.TLabel",width=1,
-                              text="正面俯视　·　实线为头径，虚线计入径向偏差与预留")
+                              text="正面俯视　实线为头径，虚线含偏差和预留")
         self.legend.pack(side="left",fill="x",expand=True)
         self.notes=note(self.frame)
         self.notes.grid(row=3,column=0,sticky="ew",pady=(p(3),0))
@@ -64,7 +64,7 @@ class BoardPanel:
         tools.rowconfigure(4,weight=1)
         top=ttk.Frame(tools)
         top.grid(row=0,column=0,sticky="ew")
-        ttk.Label(top,text="壳上支点",style="Subhead.TLabel").pack(side="left")
+        ttk.Label(top,text="壳上支点  mm",style="Subhead.TLabel").pack(side="left")
         self.holes_btn=button(top,"试排孔位",self.trial_holes,"Tint")
         self.undo_btn=button(top,"撤销",self.undo)
         self.undo_btn.pack(side="right")
@@ -191,7 +191,7 @@ class BoardPanel:
             return
         worst=min(range(len(checks)),key=lambda i:(checks[i].clear,checks[i].usable,checks[i].gap))
         self.update(items,worst)
-        self.pg.say(f"试排 {len(items)} 个候选孔，统一外径 {d:g} mm。请删除非安装孔，逐一核实外径和支撑面。",AMBER)
+        self.pg.say(f"试排 {len(items)} 孔，外径 {d:g} mm。删除非安装孔，逐孔核对外径和支撑面。",AMBER)
 
     def change(self,key):
         if self.mute or self.pg.changing:
@@ -212,12 +212,12 @@ class BoardPanel:
             holes=self.pg.plate.holes
             h=min(holes,key=lambda v:math.hypot(v[0]-x,v[1]-y),default=None)
             if not h or math.hypot(h[0]-x,h[1]-y)>max(h[2]/2,10/self.graph.eye.scale):
-                self.pg.say("请点蓝色孔内，或取消「对准安装孔」检查独立的壳上螺钉。",AMBER)
+                self.pg.say("点蓝圈内，或取消「对准安装孔」放置独立螺钉。",AMBER)
                 return
             x,y=h[:2]
         self.inputs["x"].set(f"{x:.3f}")
         self.inputs["y"].set(f"{y:.3f}")
-        self.pg.say("蓝色虚线为草稿。点「应用支点」确认，或按 Esc 放弃。",BLUE)
+        self.pg.say("蓝色虚线为草稿。「应用支点」确认，Esc 放弃。",BLUE)
 
     def commit(self):
         if self.pg.busy or self.pg.stale or not self.pg.plate or not self.dirty:
@@ -249,7 +249,7 @@ class BoardPanel:
         self.form()
         self.render()
         self.pg.changed()
-        self.pg.say("已按当前支点重算。可用「撤销」返回上次位置。仅改变预检草稿。",BLUE)
+        self.pg.say("已重算草稿，可撤销。",BLUE)
 
     def move(self,**change):
         if self.index is not None and not self.dirty:
@@ -323,7 +323,7 @@ class BoardPanel:
         self.results=()
         self.table.delete(*self.table.get_children())
         self.name.configure(text=f"{short(b.name,16)}　·　{b.source}" if b else "无需外壳模型")
-        info=("蓝圈为候选孔，深色为板背范围，棕色为待核孔。请按实物核对螺钉中心与尺寸。" if not b
+        info=("蓝圈为候选孔，棕色为待核孔，深色为板背范围。" if not b
               else f"{len(b.holes)} 个候选孔　{sum(m.kind not in ('孔口','待核孔') for m in b.marks)} 处已读标记　"+
                    " ".join(b.notes))
         self.notes.configure(text=info,foreground=AMBER if b and not b.complete else MUTED)
@@ -378,29 +378,29 @@ class BoardPanel:
         self.detail.configure(text="")
         if self.pg.stale:
             self.message.configure(text="读取失败，当前仍是上次板图",foreground=RED)
-            self.detail.configure(text="请重选文件，或点击下方「继续用上次数据」。")
+            self.detail.configure(text="重选文件或「继续用上次数据」。")
             return
         if not self.valid:
             return
         if self.dirty:
-            self.message.configure(text="支点未提交，表格仍为上次结果",foreground=AMBER)
-            self.detail.configure(text="核对坐标与头径后应用。输入单位为 mm。")
+            self.message.configure(text="支点未应用，表格保留上次结果",foreground=AMBER)
+            self.detail.configure(text="核对坐标和头径后应用，按 Esc 放弃。")
         elif not self.pg.plate:
-            self.message.configure(text="先打开板图，再放螺钉",foreground=INK)
-            self.detail.configure(text="可读 .eprj3、Gerber ZIP 或板位 board.json。也可以载入示例。")
+            self.message.configure(text="打开板图后放置支点",foreground=INK)
+            self.detail.configure(text="按实物核对螺钉中心和头径。")
         elif self.index is None or not self.results:
             self.message.configure(text="点选图上位置，或输入坐标",foreground=INK)
             if self.pg.plate.holes and len(self.pg.plate.holes)<=12:
-                text="点「试排孔位」在全部候选孔试放同径支撑。只核单孔可勾选对准后点蓝圈。"
+                text="「试排孔位」用同一直径检查全部候选孔。单孔勾选「对准安装孔」后点蓝圈。"
             else:
-                text="选中「对准安装孔」后点蓝圈，检查同心支撑外径。最多核 12 个支点。"
+                text="勾选「对准安装孔」后点蓝圈。最多 12 个支点。"
             self.detail.configure(text=text)
         else:
             row=self.results[self.index]
             s=self.pg.spots[self.index]
             if row.nearest=="未配对安装孔":
                 self.message.configure(text=s.ref+"　没有对应的安装孔",foreground=RED)
-                self.detail.configure(text="请核对孔位和坐标基准，不自动替换为别的安装孔。")
+                self.detail.configure(text="核对孔位和坐标基准，需手动重新配对。")
                 return
             caption=("投影重叠" if row.gap<0 else "预留不足") if not row.clear else (
                     "支撑面待核" if row.pending and row.pending[0].startswith("支撑面") else "有待核孔" if row.pending else "已读范围满足" if self.pg.plate.complete else "仅核已读范围")

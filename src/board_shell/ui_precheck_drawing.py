@@ -160,8 +160,8 @@ class Drawing:
         if not b:
             self.side.loadinfo.configure(text="")
             c.delete("all")
-            c.create_text(w/2,h/2-p(16),text="点这里打开板图",font=BOLD,fill=BLUE)
-            c.create_text(w/2,h/2+p(16),text="嘉立创工程、生产 ZIP 或板位记录",font=SMALL,fill=MUTED)
+            c.create_text(w/2,h/2-p(16),text="打开板图",font=BOLD,fill=BLUE)
+            c.create_text(w/2,h/2+p(16),text="嘉立创 .eprj3、Gerber ZIP 或 board.json",font=SMALL,fill=MUTED)
             return
         if not self.reset and not changed and same and self.position==len(b.marks):
             self.overlay()

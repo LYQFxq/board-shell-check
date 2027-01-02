@@ -99,7 +99,7 @@ def _compute(q,progress,*,display=False,plans=False):
     shift=[_number(v[k]) for k in ("x","y","z")]
     angle=int(v["angle"])
     if mode!="fixed" and (angle or any(shift[:2])):
-        raise ValidationError("要手动平移 XY 或旋转，请将板位切换为“按当前坐标”。")
+        raise ValidationError("手动平移或旋转须选「按当前坐标」。")
     if v["part"] and not v["part"].isdecimal():
         raise ValidationError("壳件序号请填正整数，单壳文件可留空。")
     module=[v[k] for k in ("length","width","height")]
@@ -604,7 +604,7 @@ class RetroPage:
         self.choose_case.configure(state="disabled" if self.busy else "readonly")
         self.run_btn.configure(text=("重新分析" if self.inventory and not (
             self.vars["frame"].get() or self.vars["contact"].get()) else "重新试装")+"    Ctrl + Enter")
-        self.auto_btn.configure(text="修改装配条件" if self.inventory else "装配条件与一键分析")
+        self.auto_btn.configure(text="修改装配条件" if self.inventory else "设置装配条件")
         saving=self.busy and self.action in ("save","compare")
         kind=self.source[0]
         frame=self.vars["frame"].get()
@@ -692,7 +692,7 @@ class RetroPage:
             self.plan_form.window.lift()
             return
         if not blank and (self.vars["frame"].get() or self.vars["contact"].get()):
-            self.notice("支架与贴壳模式请用单次试装。取消相应选项后可以比较等高隔套。",AMBER)
+            self.notice("支架和贴壳模式仅支持单次试装。关闭后可比较等高隔套。",AMBER)
             return
         from .ui_fit_request import PlanDialog
         self.plan_form=PlanDialog(self,blank)
@@ -702,7 +702,7 @@ class RetroPage:
             if self._can_queue():
                 self.rerun_token=self.token
                 self.run_btn.state(["disabled"])
-                self.notice("已排队，上一轮结束后按更新的条件计算。",AMBER)
+                self.notice("已排队，当前计算结束后按新条件重算。",AMBER)
             else:
                 self.analyse()
         else:
@@ -916,9 +916,10 @@ class RetroPage:
         self.head.configure(text=f"装配分析　{count} / {len(rows)} 档可试",foreground=GREEN if count else AMBER)
         required=air["minimum_rounded_up_m3h"]
         flow=air.get("measured_m3h")
-        hint="请补装壳有效风量" if flow is None else f"输入 {flow:g} m³/h"
+        hint="补填装机有效风量" if flow is None else f"输入 {flow:g} m³/h"
         note=f"每面预留 {report['required_mm']:g} mm　·　需风量 ≥ {required:g} m³/h，{hint}"
-        note+="　·　可切换方案查看装配" if count else "　·　请核对下表受阻原因"
+        if not count:
+            note+="　·　见表中受阻原因"
         self.notice(note,MUTED if count else AMBER)
 
     def load_values(self,r):

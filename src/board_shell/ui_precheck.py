@@ -17,6 +17,9 @@ from .ui_theme import (BLUE, AMBER, RED, GREEN, MUTED, INK, FACE, WHITE, GROUND,
                        auto_scrollbar)
 
 
+PRECHECK_TABS=("板背避让","卡尺选件","换板复用","试件复用","方案对比")
+
+
 def short(value,size):
     if len(value)<=size:
         return value
@@ -124,7 +127,7 @@ class Precheck:
         bar=self.bar=ttk.Frame(self.page,padding=(p(16),p(8)))
         bar.grid(row=1,column=0,sticky="ew")
         self.tabs=[]
-        for i,text in enumerate(("板背避让","卡尺选件","换板复用","试件复用","方案对比")):
+        for i,text in enumerate(PRECHECK_TABS):
             w=button(bar,text,lambda n=i:self.select(n),"Choice")
             w.pack(side="left",padx=(0,p(8)))
             self.tabs.append(w)
@@ -203,7 +206,7 @@ class Precheck:
         self.page.pack(fill="both",expand=True)
         self.select(0 if self._draft and not retro else tab)
         if self._draft and not retro:
-            self.say("保留了上次未提交的支点。请点「应用支点」或「取消修改」。",AMBER)
+            self.say("支点未应用。选「应用支点」或「取消修改」。",AMBER)
         if retro:
             self.kits.from_scene(retro)
         self.back.focus_set()
@@ -211,7 +214,7 @@ class Precheck:
     def close(self,*,exit_app=False):
         if self.busy:
             self.exiting|=exit_app
-            self.say("正在完成本次读写，请稍候。"+("完成后退出。" if self.exiting else ""),AMBER)
+            self.say("正在读写文件。"+("完成后退出。" if self.exiting else ""),AMBER)
             return False
         if self.field and not self.field.leave(exiting=exit_app):
             return False
@@ -250,7 +253,7 @@ class Precheck:
         if self.busy or (self.retro and i!=3):
             return
         if i!=0 and self._draft and not self.retro:
-            self.say("支点坐标尚未提交。请先点「应用支点」或按 Esc 放弃本次输入。",AMBER)
+            self.say("支点未应用。选「应用支点」或按 Esc 放弃。",AMBER)
             return
         active=self._panel(i)
         panels=(self._rear,self._cal,self.reuse,self.kits,self.plan)
@@ -277,11 +280,11 @@ class Precheck:
                 if not w.winfo_manager():
                     w.pack(side="right")
         active.frame.grid(row=2,column=0,sticky="nsew",padx=self.p(12),pady=(self.p(10),0))
-        self.say(("正面俯视，X 向右，Y 向上。滚轮跟随鼠标，中键平移，双击中键看全图。",
-                  "从壳内底面向上量。总架高含底座、支柱与垫圈，所有尺寸单位为 mm。",
-                  "锁定原版后更换板图或修改尺寸。沿用只代表列出的尺寸，实物与温升仍需验证。",
-                  "可读取合榫 0.13 和 0.14 导出的试件。仅比较同一原壳、相同单位和分件。",
-                  "选择可以移动的支点。换片前请确认原散热组件最高，并输入其他元件最高值。")[i])
+        self.say(("X 向右，Y 向上。滚轮缩放，中键平移，双击中键看全图。",
+                  "从壳内底面量起。总架高含底座、支柱和垫圈，单位 mm。",
+                  "仅比较所列尺寸，仍需试装和测温。",
+                  "两套试件的原壳、单位和分件方式须一致。",
+                  "换片前确认原散热组件最高，填写其余元件的最大高度。")[i])
         if i in (2,3,4) or i not in self.initialized:
             active.render()
             self.initialized.add(i)
@@ -289,7 +292,7 @@ class Precheck:
             self.rear.resume()
         if i==1 and self.cal.showing_heat:
             self.cal.heat.render()
-            self.say("有效风量和表面温度可单独记录。清空尺寸不会删除散热数据。")
+            self.say("清空尺寸会保留散热数据。")
         self.sync()
 
     def say(self,text,color=MUTED):
@@ -297,7 +300,7 @@ class Precheck:
             self.field.say(text,color)
             return
         if self.stale and self.tab!=3 and not self.busy and "仍显示上次数据" not in str(text):
-            text="读取失败，仍显示上次数据。请重选文件或恢复上次资料。"
+            text="读取失败，仍显示上次数据。重选文件或继续用上次数据。"
             color=RED
         self.status.configure(text=str(text).replace("\n"," ")[:155],foreground=color)
 
@@ -357,7 +360,7 @@ class Precheck:
             self.reuse.render()
         if self.tab==4:
             self.plan.invalidate()
-        self.say("已恢复上次读到的资料。失败的文件未参与计算。")
+        self.say("已恢复上次数据，未使用读取失败的文件。")
         self.sync()
 
     def job(self):
@@ -396,7 +399,7 @@ class Precheck:
         if self.busy:
             return
         if not self.demo_mode and (self.plate or self.cal.values() or self.cal.heat.values() or self.original or self.rear.dirty):
-            if not messagebox.askokcancel("载入示例","会替换预检页中未保存的输入，原始设计不受影响。",parent=self.root):
+            if not messagebox.askokcancel("载入示例","用示例替换预检页未保存的输入？原文件不变。",parent=self.root):
                 return
         if self.tab==4:
             from .assembly_choices import demo_job
@@ -407,7 +410,7 @@ class Precheck:
             return
         a,b=practice()
         self.put(b,a,aligned=True,demo=True)
-        self.say("自建样例已载入。原版 A 与换板 B 共用支架，试一下移动 S2 或核对 4.6 mm 架高。",BLUE)
+        self.say("示例 A、B 共用支架。可试移 S2 或核对 4.6 mm 架高。",BLUE)
 
     def pin(self):
         if self.busy:
@@ -418,12 +421,12 @@ class Precheck:
             self.say(e,RED)
             return
         if self.original and not self.demo_mode and not messagebox.askokcancel(
-                "设为原版","将用当前输入替换本次预检保留的原版。已保存的文件不变。",parent=self.root):
+                "设为原版","用当前输入替换本次预检的原版？已保存的文件不变。",parent=self.root):
             return
         self.original=doc
         self.aligned.set(True)
         self.changed()
-        self.say("已锁定原版。打开另一版板图会保留支点，卡尺尺寸须重新确认。",GREEN)
+        self.say("已锁定原版。换板后保留支点，须复核卡尺尺寸。",GREEN)
 
     def choose_plate(self):
         choice=filedialog.askopenfilename(parent=self.root,title="选择单板工程、生产包或板位记录",
@@ -438,7 +441,7 @@ class Precheck:
         if path is None:
             path=self.app.project_path
             if not path:
-                self.say("孔位与板框页还没有选工程。可直接点「打开板图」。",AMBER)
+                self.say("未选工程。用「打开板图」选择文件。",AMBER)
                 return
             ident=self.app._selected_pcb_id()
         path=Path(path)
@@ -466,7 +469,7 @@ class Precheck:
             if reused and self.plate is value and self.source==path:
                 if self.stale:
                     self.recover()
-                self.say("已核对工程和关联文件，复用本次板图。原支点与尺寸输入已保留。",GREEN)
+                self.say("工程和关联文件未变，复用板图，保留支点和尺寸。",GREEN)
                 return
             fixed=self.original if not self.demo_mode else None
             keep=not fixed and not self.demo_mode and self.plate is None
@@ -480,8 +483,8 @@ class Precheck:
             self.source=path
             self.select(0)
             origin="工程文件未变，复用本次板图。" if reused else "已读入板图。"
-            self.say(origin+("已按原版带入支点。请核对坐标原点、方向和卡尺尺寸。" if fixed else
-                     "请放置壳上支点。默认头径、偏差和预留为试算值，须按实物调整。"),AMBER)
+            self.say(origin+("已带入原版支点，请核对原点、方向和卡尺尺寸。" if fixed else
+                     "放置支点。头径、偏差和预留为试算值，请按实物调整。"),AMBER)
         def read():
             board=_read_plate(path,exe,work,ident,self.native_reads)
             if not isinstance(board,list):
@@ -509,7 +512,7 @@ class Precheck:
                 self.say("原版已读入。请确认两份记录的外壳编号与平面基准。",AMBER)
             else:
                 self.put(doc,doc if base else None,aligned=base,demo=False)
-                self.say("已读入原版，可以替换当前板或修改当前尺寸。" if base else "已打开独立记录并重算，未自动关联旧原版。",GREEN)
+                self.say("已读入原版，可以替换当前板或修改当前尺寸。" if base else "已重算当前记录，未关联原版。",GREEN)
         def read():
             job=load_job(path)
             if job.plate:
@@ -532,7 +535,7 @@ class Precheck:
             if Path(path).suffix.lower()!=".json":
                 self.say("请使用新的 .json 文件名保存。",RED)
                 return
-            self.work("保存独立记录…",lambda:save_job(doc,path),lambda _:self.say("当前输入已单独保存。原版与当前一起留存请用「导出报告」。",GREEN))
+            self.work("保存独立记录…",lambda:save_job(doc,path),lambda _:self.say("已保存当前输入。同时保留两版请用「导出报告」。",GREEN))
 
     def export(self,parent=None):
         if self.busy:
@@ -574,7 +577,7 @@ class Precheck:
             return
         def ready(path):
             self.last=path
-            self.say(f"已导出「{path.parent.name}」。点右上方「打开结果」查看报告。",GREEN)
+            self.say(f"报告已导出至「{path.parent.name}」。",GREEN)
         self.work("正在写入报告与核对资料…",fn,ready)
 
     def open_last(self):
@@ -599,7 +602,7 @@ class Precheck:
         progress.pack()
         if native:
             ttk.Label(shade,style="Muted.TLabel",
-                      text="板图没改时，保存后可用「打开记录」快速重算。").pack(pady=(self.p(6),0))
+                      text="板图未变时可用「打开记录」重算。").pack(pady=(self.p(6),0))
         try:
             shade.grab_set()
             shade.focus_set()

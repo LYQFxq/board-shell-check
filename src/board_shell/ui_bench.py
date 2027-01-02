@@ -148,7 +148,7 @@ class BenchPage:
             seconds = int(monotonic() - self.started)
             if seconds > self.seconds:
                 self.seconds = seconds
-                self.notice.configure(text=f"正在核对两版资料和壳体模型，已用 {seconds} 秒，可随时返回")
+                self.notice.configure(text=f"正在核对两版资料和壳体，已用 {seconds} 秒，可返回")
             self.poll_id = self.page.after(24, self.poll)
             return
         if error:
@@ -385,7 +385,7 @@ class BenchPage:
             n += 1
         for key, v in self.vars.items():
             watch(self.page, v, lambda *_, key=key:self.edit(key))
-        ttk.Label(f,text="横移为带方向的 X 位移。调参只影响工单，不会修改 PCB 或外壳。",wraplength=p(284),
+        ttk.Label(f,text="横移沿 X 轴，保留正负号。只改工单，PCB 和外壳不变。",wraplength=p(284),
                   style="Caption.TLabel").pack(anchor="w",pady=p(12))
         button(f,"应用并重算",self.calculate,"Action").pack(anchor="w")
 
@@ -447,7 +447,7 @@ class BenchPage:
                 widget.state(["readonly" if started and self.form[k].strip() else "!readonly"])
 
     def new_fit(self):
-        if self.form == blank() or not self.confirm("更换样件或量具将清空 A、B 两版的读数和试配记录，保留装配条件。已保存的工单不变。继续？"):
+        if self.form == blank() or not self.confirm("更换样件或量具将清空 A、B 两版读数和试配记录。装配条件和已保存工单不变。继续？"):
             return
         self.form = blank()
         self.changed = True
@@ -464,7 +464,7 @@ class BenchPage:
         self.save_btn.state(["disabled"])
         self.try_btn.state(["disabled"])
         self.head.configure(text="操作条件已更改，待重算", foreground=AMBER)
-        self.note("当前图表为上次结果。按 Ctrl+Enter 重算，或撤回编辑。", AMBER)
+        self.note("图表仍为上次结果。Ctrl + Enter 重算，或撤回编辑。", AMBER)
 
     def rib_state(self):
         for e in self.rib_entries:

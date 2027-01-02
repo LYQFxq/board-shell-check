@@ -426,7 +426,7 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
             self.range_text.set("参考窗余量不足" if b["reference_window_mm"] else "没有关联的参考窗")
         self.table.selection_set(str(self.index))
         self.focus_row()
-        self.note(self.followup_text or self.identity_text or "图中蓝色为量规。选下方版次查看对应剖面，原壳与参考窗分开判断。")
+        self.note(self.followup_text or self.identity_text or "蓝色为量规。选版次看剖面，原壳与参考窗分开判断。")
         self.followup_text=""
         self.sync()
 
@@ -460,7 +460,7 @@ class ServicePage(Trials,Workshop,Sources,Range,Inspector):
             self.auto_size(r)
         self.board=r["board"]
         issues=body_text(r)
-        basis={"board-z":"异形板沿 Z 轴按实际外缘抽出。仅移动板体，未将其余器件随板带出。",
+        basis={"board-z":"按实际板边沿 Z 轴抽出，仅移动板体，其余器件不随板移动。",
                "rectangle":"工作面或侧向抽出按板框外接矩形估算。沿 Z 轴整件抽出可保留凹口。"}
         self.explanation.set("本体与邻件　/　"+issues if issues else
                              basis.get(r.get("sweep_shape"),"按同版与共用件包络检查。仅沿工作面法向直线进出，不含转弯、变形和旋转。"))

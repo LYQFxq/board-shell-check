@@ -131,20 +131,20 @@ class App:
         self.origin_x, self.origin_y = tk.StringVar(value="0.00"), tk.StringVar(value="0.00")
         self.rotation, self.tolerance = tk.StringVar(value="0"), tk.StringVar(value="0.30")
         self.edge_tolerance, self.sample_var = tk.StringVar(value="0.01"), tk.StringVar(value="正常配合")
-        self.input_state_var = tk.StringVar(value="当前输入：尚未载入")
+        self.input_state_var = tk.StringVar(value="尚未载入")
         self.independent_holes_confirmed = tk.BooleanVar(value=False)
-        self.source_label = tk.StringVar(value="尚未选择原生工程")
+        self.source_label = tk.StringVar(value="未选工程")
         self.panel_label = tk.StringVar(value="选择毫米 DXF 或指定 STL 截面")
-        self.assembly_label = tk.StringVar(value="尚未选择装配尺寸（JSON）；高度与接口未检查")
-        self.hole_count_var = tk.StringVar(value="勾选参与校核的安装孔，未选孔不判定。")
-        self.assembly_summary = tk.StringVar(value="请选择装配尺寸文件（JSON），设置安装高度、堆叠及侧板开口。")
-        self.assembly_detail = tk.StringVar(value="选中元件高度行或接口行，查看实际计算的剖面与投影。")
-        self.status_var = tk.StringVar(value="可直接打开设计工程。读取原生 PCB 需要本机嘉立创 EDA 专业版。")
+        self.assembly_label = tk.StringVar(value="未选装配尺寸 JSON，未查高度与接口")
+        self.hole_count_var = tk.StringVar(value="仅校核勾选的安装孔。")
+        self.assembly_summary = tk.StringVar(value="用装配尺寸 JSON 设置安装高度、堆叠和侧板开口。")
+        self.assembly_detail = tk.StringVar(value="选中元件或接口，查看剖面和投影。")
+        self.status_var = tk.StringVar(value="读取原生 PCB 需安装嘉立创 EDA 专业版。")
         self.summary_var = tk.StringVar(value="等待检查")
-        self.evidence_var = tk.StringVar(value="二维检查含孔位与板框。高度、接口与局部干涉另需装配尺寸。")
+        self.evidence_var = tk.StringVar(value="检查高度、接口和局部干涉需装配尺寸。")
         self.edge_var = tk.StringVar(value="板框越界：—")
         self.scope_var = tk.StringVar(value="孔位 —    板框 —    装配净空 未配置")
-        self.detail_var = tk.StringVar(value="选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
+        self.detail_var = tk.StringVar(value="选孔可定位 PCB 和底板的孔中心。")
         self.outline_detail_var = tk.StringVar(value="板框尚未检查。")
         self._style()
         self._build()
@@ -823,7 +823,7 @@ class App:
         self.pair_canvas.bind_class(self._pair_wheel_tag, "<MouseWheel>", self._scroll_pairs)
         self._bind_pair_scroll(self.pair_canvas)
         left.rowconfigure(16, weight=1)
-        ttk.Label(self.pair_frame,text="读板后列出候选孔对。\n确认孔号与基准后再计算偏差。",style="Muted.TLabel",
+        ttk.Label(self.pair_frame,text="读板后核对孔号与基准，再计算偏差。",style="Muted.TLabel",
                   justify="left",wraplength=self._px(270)).pack(anchor="w",pady=(2,0))
         self._bind_pair_scroll(self.pair_frame)
         self.scope_check = ttk.Checkbutton(left, text="安装孔已独立建为 NPTH\n本次不含封装内孔", variable=self.independent_holes_confirmed)
@@ -1651,7 +1651,7 @@ class App:
     def _clear_assembly(self):
         self.assembly_path = self.assembly_data = None
         self._assembly_invalidated = False
-        self.assembly_label.set("尚未选择装配尺寸（JSON）；高度与接口未检查")
+        self.assembly_label.set("未选装配尺寸 JSON，未查高度与接口")
         self._setting_changed()
         self._populate_assembly()
 
@@ -1896,7 +1896,7 @@ class App:
             text = "首次检查读取孔位并建立配对建议。\n检查前请确认安装范围与原点。" if self.pcbs and self.panel else "读取 PCB 并选择 DXF 或 STL 后配对。\n同名配对是建议值，可逐孔修改。"
             ttk.Label(self.pair_frame, text=text, style="Muted.TLabel", wraplength=self._px(276), justify="left").pack(anchor="w")
             self._bind_pair_scroll(self.pair_frame)
-            self.hole_count_var.set("勾选参与校核的安装孔，未选孔不判定。")
+            self.hole_count_var.set("仅校核勾选的安装孔。")
             return
         panel_holes = self.panel.get("holes", [])
         labels_by_layer = {}
@@ -2507,7 +2507,7 @@ class App:
         self.edge_var.set("板框越界：—")
         self.edge_label.configure(foreground=INK)
         self.evidence_var.set("选择范围、坐标和配对，检查会重新读取原生工程")
-        self.detail_var.set("选择结果表中的安装孔，定位 PCB 与底板的两个孔中心。")
+        self.detail_var.set("选孔可定位 PCB 和底板的孔中心。")
         self.table.delete(*self.table.get_children())
         self.export_button.state(["disabled"])
         self._draw()

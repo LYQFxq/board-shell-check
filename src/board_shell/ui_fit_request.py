@@ -34,15 +34,14 @@ class PlanDialog:
         main=ttk.Frame(w,padding=(p(18),p(14)))
         main.pack(fill="both",expand=True)
         main.columnconfigure(0,weight=1)
-        ttk.Label(main,text="装配条件",style="Subhead.TLabel").grid(row=0,column=0,sticky="w")
         files=ttk.Frame(main)
-        files.grid(row=1,column=0,sticky="ew",pady=(p(6),0))
+        files.grid(row=1,column=0,sticky="ew")
         files.columnconfigure(1,weight=1)
         self.in_memory=not blank and page.source[0] in ("demo","snapshot")
         board="" if blank else page.names["board"].get() if self.in_memory else str(page.source[1])
         shell="" if blank else str(page.cover)
         profile="" if blank else str(page.profile or "")
-        for i,(key,name,value) in enumerate((("board","电路板",board),("shell","上盖 STL",shell),
+        for i,(key,name,value) in enumerate((("board","电路板",board),("shell","上盖 STL（mm）",shell),
                                               ("profile","同版尺寸表 / OBJ",profile))):
             ttk.Label(files,text=name,style="Muted.TLabel").grid(row=i,column=0,sticky="w",padx=(0,p(10)))
             var=self.fields[key]=tk.StringVar(w,value)
@@ -82,12 +81,12 @@ class PlanDialog:
                     self.widgets[key]=line.grid_slaves(column=i)
         group(3,"安装与避让  /  mm",[
             (("mode","板位"),("base","板底 Z"),("thick","板厚"),("mount","模型孔径 · 可空")),
-            (("spacers","库存隔套 · 空格分隔"),("floor_z","底盖最高点 Z"),("gap","每面预留"),("max_edits","最多改几处筋柱"))])
+            (("spacers","库存隔套 · 空格分隔"),("floor_z","底盖最高点 Z"),("gap","每面预留"),("max_edits","筋柱改动上限（处）"))])
         group(6,"散热条件",[
             (("power","总发热 W"),("rise","允许温升 K"),("flow","有效风量 m³/h · 可空"),("hot","热源位号 · 可空")),
             (("sw","散热片长 mm"),("sd","宽 mm"),("sh","总高 mm（含垫片）"))])
         self.note=ttk.Label(main,style="Muted.TLabel",wraplength=p(424),justify="left",width=1,
-                            text="改动填零可保留原壳。风量留空只算需求。散热片三项可一起留空。\n工程和装配模型自动四向对孔，板位记录沿用原坐标。")
+                            text="改动上限填 0 保留原壳。风量留空反算需求，散热片三项可全空。\n自动选位时，工程和装配模型四向对孔，板位记录用原坐标。")
         self.note.grid(row=9,column=0,sticky="ew",pady=(p(9),p(6)))
         # The actual entry widths depend on the font metrics and visible fields.
         # Keep the full message within the form as the input type or DPI changes.
@@ -99,10 +98,14 @@ class PlanDialog:
         actions=ttk.Frame(main)
         actions.grid(row=10,column=0,sticky="ew")
         ttk.Button(actions,text="取消",command=self.close,style="Ghost.TButton").pack(side="left")
-        self.go=ttk.Button(actions,text="一键分析",style="Action.TButton",command=self.accept)
+        self.go=ttk.Button(actions,text="分析装配",style="Action.TButton",command=self.accept)
         self.go.pack(side="right")
         ttk.Button(actions,text="先看板壳干涉",command=lambda:self.accept(geometry=True),
                    style="Tint.TButton").pack(side="right",padx=p(10))
+        for group_box in (files, actions, main):
+            for child in group_box.winfo_children():
+                if isinstance(child, ttk.Button):
+                    child.bind("<Return>", lambda e: (e.widget.invoke(), "break")[1])
         self.trace_id=self.fields["board"].trace_add("write",self.update_fields)
         self.update_fields()
         w.protocol("WM_DELETE_WINDOW",self.close)
@@ -141,7 +144,7 @@ class PlanDialog:
                     self.fields["shell"].set("")
                 self.fields["max_edits"].set("0")
                 self.fields["rise"].set(DEFAULTS["rise"])
-                self.note.configure(text="已退出内置案例。请核对原壳、底盖高度、库存与工况。",foreground=AMBER)
+                self.note.configure(text="已退出示例。核对原壳、底盖高度、隔套及工况。",foreground=AMBER)
             self.fields["profile"].set("")
             self.hint.grid_remove()
             self.fields["mode"].set("自动选择")
@@ -150,7 +153,7 @@ class PlanDialog:
         files={"board":("嘉立创工程、装配模型、裸板或板位记录",("*.eprj3","*.obj","*.zip","*.stl","*.json")),
                "shell":("原壳 · 毫米 STL","*.stl"),"profile":("工程配对尺寸",("*.obj","*.zip","*.csv","*.json"))}
         if key=="profile" and _kind(self.fields["board"].get())!="project":
-            self.note.configure(text="配对尺寸用于原生工程。请先选择 .eprj3。",foreground=AMBER)
+            self.note.configure(text="先选 .eprj3，再配尺寸表。",foreground=AMBER)
             return
         name=filedialog.askopenfilename(parent=self.window,title=files[key][0],filetypes=[files[key]])
         if not name:
@@ -197,11 +200,14 @@ class PlanDialog:
         cover=Path(shell) if shell else None
         companion=Path(profile) if profile and kind=="project" else None
         issues=[]
-        if board and (not kind or (not same and not Path(board).is_file())):
+        bad_board=board and (not kind or (not same and not Path(board).is_file()))
+        bad_shell=shell and (cover.suffix.lower()!=".stl" or not cover.is_file())
+        bad_profile=companion and not companion.is_file()
+        if bad_board:
             issues.append("请核对板文件路径及格式")
-        if shell and (cover.suffix.lower()!=".stl" or not cover.is_file()):
+        if bad_shell:
             issues.append("请选择毫米上盖 STL")
-        if companion and not companion.is_file():
+        if bad_profile:
             issues.append("未找到配对尺寸表")
         inv={key:data.pop(key) for key in ("spacers","floor_z","max_edits")}
         edits=inv["max_edits"]
@@ -216,8 +222,26 @@ class PlanDialog:
             missing,_=inspect_inputs(dict(source=source,cover=cover,values=data,inventory=inv))
             issues.extend(missing)
         if issues:
-            self.note.configure(text="。".join(msg.rstrip("。") for msg in issues)+"。",foreground=RED)
+            missing=[s.removeprefix("请填写") for s in issues if s.startswith("请填写")]
+            messages=[s.rstrip("。") for s in issues if not s.startswith("请填写")]
+            if not board and not shell and not geometry:
+                messages=[s for s in messages if s not in ("选择 PCB 工程或板模型","选择原壳毫米 STL")]
+                messages.insert(0,"选择电路板和上盖 STL（mm）")
+            if missing:
+                messages.append("补填"+"、".join(missing))
+            self.note.configure(text="。".join(dict.fromkeys(messages))+"。",foreground=RED)
             self._position()
+            if not board or bad_board:
+                self.entries["board"].focus_set()
+            elif not cover or bad_shell or source[1]==cover:
+                self.entries["shell"].focus_set()
+            elif bad_profile:
+                self.entries["profile"].focus_set()
+            elif not geometry:
+                for key in ("spacers", "floor_z", "power", "rise"):
+                    if not self.fields[key].get().strip():
+                        self.entries[key].focus_set()
+                        break
             return
         self.close(accepted=True)
         changed=self.blank or source!=page.source

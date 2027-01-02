@@ -60,7 +60,7 @@ class InsertionPanel(Panel):
         self.cover = note(info)
         self.cover.pack(side="left", fill="x", expand=True)
         actions = line(3, 10)
-        ttk.Label(actions, text="已登记的障碍", style="Section.TLabel").pack(side="left")
+        ttk.Label(actions, text="障碍物", style="Section.TLabel").pack(side="left")
         self.remove = button(actions, "删除", self.delete)
         self.edit = button(actions, "编辑", lambda: self.box(True), "Tint")
         self.add = button(actions, "添加", lambda: self.box(False), "Tint")
@@ -77,7 +77,7 @@ class InsertionPanel(Panel):
         self.position.grid(row=5, column=0, sticky="ew")
         checks = line(6, 4)
         self.checks, self.check_btns = {}, []
-        ttk.Label(checks, text="已核全", style="Strong.TLabel").pack(side="left")
+        ttk.Label(checks, text="已核对", style="Strong.TLabel").pack(side="left")
         for key, label in (("board", "随板件"), ("fixed", "固定件"), ("lid", "随盖件")):
             v = self.checks[key] = tk.BooleanVar(self.root, False)
             w = ttk.Checkbutton(checks, variable=v, text=label)
@@ -114,7 +114,7 @@ class InsertionPanel(Panel):
 
     def label(self):
         if not self.case:
-            return "独立复查　尚无装入尺寸", False
+            return "独立复查", False
         return short(self.case.title, 19)+"　"+self.case.identity, self.case.sample
 
     def ready(self):
@@ -146,7 +146,7 @@ class InsertionPanel(Panel):
                 self.grid.selection_set(str(min(select, len(s.boxes)-1)))
                 self.grid.see(self.grid.selection()[0])
         else:
-            self.dims.configure(text="可单独量尺寸，也可选定一档方案后再来检查。")
+            self.dims.configure(text="新建尺寸或打开装入记录。")
             self.cover.configure(text="")
         access(self.amount_input, bool(case and case.limit))
         self.muted = False
@@ -157,7 +157,7 @@ class InsertionPanel(Panel):
         s = self.case.scene if self.case else None
         limit = self.case.limit if self.case else None
         self.grid.heading("size", text="试改长宽高  mm" if after else "长 × 宽 × 高  mm")
-        label = "全部锁定。可选一处固定件或随盖件，只试改一端。"
+        label = "已锁定。仅可试改一个固定件或随盖件的一端。"
         if limit:
             index, old = next((i, b) for i, b in enumerate(s.boxes) if b.name == limit.name)
             current = self.alternative.boxes[index] if after else old
@@ -180,7 +180,7 @@ class InsertionPanel(Panel):
         for w in (self.edit, self.remove):
             access(w, row is not None and not self.view.after)
         if row is None:
-            text = "按装好后的最小 X、Y、Z 登记位置。"
+            text = "位置按就位后的最小 XYZ 填写。"
         else:
             box = (self.alternative if self.view.after else self.case.scene).boxes[row]
             text = (f"{short(box.name, 12)}　最小 XYZ  {box.x:g}, {box.y:g}, {box.z:g} mm　"
@@ -210,7 +210,7 @@ class InsertionPanel(Panel):
         self.inspector()
         if not self.case:
             self.head.configure(text="等待尺寸", foreground=INK)
-            self.tell("点「新建尺寸」量矩形板或沿用已载入的板框。练习数据与本地工程分开。")
+            self.tell("「新建尺寸」可输入矩形板尺寸或沿用当前板框。")
             return
         self.head.configure(text="核对装板与合盖…", foreground=BLUE)
         self.tell("核对中。")
@@ -272,7 +272,7 @@ class InsertionPanel(Panel):
     def fail(self, text):
         self.head.configure(text="输入需核对", foreground=RED)
         self.missing.configure(text=text, foreground=RED)
-        self.view.show(self.case.scene, None, None, empty="请先修正输入，旧结论已撤下。")
+        self.view.show(self.case.scene, None, None, empty="输入有误，旧结果已撤下。")
         self.tell(text, RED)
 
     def render(self, after):
@@ -284,7 +284,7 @@ class InsertionPanel(Panel):
         status = data["status"]
         title = PATH_STATUS[status]
         if status=="blocked" and data["final_clear"]:
-            title = "终点净距够，途中仍受阻"
+            title = "就位有间隙，途中受阻"
         self.head.configure(text=("试改后　" if after else "")+title,
                             foreground={"clear": GREEN, "blocked": RED, "pending": AMBER}[status])
         miss = missing_text(data)
@@ -297,13 +297,13 @@ class InsertionPanel(Panel):
             extra = "。应对应"+"、".join(refs)+" mm" if refs else ""
             self.missing.configure(text="待补　"+short(miss, 67)+extra, foreground=AMBER)
         else:
-            self.missing.configure(text="仅核对已列物体。未登记处、斜插和弹性变形需另查。", foreground=MUTED)
+            self.missing.configure(text="仅查已登记件。斜插、弹性变形需另查。", foreground=MUTED)
         num = r["suggested_mm"]
         self.suggestion.configure(text=(f"最少 {num:g} mm" if num is not None else ""))
         access(self.preview, bool(self.alternative))
         self.preview.configure(text="看改前" if after else "看试改")
         access(self.adopt_btn, self.can_adopt())
-        message, color = "原件保持不变", MUTED
+        message, color = "不改原件", MUTED
         if r["after"]:
             clear = r["after"]["status"] == "clear"
             message = f'退 {r["selected_mm"]:g} mm　'+("可通过" if clear else "仍受阻")
@@ -314,11 +314,11 @@ class InsertionPanel(Panel):
             message, color = "先补齐记录", AMBER
         self.advice.configure(text=message, foreground=color)
         if after:
-            self.tell("预览中。点「看改前」可编辑原尺寸。采用后仅另存局部复查图，强度、壁厚与加工偏差须另查。", AMBER)
+            self.tell("试改预览。「看改前」可编辑。出图仅供复查，强度、壁厚和加工偏差另核。", AMBER)
         else:
             reminder = " ".join(case.notes)
-            self.tell(reminder or ("装板受阻时，合盖按板已到位单独复查。可拖动行程查看前后位置。"
-                                   if status=="blocked" else "零间隙视作接触。请按现场资料核实三组障碍，空组也需确认。"),
+            self.tell(reminder or ("合盖按板已就位计算。拖动行程查看干涉位置。"
+                                   if status=="blocked" else "零间隙算接触。三类障碍都要核对，空组也需确认。"),
                       AMBER if reminder else MUTED)
 
     def switch(self):
@@ -338,8 +338,8 @@ class InsertionPanel(Panel):
             return
         limit = self.case.limit
         if messagebox.askokcancel("另存局部复查图",
-                f"只缩短 {limit.name} 的 {FACES[limit.face]} {mm(self.result['selected_mm'])} mm。\n"
-                "另存输入、复算报告与局部 DXF。请复核强度和工艺后再处理实物。",
+                f"将「{limit.name}」{FACES[limit.face]} 缩短 {mm(self.result['selected_mm'])} mm？\n"
+                "另存输入、报告和局部 DXF，原件不变。加工前须复核强度和工艺。",
                 parent=self.root, default="cancel"):
             self.station.export(adopt=True)
 

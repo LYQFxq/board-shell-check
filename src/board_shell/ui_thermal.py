@@ -102,7 +102,7 @@ class ThermalPage:
         field("loss_pa","A 压降  Pa" if self.dual else "参考压降  Pa",s["loss_pa"])
         if self.dual:
             field("loss_pa_b","B 压降  Pa",s["loss_pa_b"])
-        self.import_button.bind("<Enter>",lambda e:self.note("CSV 表头 flow_m3h,pressure_pa，需含两端，电子表格另存为 UTF-8。导入只改变当前方案同型号风扇。"))
+        self.import_button.bind("<Enter>",lambda e:self.note("CSV 表头 flow_m3h,pressure_pa，含两端点，编码 UTF-8。仅更新当前方案同型号风扇。"))
         self.import_button.bind("<Leave>",self.refresh)
         right=ttk.Frame(body,padding=(p(16),p(10)))
         right.pack(fill="both",expand=True)
@@ -162,7 +162,7 @@ class ThermalPage:
             return
         self.part.update(pq=points,pq_source=f'用户导入的 {len(points)} 点风扇曲线。请另存型号、供电与测量依据。')
         self.values["speed_pct"].set("100")
-        self.note("新曲线已载入草案，转速比重置为 100%。应用后只更新当前方案中的同型号元件。",BLUE)
+        self.note("已载入草案，转速比重置为 100%。应用仅更新本方案同型号元件。",BLUE)
 
     def use_openings(self):
         from math import floor
@@ -223,11 +223,11 @@ class ThermalPage:
         tone=lambda s:RED if s=="short" else (BLUE if s=="estimate" else AMBER)
         self.verdict.configure(text=FLAGS[flag],foreground=tone(flag))
         if flag=="opening":
-            self.note(f"有效面积超过图纸上限 {self.cap:.1f} mm²。请减小有效面积或回排布页增加进风框。",RED)
+            self.note(f"有效面积超出图纸上限 {self.cap:.1f} mm²。减小面积或在排布页加大进风框。",RED)
             self.plot()
             return
         if not cases:
-            self.note("风量上限不能代替风扇曲线。需导入同型号、同电压的曲线，或从「内置案例」载入散热案例。",AMBER)
+            self.note("须用同型号、同电压的风扇曲线。只有风量上限时，可先试内置散热案例。",AMBER)
             self.plot()
             return
         self.save_button.state(["!disabled"])
@@ -262,15 +262,15 @@ class ThermalPage:
                                  f'{capacity}   ·   {speed_advice(row)}   ·   对照 {alt["speed_pct"]:g}% 转速 {temp}')
         ports="   ".join(f'{o["id"]} {o["area_mm2"]:.0f} mm² / 投影 {max(o["projection_pct"].values()):.1f}%' for o in self.vent["intakes"][:3])
         self.foot.configure(text=(ports or "未绑定进风框，图纸面积未核")+"   ·   风量差按原值计算，投影仅示占位，回流与热点待测。\n"+result["source"])
-        self.note("按同风扇相似定律估算，转速比与 PWM 占空比不同。热负荷保持输入值。低转速能否稳定运行、实际风量和温升需实测。")
+        self.note("按风机相似定律估算，热负荷不变。转速比与 PWM 占空比不同。低速稳定性、风量和温升须实测。")
         if not self.owner.report["passed"]:
             self.note("当前仍有机械冲突。此处只比较热工况，返回后请先完成排位。",AMBER)
         elif any(r["status"]=="extrapolated" for r in cases):
-            self.note("面速低于 0.5 m/s，图线连接到原点仅供参考，请补充低速段实测。",AMBER)
+            self.note("面速低于 0.5 m/s，连至原点的曲线仅供参考。请补测低速段。",AMBER)
         elif result["slow_risk"] and flag=="estimate":
             self.note("低速对照超温。点「低速试算 85%」看工作点与热负荷上限。转速比与 PWM 占空比不同。",AMBER)
         elif flag=="border":
-            self.note("剩余温升裕量不足 0.5 K。压降或功耗增加时可能超限，请提高裕量并安排实测。",AMBER)
+            self.note("温升裕量不足 0.5 K，增大压降或功耗可能超限。请增加裕量并实测。",AMBER)
         self.plot()
 
     def plot(self,*args):
@@ -359,4 +359,4 @@ class ThermalPage:
                     w.show_option(i)
                     break
         w.notebook.select(w.air)
-        w.note("已应用热工况。导出复核包可保存曲线、两项压降和温升估算。",BLUE)
+        w.note("已应用热工况。导出复核包可保留曲线、两项压降和温升估算。",BLUE)

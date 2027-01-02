@@ -134,9 +134,9 @@ class LayoutPage(Actions):
         if sample=="empty":
             self.load(manual_scene([160,100,60]),None,"未命名工程")
             self.notebook.select(self.settings)
-            self.note("先核对右侧内腔尺寸，选择安装面，再导入模型或从元件库放入。单位 mm。",BLUE)
+            self.note("核对内腔尺寸（mm）和安装面，再导入模型或选用库内元件。",BLUE)
             if self.shelf.unavailable:
-                self.note("自建元件库读取失败，已保护原文件。可打开现有工程、导入模型或使用内置件。",AMBER)
+                self.note("元件库读取失败，原文件未改。可打开工程、导入模型或用内置件。",AMBER)
         else:
             self.sample(sample,self.joint.last if self.joint else None)
 
@@ -285,7 +285,7 @@ class LayoutPage(Actions):
             self.load(*out,label)
             if name=="thermal":
                 self.notebook.select(self.air)
-                self.note("先点「全局排位」比较三个风扇位置。点右侧「风阻与温升」调整两版负荷与外置滤棉。",BLUE)
+                self.note("「全局排位」比较三个风扇位置。「风阻与温升」调整两版负荷和外置滤棉。",BLUE)
         self.run(read,loaded,"正在核对元件和来源…")
 
     def open_thermal(self):
@@ -364,7 +364,7 @@ class LayoutPage(Actions):
         self.summary.set("待复核  ·  图上仍为应用前的位置")
         self.air_text.set("输入已变化。重新复核后显示风量与投影。")
         self.air_note.configure(foreground=AMBER)
-        self.note("参数已修改。应用后重新检查，全局排位和保存也会先检查输入。",AMBER)
+        self.note("参数已改。应用、全局排位或保存时会重新检查。",AMBER)
         self.update_buttons()
 
     def record(self):
@@ -390,7 +390,7 @@ class LayoutPage(Actions):
         self.last=None
         self.changed=True
         self.set_plan(plan)
-        self.note("已恢复位置、热工况和当时的尺寸快照。元件库保留最近保存的版本。")
+        self.note("已恢复位置、热工况和尺寸快照，元件库仍为最新版。")
 
     def undo(self):
         self.restore(self.history,self.future)
@@ -401,7 +401,7 @@ class LayoutPage(Actions):
     def freeze(self):
         if self.apply() and self.plan and self.choose_trial_position("设置旧壳基准"):
             if self.plan.get("reuse") and not self.confirm(
-                    "将用当前孔窗替换旧壳基准，现有偏差会归零。确认当前排布就是已确认的原壳吗？"):
+                    "已确认当前排布是原壳吗？用当前孔窗替换基准后，现有偏差会归零。"):
                 return
             self.record()
             self.show_review=True

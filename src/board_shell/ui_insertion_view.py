@@ -146,9 +146,9 @@ class MotionView:
                   *self.phases.values(), *self.tabs.values()):
             access(w, bool(self.scene))
         access(self.selector, bool(self.rows))
-        hint = ("中键旋转，Ctrl 加中键平移，滚轮向后放大。" if self.mode == "orbit"
-                else "中键平移，滚轮向前放大。投影重叠请切换视图核对。")
-        self.hint.configure(text=hint+"  双击中键或 F 回全图。")
+        hint = ("中键旋转，Ctrl+中键平移，滚轮向后放大。" if self.mode == "orbit"
+                else "中键平移，滚轮向前放大。投影重叠时换视图。")
+        self.hint.configure(text=hint+"双击中键或 F 看全图。")
 
     def describe(self):
         row = self.rows[self.index]
@@ -160,7 +160,7 @@ class MotionView:
                                  issues=[row] if c != "clear" else [], closest=row))
         color = RED if c == "contact" else AMBER if c == "clearance" else INK
         self.title.configure(text=text, foreground=color)
-        gap = f'全程最小 {mm(row["min_gap_mm"])} mm　终点净距 {mm(row["end_gap_mm"])} mm'
+        gap = f'最小净距 {mm(row["min_gap_mm"])} mm　就位净距 {mm(row["end_gap_mm"])} mm'
         if c == "contact":
             gap += f'　接触段 {mm(row["contact_mm"])} 至 {mm(row["exit_mm"])} mm'
         self.summary.configure(text=gap)

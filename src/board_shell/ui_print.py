@@ -306,7 +306,7 @@ class PrintPage(CanvasActions):
             if initial and initial[2] is not None:
                 self.change_mode("crop")
                 self.use_box(initial[2])
-                self.clear("已定位到曲面校核点，保留全深度。请核对三轴范围，确认后再裁切。")
+                self.clear("已定位曲面校核点，保留全深度。裁切前核对三轴范围。")
                 self.sync()
             elif self.selected and len(self.selected)<len(part.holes):
                 self.clear(part.selection_hint)
@@ -365,7 +365,7 @@ class PrintPage(CanvasActions):
         if self.layout=="mesh":
             self.set_layout("both")
         self.hint.set("只切换立板圆孔，其他开口保留　·　高度相对底板上表面　·　从外侧看" if self.upper else
-                      "点孔切换选取　·　拖框选一组　·　Shift + 单击加孔　·　滚轮缩放")
+                      "点孔切换　·　拖框多选　·　Shift + 单击加孔　·　滚轮缩放")
         self.refresh_table()
         self.orient(0 if self.upper else None)
         self.sync()
@@ -424,10 +424,10 @@ class PrintPage(CanvasActions):
         self.crop_fields.pack_forget()
         if which=="frame":
             self.frame_fields.pack(fill="both",expand=True)
-            self.hint.set("点孔切换选取　·　拖框选一组　·　Shift + 单击加孔　·　滚轮缩放")
+            self.hint.set("点孔切换　·　拖框多选　·　Shift + 单击加孔　·　滚轮缩放")
         else:
             self.crop_fields.pack(fill="both",expand=True)
-            self.hint.set("拖框确定范围　·　换视图调整深度　·　滚轮缩放　·　右图拖动旋转")
+            self.hint.set("拖框选范围　·　切换视图调深度　·　滚轮缩放　·　拖动右图旋转")
             self.update_size()
         if self.layout=="mesh":
             self.set_layout("both")
@@ -468,7 +468,7 @@ class PrintPage(CanvasActions):
         self.upper=False
         self.wall_selected={h.label for h in self.current_wall().bores} if self.current_wall() else set()
         self.refresh_table()
-        self.hint.set("点孔切换选取　·　拖框选一组　·　Shift + 单击加孔　·　滚轮缩放")
+        self.hint.set("点孔切换　·　拖框多选　·　Shift + 单击加孔　·　滚轮缩放")
         self.clear("立板已改变，请重新生成。")
         self.auto_span()
         if side and side not in self.walls:

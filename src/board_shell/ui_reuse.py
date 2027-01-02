@@ -31,11 +31,11 @@ class ReusePanel:
         p=pg.p
         self.frame=frame=ttk.Frame(pg.page,padding=(p(20),p(14)))
         frame.columnconfigure(0,weight=1)
-        frame.rowconfigure(4,weight=1)
+        frame.rowconfigure(5,weight=1)
         header=ttk.Frame(frame)
         header.grid(row=0,column=0,sticky="ew",pady=(0,p(10)))
         self.pair_key=None
-        self.title=ttk.Label(header,text="原件能否沿用",style="Subhead.TLabel")
+        self.title=ttk.Label(header,text="原件复用清单",style="Subhead.TLabel")
         self.title.pack(side="left")
         self.load_btn=button(header,"读取原版",lambda:pg.open_record(base=True),"Tint")
         self.load_btn.pack(side="right")
@@ -53,14 +53,14 @@ class ReusePanel:
         self.sum=ttk.Label(tools,style="Blue.TLabel")
         self.sum.pack(side="right")
         box=ttk.Frame(frame)
-        box.grid(row=4,column=0,sticky="nsew")
+        box.grid(row=5,column=0,sticky="nsew")
         self.grid=gridbox(box,p,[("item","核对项",130,True),("before","原版",218,True),
                            ("after","当前",218,True),("decision","处理",96,False),("cost","行报价 / 元",110,False)])
         self.grid.bind("<<TreeviewSelect>>",self.pick)
         self.grid.bind("<Double-Button-1>",lambda e:self.jump() if self.grid.identify_row(e.y) else None)
         self.grid.bind("<Return>",lambda e:self.jump())
         row=ttk.Frame(frame)
-        row.grid(row=5,column=0,sticky="ew",pady=(p(10),p(6)))
+        row.grid(row=6,column=0,sticky="ew",pady=(p(10),p(6)))
         self.quote_btn=button(row,"记入报价",self.accept,"Tint")
         self.quote_btn.pack(side="right")
         self.price=tk.StringVar(row)
@@ -73,11 +73,11 @@ class ReusePanel:
         self.line=ttk.Label(row,style="Strong.TLabel",width=1)
         self.line.pack(side="left",fill="x",expand=True)
         self.reason=note(frame,"","TLabel")
-        self.reason.grid(row=6,column=0,sticky="ew",pady=p(4))
+        self.reason.grid(row=7,column=0,sticky="ew",pady=p(4))
         self.total=ttk.Label(frame,style="Muted.TLabel",width=1)
-        self.total.grid(row=7,column=0,sticky="ew",pady=p(3))
+        self.total.grid(row=8,column=0,sticky="ew",pady=p(3))
         self.plan=note(frame,"","Blue.TLabel")
-        self.plan.grid(row=8,column=0,sticky="ew",pady=p(2))
+        self.plan.grid(row=9,column=0,sticky="ew",pady=p(2))
 
     def jump(self):
         key=next(iter(self.grid.selection()),None)
@@ -109,7 +109,7 @@ class ReusePanel:
             access(w,possible)
         self.price.set(self.quotes.get(key,""))
         if not r:
-            label="先保留一份原版输入" if not self.pg.original else "暂无可比较的机械尺寸"
+            label="选择核对项" if self.rows else ""
             self.line.configure(text=label,foreground=MUTED)
             return
         values=r.clearance or f"{short(r.before,14)}　→　{short(r.after,14)}"
@@ -134,7 +134,7 @@ class ReusePanel:
         self.total.configure(text=costs(self.rows,self.quotes))
         self.pg.last=None
         self.pg.sync()
-        self.pg.say("报价按行记录，不自动填单价。更改尺寸、原版或支点会清除旧报价。",BLUE)
+        self.pg.say("修改尺寸、原版或支点会清空报价。",BLUE)
 
     def render(self):
         last=next(iter(self.grid.selection()),None)
@@ -142,21 +142,23 @@ class ReusePanel:
         self.rows=[]
         self.plan.grid_remove()
         self.sum.configure(text="")
-        self.total.configure(text="可对需换件、需改壳的行填合计报价。只汇总已填项。")
+        self.line.master.grid_remove()
+        self.total.grid_remove()
+        self.reason.grid(row=4)
         self.baseline.configure(text="原版　"+_describe(self.pg.original))
         self.current.configure(text="当前　尚未准备")
-        self.title.configure(text="原件能否沿用")
+        self.title.configure(text="原件复用清单")
         access(self.check,False)
         try:
             doc=self.pg.job()
             self.current.configure(text="当前　"+_describe(doc))
             if not self.pg.original:
-                self.reason.configure(text="用上方「设为原版」锁定当前输入，再更换板图或尺寸。也可直接读取旧记录。",foreground=MUTED)
+                self.reason.configure(text="先「设为原版」，再换板或改尺寸。也可读取原版记录。",foreground=MUTED)
                 self.pick()
                 return
             warn=same_name_notice(self.pg.original.plate,doc.plate)
             if warn:
-                self.title.configure(text="原件能否沿用　·　"+warn)
+                self.title.configure(text="原件复用清单　·　"+warn)
             access(self.check,bool(doc.plate and self.pg.original.plate))
             self.rows=compare(self.pg.original,doc,aligned=self.pg.aligned.get())
             if not self.rows:
@@ -166,7 +168,7 @@ class ReusePanel:
                 self.plan.configure(text=alternative.text()+" 仅试算，清单不变。")
                 self.plan.grid()
         except ValidationError as exc:
-            self.reason.configure(text="请读取原版记录，或先在板背、卡尺页填写数据。 "+str(exc),foreground=AMBER)
+            self.reason.configure(text=str(exc),foreground=AMBER)
             self.pick()
             return
         for row in self.rows:
@@ -175,9 +177,12 @@ class ReusePanel:
                 tag="bad"
             raw=self.quotes.get(row.key,"待报价") if row.action in BILLABLE else "—"
             self.grid.insert("","end",iid=row.key,values=(row.title,row.before,row.after,row.action,raw),tags=(tag,))
-        self.sum.configure(text=summary(self.rows))
-        self.total.configure(text=costs(self.rows,self.quotes))
         if self.rows:
+            self.reason.grid(row=7)
+            self.line.master.grid()
+            self.total.grid()
+            self.sum.configure(text=summary(self.rows))
+            self.total.configure(text=costs(self.rows,self.quotes))
             focus=last if last and self.grid.exists(last) else next(
                 (r.key for r in self.rows if r.action!="沿用"),self.rows[0].key)
             pair=(id(self.pg.original),id(doc.plate),self.pg.aligned.get())
@@ -197,10 +202,10 @@ class KitPanel:
         p=pg.p
         self.frame=frame=ttk.Frame(pg.page,padding=(p(20),p(16)))
         frame.columnconfigure(0,weight=1)
-        frame.rowconfigure(3,weight=1)
+        frame.rowconfigure(5,weight=1)
         top=ttk.Frame(frame)
         top.grid(row=0,column=0,sticky="ew",pady=(0,p(10)))
-        ttk.Label(top,text="换档后，哪些试件要重打？",style="Subhead.TLabel").pack(side="left")
+        ttk.Label(top,text="试件重打清单",style="Subhead.TLabel").pack(side="left")
         self.pin_btn=button(top,"把当前档设为原版",self.pin,"Tint")
         self.pin_btn.pack(side="right")
         self.tags=[]
@@ -212,13 +217,13 @@ class KitPanel:
             lab.pack(side="left",fill="x",expand=True)
             self.tags.append(lab)
         box=ttk.Frame(frame)
-        box.grid(row=3,column=0,sticky="nsew",pady=p(10))
+        box.grid(row=5,column=0,sticky="nsew",pady=p(10))
         self.grid=gridbox(box,p,[(f"c{i}",t,w,i in (0,1,6)) for i,(w,t) in
                             enumerate(zip((155,180,68,68,75,70,140),COLUMNS))])
         self.stats=note(frame,"","Subhead.TLabel")
-        self.stats.grid(row=4,column=0,sticky="ew",pady=(p(7),p(5)))
+        self.stats.grid(row=3,column=0,sticky="ew",pady=(p(7),p(5)))
         self.note=note(frame)
-        self.note.grid(row=5,column=0,sticky="ew")
+        self.note.grid(row=4,column=0,sticky="ew")
 
     def pin(self):
         if self.now:
@@ -226,7 +231,7 @@ class KitPanel:
             self.pg.last=None
             self.error=""
             self.render()
-            self.pg.say("原版已保留。可返回三维切换档位再进来，或直接选择另一套试件。",BLUE)
+            self.pg.say("已保留原版。可切换三维档位或读取当前试件。",BLUE)
 
     def from_scene(self,page):
         self.pg.last=None
@@ -268,7 +273,7 @@ class KitPanel:
         self.result=None
         access(self.pin_btn,bool(self.now))
         for label,title,doc in zip(self.tags,("原版","当前"),(self.old,self.now)):
-            label.configure(text=title+"　"+(kit_line(doc) if doc else "待选。可打开「导出本档试件」生成的方案对照.json。"))
+            label.configure(text=title+"　"+(kit_line(doc) if doc else "待选"))
         if self.old and self.now:
             try:
                 self.result=diff(self.old,self.now)
@@ -279,10 +284,16 @@ class KitPanel:
             for r in self.result.rows:
                 self.grid.insert("","end",values=r,tags=(("warn" if r[5] else "ok"),))
             self.stats.configure(text=totals(self.result),foreground=INK)
+            self.note.grid(row=6)
             self.note.configure(text=NOTE)
         else:
-            helptext=("先把当前档设为原版，再带入第二档。" if self.now and not self.old else "请选择同一原壳的两套试件。")
+            if self.now:
+                helptext="选择原版的「方案对照.json」，或把当前档设为原版。"
+            elif self.old:
+                helptext="选择当前试件的「方案对照.json」。"
+            else:
+                helptext="在两套试件目录中各选一份「方案对照.json」，或从三维分析带入。"
             self.stats.configure(text=self.error or helptext,foreground=RED if self.error else BLUE)
-            self.note.configure(text="比较已导出的试件，或从三维分析的「试件复用」带入所选档位。无需重新打开原始设计。")
+            self.note.grid_remove()
         if hasattr(self.pg,"panels"):
             self.pg.sync()

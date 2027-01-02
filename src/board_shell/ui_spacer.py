@@ -29,16 +29,16 @@ class SpacerDialog:
         form.pack(fill="both",expand=True)
         ttk.Label(form,text="固定安装孔，比较隔套与散热空间",style="Subhead.TLabel").grid(
             row=0,column=0,columnspan=3,sticky="w")
-        text=("样例按底盖 Z = 0 试算。实物请量底盖、凸台和背面引脚。" if example else
-              "填写原壳坐标下的底盖最高点 Z。局部凸台按最高面保守估算。")
+        text=("示例底盖 Z = 0。实物须量底盖、凸台和板背引脚。" if example else
+              "填原壳底盖最高点 Z，含局部凸台。")
         if demo:
-            text="底盖最高点 Z = 3.7 mm。点“只看实高”或“组合偏差”，比较同一组隔套。"
+            text="底盖最高点 Z = 3.7 mm。切换「只看实高」和「组合偏差」比较同组隔套。"
         ttk.Label(form,text=text,style="Muted.TLabel",wraplength=p(665)).grid(
             row=1,column=0,columnspan=3,sticky="w",pady=(p(4),p(10)))
         definitions=[
             ("spacers","可用隔套  mm","4  4.1  4.2" if demo else "2  3  3.5  4  4.5  5"),
             ("floor_z","底盖内表面 Z  mm","3.7" if demo else "0" if example else ""),
-            ("max_edits","最多改几处筋柱","1" if opts["allow"] else "0"),
+            ("max_edits","筋柱改动上限（处）","1" if opts["allow"] else "0"),
             ("reserve",f"原预留 {float(opts['gap']):g} mm 上再加","0"),
             ("power","整机发热  W",opts["power"]),
             ("rise","允许空气温升  K",opts["rise"]),
@@ -125,7 +125,7 @@ class SpacerDialog:
         edits.state(["disabled" if locked or not self.can_edit else "!disabled"])
         for key,entry in self.optional.items():
             entry.state(["!disabled" if locked and (key!="sink" or self.has_sink) else "disabled"])
-        self.note.configure(text=("按原壳复核，反算标称高度区间。没有合适库存时仅保存报告。" if locked else
+        self.note.configure(text=("按原壳反算标称高度范围。无合适库存时只保存报告。" if locked else
                                   "高度用空格或逗号隔开，最多 12 档。风量未知可留空。"),foreground="")
 
     def close(self,event=None):

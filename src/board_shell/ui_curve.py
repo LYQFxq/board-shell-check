@@ -247,7 +247,7 @@ class CurvePage:
                 self.paint()
                 self.note(data["error"],RED)
             else:
-                self.note("已载入外形。查避让请关联两版或输入包络，查孔位可直接点「选孔骨架」。")
+                self.note("已载入外形。查避让须关联两版或填包络，查孔位用「选孔骨架」。")
         if prepared is not None:
             display(prepared)
         else:
@@ -304,7 +304,7 @@ class CurvePage:
             else:
                 self.part_label.set(f"共 {len(rows)} 个曲面壳，请选择")
                 self.paint()
-                self.note("按严格共边分件。多壳可能是嵌套内腔，请确认目标件，未自动合并。")
+                self.note("按共边分件。多壳可能是嵌套内腔，请确认目标件。未自动合并。")
             if demo:
                 self.review=source
                 self.set_items(items)

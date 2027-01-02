@@ -150,7 +150,7 @@ def open_scope(app,key):
     elif layer.get(key+"_rows"):
         app.locate_result(key,0)
     elif key in ("height","port") and not layer:
-        app.status_var.set("本次只校核二维几何。选择装配尺寸并重新检查，才能判断高度与接口。")
+        app.status_var.set("仅查二维几何。载入装配尺寸后重查高度和接口。")
 
 
 def update_action(app):
@@ -182,7 +182,7 @@ def advance(app):
         app.read_project_list()
     elif not app._selected_pcb_id():
         app.pcb_combo.focus_set()
-        app.status_var.set("请从清单中选择唯一的目标 PCB，核对名称与编号。")
+        app.status_var.set("核对名称和编号，选择一块 PCB。")
     elif not app.panel:
         app.tabs.select(app.hole_tab)
         app.choose_mechanical()
@@ -207,7 +207,7 @@ def start_panel(app):
     message=ttk.Frame(intro,style="Wash.TFrame")
     message.grid(row=0,column=1,sticky="w",padx=(8,0))
     ttk.Label(message,text="PCB 与底板对位",background=WASH,style="Intro.TLabel").pack(anchor="w",pady=(0,INSET))
-    how=ttk.Label(message,style="Hint.TLabel",text="输入 1:1 毫米 DXF 或 STL 截面。\n按图纸设置原点、旋向和孔中心容差。",
+    how=ttk.Label(message,style="Hint.TLabel",text="使用 1:1 毫米 DXF 或 STL 截面。\n按图纸核对原点、旋向和孔心容差。",
                   justify="left",wraplength=app._px(320))
     how.pack(anchor="w")
     intro.bind("<Configure>",lambda e:how.configure(wraplength=max(160,round(e.width*5/11)-app._px(36))))
@@ -235,7 +235,6 @@ def start_panel(app):
     ttk.Label(caption,text="内置案例",style="Section.TLabel").pack(side="left")
     app.home_mouse=app._button(caption,"鼠标与缩放  F1",app._mouse_settings,style="Compact.TButton",takefocus=False)
     app.home_mouse.pack(side="right")
-    ttk.Label(caption,text="以载入后的实际结果为准",style="Caption.TLabel").pack(side="left",padx=(12,0))
     samples=ttk.Frame(panel)
     samples.grid(row=2,column=0,sticky="ew",pady=(0,5))
     app.sample_shortcuts={}

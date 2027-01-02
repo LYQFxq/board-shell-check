@@ -302,6 +302,85 @@ class FieldUI(unittest.TestCase):
             self.assertIsNone(pane.expected)
             self.assertFalse(pane.cells["B2"]["surface"].get())
 
+    def test_empty_sheet_groups_prompts_and_uses_the_original_field_targets(self):
+        station, pane = self.enter("heat", demo=False)
+        self.wait(pane.ready)
+        self.assertIn(pane.reasons.size(), (3, 4))
+        self.assertGreater(len(pane.result["reasons"]), pane.reasons.size())
+        self.assertFalse(pane.jump_error.winfo_manager())
+        pane.reasons.selection_set(1)
+        entry = pane.entries["A1"]["condition"]
+        with patch.object(entry, "focus_set") as focus:
+            pane.locate()
+            focus.assert_called_once()
+        pane.cells["A1"]["ambient"].set("23")
+        self.wait(pane.ready)
+        pending = [r for r in pane.result["reasons"] if "未确认稳定" in r]
+        self.assertEqual(len(pending), 6)
+        shown = pane.reasons.get(0, "end")
+        self.assertEqual(sum("未确认稳定" in s for s in shown), 1)
+        index = next(i for i, text in enumerate(shown) if "未确认稳定" in text)
+        self.assertIs(pane.target(pane.reason_keys[index]), pane.entries["A1"]["stable"])
+
+    def test_invalid_reading_has_one_explanation_and_a_jump_across_tabs(self):
+        station, pane = self.enter("heat", demo=False)
+        station.demo_btn.invoke()
+        self.wait(pane.ready)
+        pane.cells["B2"]["power"].set("abc")
+        self.wait(lambda: not pane.timer)
+        self.assertFalse(pane.ready())
+        self.assertIn("B2", pane.caution.cget("text"))
+        self.assertIn("发热", pane.caution.cget("text"))
+        self.assertFalse(pane.reasons.winfo_ismapped())
+        self.assertTrue(pane.jump_error.winfo_ismapped())
+        self.assertNotIn(pane.caution.cget("text"), pane.message[0])
+        self.assertTrue(station.save_btn.instate(["disabled"]))
+        self.assertTrue(station.export_btn.instate(["disabled"]))
+        pane.pages["mech"].invoke()
+        entry = pane.entries["B2"]["power"]
+        with patch.object(entry, "focus_set") as focus:
+            pane.jump_error.invoke()
+            focus.assert_called_once()
+        self.assertEqual(pane.mode, "temp")
+        self.assertTrue(entry.instate(["invalid"]))
+        with patch("tkinter.messagebox.askokcancel", return_value=False) as confirm:
+            station.back.invoke()
+        self.assertIn("放弃", confirm.call_args.args[0])
+        self.assertIn("温升", confirm.call_args.args[1])
+        self.assertEqual(confirm.call_args.kwargs["default"], "cancel")
+        self.assertIs(station.panel, pane)
+        self.assertEqual(entry.get(), "abc")
+        pane.cells["B2"]["power"].set("18")
+        self.wait(pane.ready)
+        self.assertFalse(entry.instate(["invalid"]))
+        self.assertFalse(pane.jump_error.winfo_manager())
+        self.assertFalse(pane.confirmed.get())
+        self.assertTrue(station.save_btn.instate(["!disabled"]))
+        pane.confirmed.set(True)
+        self.wait(pane.ready)
+        self.assertEqual(pane.result["status"], "compared")
+        self.assertIn("B2", pane.result["air"]["above_limit"])
+
+    def test_same_name_keeps_file_and_unsaved_input_until_new_destination(self):
+        station, pane = self.enter("heat", demo=False)
+        pane.cells["A1"]["ambient"].set("22")
+        self.wait(pane.ready)
+        with TemporaryDirectory() as td:
+            existing, new = Path(td)/"旧记录.csv", Path(td)/"另存.csv"
+            existing.write_bytes(b"original")
+            with patch("tkinter.filedialog.asksaveasfilename", return_value=str(existing)) as choose:
+                station.save_btn.invoke()
+            self.wait(lambda: not self.pg.busy)
+            self.assertFalse(choose.call_args.kwargs["confirmoverwrite"])
+            self.assertEqual(existing.read_bytes(), b"original")
+            self.assertTrue(pane.dirty)
+            self.assertEqual(pane.cells["A1"]["ambient"].get(), "22")
+            self.assertIn("已存在", station.status.cget("text"))
+            station.save(new)
+            self.wait(lambda: new.exists() and not pane.dirty)
+            self.assertEqual(existing.read_bytes(), b"original")
+            self.assertTrue(new.stat().st_size)
+
     def test_fill_only_shared_blanks_and_preserve_failed_assembly_fields(self):
         station, pane = self.enter("heat", demo=False)
         self.assertIsNone(pane.expected)
